@@ -1,0 +1,96 @@
+# 依存の更新の PR を Dependabot に作らせる。
+# llama.cpp の submodule (third_party/llama.cpp) は対象にしない: 上げるたびに手で確かめることがある
+# (トークナイザの挙動・Hexagon v73・ライセンスの版と本文。AGENTS.md と docs/translation-ondevice.md)。
+# NDK・CMake・Hexagon SDK の版 (llama/build.gradle.kts・build.yml) も Dependabot は読めないので手で上げる。
+version: 2
+
+updates:
+  # gradle/libs.versions.toml (と Gradle Wrapper)
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    # 出たばかりの版はすぐ取り込まない (壊れた版・乗っ取られた版がすぐ取り下げられることがある)
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: deps
+    open-pull-requests-limit: 10
+    # 同じ version.ref を使う依存は 1 つの PR にまとめる (別々の PR だと同じ行を書き換えて衝突する)。
+    # Kotlin と KSP・コンパイラのプラグインは揃えて上げないと壊れるので一緒にする
+    groups:
+      kotlin:
+        patterns:
+          - "org.jetbrains.kotlin*"
+          - "com.google.devtools.ksp*"
+      agp:
+        patterns:
+          - "com.android.application*"
+          - "com.android.library*"
+      lifecycle:
+        patterns:
+          - "androidx.lifecycle*"
+      room:
+        patterns:
+          - "androidx.room*"
+      media3:
+        patterns:
+          - "androidx.media3*"
+      navigation3:
+        patterns:
+          - "androidx.navigation3*"
+      coil:
+        patterns:
+          - "io.coil-kt*"
+      androidx-test:
+        patterns:
+          - "androidx.test*"
+          - "junit:junit"
+
+  # ワークフローのアクション (コミット SHA で固定 + 版のコメント。Dependabot は両方を書き換える)
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  # 動作確認用の連合環境 (testbed/)。Mastodon・Misskey の版は .env の変数なので Dependabot は読めない (手で上げる)。
+  # postgres・redis 等のメジャーは上げない (postgres はデータの移行が要る)
+  - package-ecosystem: docker-compose
+    directory: /testbed
+    schedule:
+      interval: monthly
+      timezone: Asia/Tokyo
+    commit-message:
+      prefix: testbed
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      testbed-images:
+        patterns:
+          - "*"
+
+  - package-ecosystem: docker
+    directory: /testbed/init
+    schedule:
+      interval: monthly
+      timezone: Asia/Tokyo
+    commit-message:
+      prefix: testbed
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

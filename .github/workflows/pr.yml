@@ -1,0 +1,54 @@
+name: PR
+
+# プルリクエスト (Dependabot の依存の更新を含む) ごとに確かめる。何も出さない。
+# quick: ユニットテスト + lite の debug ビルド (数分。NDK・llama.cpp・Hexagon SDK を使わない)。
+# full: quick が通ったら、check.yml と同じ確認 (build.yml。lite と full (llama.cpp + NPU) の debug ビルド。長い)。
+# pull_request_target ではなく pull_request なので、フォーク・Dependabot の PR には secret が渡らず、トークンは読み取りのみ
+on:
+  pull_request:
+    # アプリのビルドに関わらないものだけの変更では走らせない
+    paths-ignore:
+      - "docs/**"
+      - "testbed/**"
+      - ".agents/**"
+      - "**.md"
+
+permissions: {}
+
+# 同じ PR に push し直したら前の分は止める
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      # アクションはタグではなくコミット SHA で固定する (タグは付け替えられる)
+      # lite は :llama を使わないので submodule は要らない
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # PR (既定のブランチ以外) ではキャッシュを読むだけで書かない (setup-gradle の既定)。
+      # Gradle Wrapper の検証は setup-gradle が行う
+      - uses: gradle/actions/setup-gradle@b9bee63ef481cc545e4517ec730544a4d8b1dfa0 # v6.4.0
+
+      - name: Unit tests and lite debug build
+        run: ./gradlew :app:testLiteDebugUnitTest :app:assembleLiteDebug
+
+  full:
+    needs: quick
+    uses: ./.github/workflows/build.yml
+    with:
+      release: false
+    permissions:
+      contents: read

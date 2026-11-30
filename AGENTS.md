@@ -391,6 +391,10 @@ loaded / nextMaxId) と `refresh()` / `loadMore()` / `updateItems()` をまと�
   * `isHtml = true` のとき Mastodon の HTML を `AnnotatedString.fromHtml` で変換 (リンク付き)。
     `fromHtml` は `FROM_HTML_MODE_COMPACT` で段落の間に改行を 1 つしか入れず空行が消えるので、`simplifyMastodonHtml` が
     段落の切れ目 (`</p><p>`) を `<br><br>` にしている (本文の空行は Mastodon では段落の切れ目になる)。
+    Android の `Html` は `<pre>` / `<code>` を知らず空白・改行をまとめるので、`<pre>` は中の改行を `<br>`・空白を `&#160;`・
+    タブを 8 桁の区切りまでの空白にして `<tt>` (等幅) の段落に、`<code>` は `<tt>` にしている。画面より広い行は折り返す (横スクロールは無い)。
+    変換後の前後で削るのは HTML の空白 (`isHtmlWhitespace`: 半角の空白・タブ・改行等) だけ。`isWhitespace` は全角スペースも
+    含み、全角スペースで行頭を揃えたポストの 1 行目が崩れるので使わない。
   * `:shortcode:` を `emojis` と照合し、`InlineTextContent` + Coil の `AsyncImage` で画像に置換。
   * `onLinkClick` を渡すとリンクのタップを横取りする (引数は href とリンクの文字列、未指定なら `LocalUriHandler` で開く)。
     Compose のリスナーにはリンク (href) しか渡らないので、文字列は変換後の AnnotatedString から引いている。

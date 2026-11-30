@@ -48,14 +48,84 @@ private val EllipsisSpanRegex = Regex("""<span class="ellipsis">([^<]*)</span>""
  */
 private val ParagraphBreakRegex = Regex("""</p>\s*<p(?:\s[^>]*)?>""")
 
+private val PreRegex = Regex("""<pre(?:\s[^>]*)?>(.*?)</pre\s*>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+private val CodeOpenRegex = Regex("""<code(?:\s[^>]*)?>""", RegexOption.IGNORE_CASE)
+private val CodeCloseRegex = Regex("""</code\s*>""", RegexOption.IGNORE_CASE)
+
+/** `<pre>` の中身の断片: タグ / 文字参照 / 文字の並び / 参照になっていない `&`。 */
+private val HtmlPieceRegex = Regex("""<[^>]*>|&#?[A-Za-z0-9]+;|[^<&]+|&""")
+private val BrTagRegex = Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE)
+
+/** `<pre>` の最後の改行 (`foo\n</code></pre>` の `\n`)。ブラウザでは空行にならないので落とす。 */
+private val PreTrailingNewlineRegex = Regex("""\r?\n((?:</[^>]+>)*)$""")
+
+/** `<pre>` の中のタブの桁の区切り (端末・ブラウザの既定と同じ 8 桁)。 */
+private const val PreTabWidth = 8
+
+private const val NbspEntity = "&#160;"
+
+/**
+ * `<pre>` (コードブロック) を `Html.fromHtml` で崩れない形にする。Android の `Html` は `<pre>` を知らず、空白・改行を
+ * どこでも 1 つの空白にまとめるので、中身の改行を `<br>`、空白を `&#160;` (まとめられない) にし、等幅の `<tt>` で包んだ
+ * 段落にする。[expandTabs] ならタブを [PreTabWidth] 桁の区切りまでの空白にする (Android のタブ位置は 20px 刻みで列が
+ * 揃わない)。コピー用はタブのまま残す。画面より広い行はそのまま折り返す (横スクロールはしない)。
+ */
+private fun String.preformatBlocks(expandTabs: Boolean): String = replace(PreRegex) { match ->
+    val inner = match.groupValues[1]
+        .removePrefix("\r\n").removePrefix("\n") // HTML でも開始タグ直後の改行は無視される
+        .replace(PreTrailingNewlineRegex, "$1")
+    buildString {
+        append("<p><tt>")
+        var column = 0
+        for (piece in HtmlPieceRegex.findAll(inner)) {
+            val s = piece.value
+            when {
+                s.startsWith("<") -> {
+                    append(s)
+                    if (BrTagRegex.matches(s)) column = 0
+                }
+                s.startsWith("&") -> {
+                    append(s)
+                    column++
+                }
+                else -> for (c in s) when (c) {
+                    '\n' -> {
+                        append("<br>")
+                        column = 0
+                    }
+                    '\r' -> Unit
+                    '\t' -> {
+                        val next = (column / PreTabWidth + 1) * PreTabWidth
+                        if (expandTabs) repeat(next - column) { append(NbspEntity) } else append('\t')
+                        column = next
+                    }
+                    ' ' -> {
+                        append(NbspEntity)
+                        column++
+                    }
+                    else -> {
+                        append(c)
+                        column++
+                    }
+                }
+            }
+        }
+        append("</tt></p>")
+    }
+}
+
 /**
  * Mastodon の HTML を表示用に整形する。
- * URL 短縮表示用の invisible / ellipsis span の処理、引用のフォールバック段落の除去、段落の切れ目を空行にする。
+ * URL 短縮表示用の invisible / ellipsis span の処理、引用のフォールバック段落の除去、コードブロック (`<pre>`) の空白・改行を
+ * 残して等幅に、文中の `<code>` を等幅 (`<tt>`) に、段落の切れ目を空行にする。
  */
 internal fun simplifyMastodonHtml(html: String): String = html
     .replace(QuoteInlineRegex, "")
     .replace(InvisibleSpanRegex, "")
     .replace(EllipsisSpanRegex, "$1…")
+    .preformatBlocks(expandTabs = true)
+    .replace(CodeOpenRegex, "<tt>")
+    .replace(CodeCloseRegex, "</tt>")
     .replace(ParagraphBreakRegex, "<br><br>")
 
 private val ShortenedUrlSpanRegex = Regex("""<span class="(?:invisible|ellipsis)">([^<]*)</span>""")
@@ -67,7 +137,20 @@ private val ShortenedUrlSpanRegex = Regex("""<span class="(?:invisible|ellipsis)
 internal fun mastodonHtmlForCopy(html: String): String = html
     .replace(QuoteInlineRegex, "")
     .replace(ShortenedUrlSpanRegex, "$1")
+    .preformatBlocks(expandTabs = false)
     .replace(ParagraphBreakRegex, "<br><br>")
 
-/** ポストの本文 (HTML) のプレーンテキスト (コピー用)。リンクは表示上の文字列、URL は省略しない。 */
-fun postPlainText(html: String): String = AnnotatedString.fromHtml(mastodonHtmlForCopy(html)).text.trim()
+/**
+ * ポストの本文 (HTML) のプレーンテキスト (コピー用)。リンクは表示上の文字列、URL は省略しない。
+ * コードブロックの空白は `&#160;` にして残しているので、普通の空白に戻す。
+ */
+fun postPlainText(html: String): String = AnnotatedString.fromHtml(mastodonHtmlForCopy(html)).text
+    .trim { it.isHtmlWhitespace() }
+    .replace('\u00A0', ' ')
+
+/**
+ * HTML の空白 (半角の空白・タブ・改行・CR・FF)。本文の前後で削ってよいのはこれだけ。Kotlin の `isWhitespace` は全角スペース
+ * (U+3000) や NBSP も含むが、それらは字下げ・位置揃え (全角スペースで揃えた表、コードブロック) に使われるので残す。
+ */
+internal fun Char.isHtmlWhitespace(): Boolean =
+    this == ' ' || this == '\t' || this == '\n' || this == '\r' || this == '\u000C'

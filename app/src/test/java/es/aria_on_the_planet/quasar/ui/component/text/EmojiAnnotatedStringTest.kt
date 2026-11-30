@@ -66,4 +66,52 @@ class EmojiAnnotatedStringTest {
         val quoted = """<p class="quote-inline">RE: <a href="https://e/@a/1">e/@a/1</a></p><p>body</p>"""
         assertEquals("<p>body</p>", mastodonHtmlForCopy(quoted))
     }
+
+    @Test
+    fun keepsCodeBlockWhitespace() {
+        // Pleroma / Akkoma のコードブロック。改行は <br>、空白は &#160;、タブは 8 桁の区切りまで、最後の改行は落とす
+        val html = "<p>stats:</p><pre><code> Year\tN\n  2019:\t 2\n</code></pre><p>after</p>"
+        val sp = "&#160;"
+        assertEquals(
+            "<p>stats:<br><br><tt><tt>${sp}Year${sp.repeat(3)}N<br>${sp.repeat(2)}2019:${sp}${sp}2</tt></tt><br><br>after</p>",
+            simplifyMastodonHtml(html),
+        )
+    }
+
+    @Test
+    fun codeBlockKeepsTagsAndCountsEntitiesAsOneColumn() {
+        // タグの中の空白は触らない。文字参照は 1 桁。<br> で桁は 0 に戻る
+        val html = "<pre><span class=\"k\">a&amp;b</span>\tc<br>d\te</pre>"
+        val sp = "&#160;"
+        assertEquals(
+            """<p><tt><span class="k">a&amp;b</span>${sp.repeat(5)}c<br>d${sp.repeat(7)}e</tt></p>""",
+            simplifyMastodonHtml(html),
+        )
+    }
+
+    @Test
+    fun codeBlockDropsNewlineAfterOpeningTag() {
+        assertEquals("<p><tt>x</tt></p>", simplifyMastodonHtml("<pre>\nx\n</pre>"))
+    }
+
+    @Test
+    fun inlineCodeIsMonospace() {
+        assertEquals("<p>run <tt>ls -l</tt></p>", simplifyMastodonHtml("""<p>run <code class="x">ls -l</code></p>"""))
+    }
+
+    @Test
+    fun copyKeepsCodeBlockTabs() {
+        assertEquals(
+            "<p>a<br><br><tt><code>x\ty&#160;&#160;z<br>w</code></tt></p>",
+            mastodonHtmlForCopy("<p>a</p><pre><code>x\ty  z\nw\n</code></pre>"),
+        )
+    }
+
+    @Test
+    fun onlyHtmlWhitespaceIsTrimmable() {
+        assertEquals(listOf(true, true, true, true, true), listOf(' ', '\t', '\n', '\r', '\u000C').map { it.isHtmlWhitespace() })
+        // 全角スペースで揃えた行頭・コードブロックの字下げは削らない
+        assertEquals(false, '\u3000'.isHtmlWhitespace())
+        assertEquals(false, '\u00A0'.isHtmlWhitespace())
+    }
 }

@@ -141,10 +141,10 @@ private fun AnnotatedString.linkTexts(): Map<String, String> =
         .distinctBy { it.first }
         .toMap()
 
-/** HTML 変換で前後に残る空白・改行を取り除く。 */
+/** HTML 変換で前後に残る空白・改行を取り除く。全角スペース・コードブロックの字下げ (`&#160;`) は残す。 */
 private fun AnnotatedString.trimWhitespace(): AnnotatedString {
-    val start = text.indexOfFirst { !it.isWhitespace() }
+    val start = text.indexOfFirst { !it.isHtmlWhitespace() }
     if (start == -1) return AnnotatedString("")
-    val end = text.indexOfLast { !it.isWhitespace() } + 1
+    val end = text.indexOfLast { !it.isHtmlWhitespace() } + 1
     return if (start == 0 && end == length) this else subSequence(start, end)
 }

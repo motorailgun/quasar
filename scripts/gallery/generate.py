@@ -322,6 +322,12 @@ def build_fixtures(e, avatars, header, media, tall):
     post_variety = [
         # 本文の空行は段落の切れ目 (</p><p>) で来る。空行として表示されるか
         st.make(bob, p("1 段落目") + p("空行の後の 2 段落目<br>改行だけの行") + p("3 段落目")),
+        # コードブロック (<pre><code>)。タブ・空白・改行で揃えた表がそのまま等幅で並ぶか。文中の <code> も等幅
+        st.make(alice, p("表 (<code>&lt;pre&gt;</code> の中はタブ区切り):")
+                + "<pre><code> Name\tCount\t  Ratio\n  a:\t    12\t   0.25\n  b:\t  3456\t   0.75\n\n Total:\t  3468\t   1.00\n</code></pre>"
+                + p("コードの後の段落")),
+        # 全角スペース (U+3000) で揃えた表。本文の先頭の全角スペースも残るか (半角の空白・改行だけが HTML の空白)
+        st.make(bob, p("\u3000\u3000\u3000\u3000\u3000朝\u3000昼<br>りんご\u3000\u3000⭕\u3000❌<br>\u3000みかん\u3000❌\u3000⭕")),
         st.make(alice, p("添付 4 枚"), media_attachments=[mediaj(i, u) for i, u in enumerate(media)]),
         st.make(alice, p("閲覧注意の添付 (ぼかし)"), sensitive=True,
                 media_attachments=[mediaj(10, stripes), mediaj(11, tall, 600, 900)]),

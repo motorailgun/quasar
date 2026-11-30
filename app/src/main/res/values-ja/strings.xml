@@ -404,7 +404,7 @@
 
     <string name="settings_auto_update">自動更新</string>
     <string name="settings_stream_summary">新着をすぐに表示する</string>
-    <string name="settings_stream_global_summary">大きなサーバーでは流量が多く、通信量・電池を多く使います</string>
+    <string name="settings_stream_global_summary">大きなサーバーでは流量が多く、通信量と消費電力が増加します</string>
     <string name="settings_notifications">通知</string>
     <string name="settings_notification_api">まとめ方</string>
     <string name="settings_notification_api_grouped">まとめる</string>
@@ -461,6 +461,9 @@
     <!-- ポストの翻訳 (端末内のモデル) -->
     <string name="settings_experimental">実験的機能</string>
     <string name="settings_experimental_summary">開発中の機能</string>
+    <string name="settings_local_network">ローカルネットワークへのアクセス</string>
+    <string name="settings_local_network_allowed">許可されています。Android の設定で変更できます</string>
+    <string name="settings_local_network_not_allowed">この端末と同じネットワークにあるサーバーを使うのに必要です</string>
     <string name="settings_experimental_note">これらの機能は試験的なもので、正しく動作しないことがあります。今後のアップデートで変更・削除される可能性があります。</string>
     <string name="settings_translation">翻訳</string>
     <string name="settings_translation_summary">翻訳先の言語・言語ごとの翻訳の表示</string>
@@ -468,7 +471,7 @@
     <string name="settings_translation_model_ready">ダウンロード済み (%1$s) · Built with PLaMo</string>
     <string name="settings_translation_model_missing">未ダウンロード。タップしてダウンロード (%1$s)</string>
     <string name="settings_translation_enabled">端末内で翻訳</string>
-    <string name="settings_translation_enabled_summary">PLaMo 3 Translate でポストを翻訳します。処理はオンデバイスで行われます。</string>
+    <string name="settings_translation_enabled_summary">PLaMo 3 Translate でポストを翻訳します。処理はオンデバイスで行われます</string>
     <string name="settings_translation_model_downloading">ダウンロード中… %1$s / %2$s</string>
     <string name="settings_translation_model_waiting">ネットワークを待っています…</string>
     <string name="settings_translation_model_verifying">ダウンロードしたファイルを確認しています…</string>
@@ -476,7 +479,7 @@
     <string name="settings_translation_model_failed_network">ダウンロードできませんでした。タップして再試行</string>
     <string name="settings_translation_model_failed_corrupted">ダウンロードしたファイルが壊れていました。タップして再試行</string>
     <string name="settings_translation_download_title">翻訳モデルをダウンロードしますか？</string>
-    <string name="settings_translation_download_message">PLaMo 3 Translate 0.8B (%1$s) を Hugging Face からダウンロードします。モバイルデータ通信では通信量がかかります。</string>
+    <string name="settings_translation_download_message">PLaMo 3 Translate 0.8B (%1$s) を Hugging Face からダウンロードします。モバイルデータ通信では通信量がかかります</string>
     <string name="settings_translation_download">ダウンロード</string>
     <string name="settings_translation_cancel_download_title">ダウンロードを中止しますか？</string>
     <string name="settings_translation_cancel_download">中止</string>

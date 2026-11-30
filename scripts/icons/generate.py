@@ -47,6 +47,7 @@ ICONS = [
     ("Image", "image", False, [O, F]),
     ("Info", "info", False, [O]),
     ("KeyboardArrowRight", "keyboard_arrow_right", True, [F]),
+    ("Lan", "lan", False, [O]),
     ("Language", "language", False, [O]),
     ("License", "license", False, [O]),
     ("ContentCopy", "content_copy", False, [O]),

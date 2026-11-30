@@ -690,7 +690,13 @@ private fun EntryProviderScope<NavKey>.settingsEntries(
     entry<Route.SettingsConfirmations> {
         WithDeviceSettings(container) { ConfirmationSettingsPage(it.confirmations, update, onBack = navigator::back) }
     }
-    entry<Route.SettingsExperimental> { ExperimentalSettingsPage(onNavigate = navigate, onBack = navigator::back) }
+    entry<Route.SettingsExperimental> {
+        ExperimentalSettingsPage(
+            translationAvailable = container.postTranslations != null,
+            onNavigate = navigate,
+            onBack = navigator::back,
+        )
+    }
     entry<Route.SettingsTranslation> {
         val translations = container.postTranslations
         if (translations == null) {

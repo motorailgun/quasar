@@ -1,17 +1,17 @@
 package es.aria_on_the_planet.quasar.ui.settings
 
-import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import es.aria_on_the_planet.quasar.R
-import es.aria_on_the_planet.quasar.ui.translation.languageDisplayName
-import es.aria_on_the_planet.quasar.ui.component.composer.LanguageDialog
 import es.aria_on_the_planet.quasar.domain.model.PostVisibility
 import es.aria_on_the_planet.quasar.domain.model.settings.AccountSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.AvatarShape
@@ -23,9 +23,14 @@ import es.aria_on_the_planet.quasar.domain.model.settings.DisplaySettings
 import es.aria_on_the_planet.quasar.domain.model.settings.NotificationApi
 import es.aria_on_the_planet.quasar.domain.model.settings.PostMenuItem
 import es.aria_on_the_planet.quasar.domain.model.settings.StreamingSettings
+import es.aria_on_the_planet.quasar.ui.component.composer.LanguageDialog
+import es.aria_on_the_planet.quasar.ui.component.dialog.ConfirmDialog
+import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
+import es.aria_on_the_planet.quasar.ui.component.permission.hasLocalNetworkAccess
+import es.aria_on_the_planet.quasar.ui.component.permission.localNetworkPermissionExists
+import es.aria_on_the_planet.quasar.ui.component.permission.openAppSettings
 import es.aria_on_the_planet.quasar.ui.component.post.descriptionRes
 import es.aria_on_the_planet.quasar.ui.component.post.labelRes
-import es.aria_on_the_planet.quasar.ui.component.dialog.ConfirmDialog
 import es.aria_on_the_planet.quasar.ui.component.settings.SettingsActionItem
 import es.aria_on_the_planet.quasar.ui.component.settings.SettingsChoiceItem
 import es.aria_on_the_planet.quasar.ui.component.settings.SettingsFooter
@@ -36,6 +41,7 @@ import es.aria_on_the_planet.quasar.ui.component.settings.SettingsSliderItem
 import es.aria_on_the_planet.quasar.ui.component.settings.SettingsSplitSwitchItem
 import es.aria_on_the_planet.quasar.ui.component.settings.SettingsSwitchItem
 import es.aria_on_the_planet.quasar.ui.navigation.Route
+import es.aria_on_the_planet.quasar.ui.translation.languageDisplayName
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -100,8 +106,8 @@ fun SettingsTopPage(
                 icon = Symbols.Outlined.TaskAlt,
                 onClick = { onNavigate(Route.SettingsConfirmations) },
             )
-            // 今の実験的機能は翻訳だけなので、翻訳の無いビルドではページごと出さない
-            if (translationAvailable) {
+            // 中身 (翻訳・ローカルネットワークへのアクセス) が 1 つも無ければページごと出さない
+            if (translationAvailable || localNetworkPermissionExists()) {
                 SettingsNavigationItem(
                     title = stringResource(R.string.settings_experimental),
                     summary = stringResource(R.string.settings_experimental_summary),
@@ -544,20 +550,48 @@ fun ConfirmationSettingsPage(confirmations: Set<ConfirmTarget>, update: UpdateDe
     }
 }
 
-/** 実験的機能: 試作の機能 (今は端末内の翻訳だけ) の入口 + 末尾の注意書き。 */
+/**
+ * 実験的機能: 試作の機能の入口 + 末尾の注意書き。端末内の翻訳 (翻訳の入ったビルドだけ) と、ローカルネットワークへの
+ * アクセス (Android 17 以上だけ。Android の設定のこのアプリのページを開く)。
+ */
 @Composable
-fun ExperimentalSettingsPage(onNavigate: (Route) -> Unit, onBack: () -> Unit) {
+fun ExperimentalSettingsPage(translationAvailable: Boolean, onNavigate: (Route) -> Unit, onBack: () -> Unit) {
     SettingsScaffold(title = stringResource(R.string.settings_experimental), onBack = onBack) {
         SettingsGroup(title = null) {
-            SettingsNavigationItem(
-                title = stringResource(R.string.settings_translation),
-                summary = stringResource(R.string.settings_translation_summary),
-                icon = Symbols.Outlined.Translate,
-                onClick = { onNavigate(Route.SettingsTranslation) },
-            )
+            if (translationAvailable) {
+                SettingsNavigationItem(
+                    title = stringResource(R.string.settings_translation),
+                    summary = stringResource(R.string.settings_translation_summary),
+                    icon = Symbols.Outlined.Translate,
+                    onClick = { onNavigate(Route.SettingsTranslation) },
+                )
+            }
+            if (localNetworkPermissionExists()) LocalNetworkAccessItem()
         }
         SettingsFooter(stringResource(R.string.settings_experimental_note))
     }
+}
+
+/**
+ * ローカルネットワークへのアクセス (端末と同じサブネットのサーバに繋ぐ権限)。押すと Android の設定のこのアプリのページを開く。
+ * 許可されているかは、設定から戻ったとき (ON_RESUME) に読み直す。
+ */
+@Composable
+private fun LocalNetworkAccessItem() {
+    val context = LocalContext.current
+    var granted by remember { mutableStateOf(hasLocalNetworkAccess(context)) }
+    LifecycleResumeEffect(Unit) {
+        granted = hasLocalNetworkAccess(context)
+        onPauseOrDispose {}
+    }
+    SettingsNavigationItem(
+        title = stringResource(R.string.settings_local_network),
+        summary = stringResource(
+            if (granted) R.string.settings_local_network_allowed else R.string.settings_local_network_not_allowed,
+        ),
+        icon = Symbols.Outlined.Lan,
+        onClick = { openAppSettings(context) },
+    )
 }
 
 @Composable

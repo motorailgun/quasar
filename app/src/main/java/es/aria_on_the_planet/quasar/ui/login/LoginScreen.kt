@@ -28,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -46,6 +47,7 @@ import es.aria_on_the_planet.quasar.data.auth.LoginError
 import es.aria_on_the_planet.quasar.data.auth.LoginStatus
 import es.aria_on_the_planet.quasar.data.auth.OAuthLogin
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
+import es.aria_on_the_planet.quasar.ui.component.permission.rememberLocalNetworkPermission
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -66,14 +68,23 @@ fun LoginScreen(login: OAuthLogin, onBack: (() -> Unit)? = null, relogin: Relogi
         mutableStateOf((relogin?.serverUrl ?: pendingServer)?.removePrefix("https://").orEmpty())
     }
     val serverUrl = normalizeServerUrl(server)
-    val busy = status == LoginStatus.Registering || status == LoginStatus.Exchanging
+    // ローカルネットワークのサーバなら、登録 (ブラウザを開く前) より先に権限を求める。その間も押せなくする
+    var checkingPermission by remember { mutableStateOf(false) }
+    val busy = checkingPermission || status == LoginStatus.Registering || status == LoginStatus.Exchanging
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val localNetwork = rememberLocalNetworkPermission()
 
     fun start() {
         val url = serverUrl ?: return
         if (busy) return
         scope.launch {
+            checkingPermission = true
+            try {
+                localNetwork.requestIfNeeded(url)
+            } finally {
+                checkingPermission = false
+            }
             val authorizeUrl = login.begin(url, reloginKey = relogin?.key) ?: return@launch
             if (!openInBrowser(context, authorizeUrl)) login.fail(LoginError.NoBrowser)
         }

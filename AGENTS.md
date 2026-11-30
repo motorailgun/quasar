@@ -19,7 +19,7 @@ API リファレンス: https://docs.joinmastodon.org/api/ , https://docs.joinma
 | 色 | Material Components (`com.google.android.material`) の `MaterialColors` (Custom colors の harmonize のみに使用) |
 | 差分 | java-diff-utils (`io.github.java-diff-utils`。編集履歴の版どうしの差分のアルゴリズムだけ。`domain/model/VersionDiff.kt`) |
 | ビルド | AGP 9 (built-in Kotlin), Kotlin 2.4 (compose / serialization プラグイン), version catalog `gradle/libs.versions.toml` |
-| SDK | compileSdk 37 (Compose / Coil の最新版が要求)、targetSdk 36、minSdk 33 |
+| SDK | compileSdk 37.2 (`release(37) { minorApiLevel = 2 }`。Compose / Coil の最新版が要求)、targetSdk 37 (下記「targetSdk 37 (Android 17)」)、minSdk 33 |
 | オンデバイス翻訳 (実験的機能) | llama.cpp (git submodule `third_party/llama.cpp`、タグ v1.0.0 = b12359) を `:llama` モジュール (NDK 29 + CMake + 薄い JNI) で。モデルは PLaMo 3 Translate 0.8B の GGUF (Q4_0)。フレーバー `full` だけ (下記「オンデバイス翻訳」) |
 
 DI フレームワークは現時点では使わず、`AppContainer` (手動 DI) で依存を組み立てる。ログイン中のアカウント 1 つ分の依存は
@@ -32,6 +32,7 @@ es.aria_on_the_planet.quasar
 ├── QuasarApplication.kt / MainActivity.kt   MainActivity が主の Activity (中身は QuasarNavHost)。共有の受け口は ui/share/ShareActivity
 ├── di/AppContainer.kt              手動 DI (アプリ全体のもの + アカウントごとの AccountUiContext を作る。AccountManager を持つ)
 ├── data/streaming/                 Streaming API (StreamingClient / StreamEvent)
+├── data/network/                   サーバが端末と同じサブネットか (LocalNetwork。Android 17 の ACCESS_LOCAL_NETWORK 用)
 ├── data/media/                     アップロード元 (UploadSource / ContentUriUploadSource) と進み具合付きの RequestBody、
 │                                   メディアの保存 (MediaDownloader / SystemMediaDownloader = DownloadManager)
 ├── data/
@@ -95,6 +96,7 @@ es.aria_on_the_planet.quasar
     │   ├── image/                  RemoteImage / LocalImage (画像表示の唯一の入口) + ImageKind / BlurHash デコーダ + プレースホルダ Painter
     │   │   └── loader/             Coil の ImageLoader とデコーダ (AnimationGate / APNG のデコーダ・再生・時刻計算・ヘッダの判定)
     │   ├── link/NewTaskUriHandler.kt 外部リンクを開く (NEW_TASK 付き。LocalUriHandler として提供)
+    │   ├── permission/LocalNetworkPermission.kt ローカルネットワークの権限を求める (ログインの始め) / Android の設定のアプリのページを開く
     │   ├── menu/ActionMenu.kt      ︙のメニュー (画面下からのシート。項目の上に header を置ける) + MenuItemText (項目の文字、Regular)
     │   ├── account/AccountActions.kt アカウントへの操作 (ブロック・ミュート・ブーストの非表示) の口 (LocalAccountActions) とメニューの項目
     │   ├── list/LoadMoreEffect.kt  末尾付近で追加読み込みを呼ぶ (PostList / NotificationList 共通)
@@ -1410,7 +1412,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   (`appliedVisibility`) から変わっていたら (ユーザーが選び直した・返信で狭めた) 触らない。設定を変えたときも同様に追従する。
 * **設定画面** (`Route.Settings` ほか、`Navigator.openSettings()`。入口はタイムラインのドロワー): AOSP
   (Android 16) の設定画面の形。ページ (`Route.Settings` / `SettingsDisplay` / `SettingsAnimation` / `SettingsTimelines` / `SettingsPostMenu` /
-  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。今は翻訳の入口だけで、翻訳の無いビルドでは出さない)) は他の画面と同じバックスタックに積む。
+  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド) と、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」)。どちらも無ければ出さない)) は他の画面と同じバックスタックに積む。
   トップは「アカウントの設定 (@acct@host)」(Timelines = 自動更新・通知 API / Posting = 公開範囲・言語・画像の扱い・メンションの候補のアイコン。使っているアカウントの設定を
   読み書きする。ログアウト中は出さない) と「アプリの設定」(Display / Post menu / Confirmations / 実験的機能。端末共通) に分け、
   その下にライセンス・ログアウト。ページの中身はエントリの中で読む (`WithDeviceSettings` / `WithAccountSettings`)。
@@ -1573,6 +1575,38 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
 * `Status.application` (User Agent) は他サーバのポストでは返らない。
 * 認証済みの Local / Global はミュート・ブロック・フィルタが効く (公開 API の結果と差が出ても正常)。
 * グローバルは「サーバに届いた順」で並び、表示時刻 (投稿日時) は前後する。
+
+### targetSdk 37 (Android 17)
+Android 17 の端末で targetSdk 37 のアプリにだけ効く変更のうち、Quasar に関わるもの (API 37 のエミュレーター + testbed で確認)。
+* **ローカルネットワークの権限 (`ACCESS_LOCAL_NETWORK`)**: **端末と同じサブネット**のサーバ (testbed の `10.0.2.2`・家の LAN に
+  立てたサーバ) へ Quasar 自身が繋ぐ (OkHttp・WebSocket・Coil) には、実行時の権限 `ACCESS_LOCAL_NETWORK` (NEARBY_DEVICES のグループ。
+  manifest に宣言済み) が要る。無いと TCP の接続が返らず (黙って捨てられる)、OkHttp の接続のタイムアウト (10 秒) で
+  `SocketTimeoutException` になる (ログインは「サーバーに接続できませんでした」、タイムラインは「Failed to load: failed to connect to …」。
+  権限が原因とは出ない)。Chrome の Custom Tab (OAuth の認可) は Chrome 自身の権限で、Quasar の権限には関係しない。targetSdk 36 以下・
+  Android 16 以下の端末では INTERNET だけで繋がる。
+  * **「ローカル」はプライベートアドレスではなく、端末と同じサブネット**。エミュレーター (10.0.2.16/24) で、権限が無いときの UDP の
+    送信が EPERM になるか (止められる相手だと即座に EPERM、そうでなければ送れる) で確かめた: 10.0.2.2・10.0.2.3・10.0.2.200 は止められ、
+    10.0.3.1・192.168.1.1・100.64.0.1・169.254.1.1・127.0.0.1・8.8.8.8 は止められなかった (ポートに依らない。UDP の `connect` だけでは
+    EPERM にならない)。判定は `data/network/LocalNetwork.kt` (`Subnet.contains` は純粋関数で `LocalNetworkTest`、端末のアドレスは
+    既定のネットワークの `LinkProperties.linkAddresses`。読むのに `ACCESS_NETWORK_STATE` が要る (インストール時に付く))。
+  * 求めるのは**ログインの始め**だけ (`LoginScreen` → `ui/component/permission/LocalNetworkPermission.kt`): クライアントの登録 (ブラウザを
+    開く前) より先に、サーバの名前を引いて (`resolvesToLocalNetwork`。2 秒で引けなければ求めない) 端末と同じサブネットなら、説明を
+    挟まずシステムのダイアログを出す。拒否されてもそのまま進めて、繋がらずに失敗する。
+  * ログインした後に許可する (アップデート前からのアカウント・拒否した・取り消した) のは、設定の「実験的機能」→「ローカルネットワークへの
+    アクセス」(Android 17 以上だけ出す。翻訳の無いビルドでも出る) から Android の設定のこのアプリのページ (アプリ情報) を開いてもらう。
+    権限のページを直に開く intent はアプリからは使えないので、そこから「権限」→「付近のデバイス」。許可されているかは戻ったとき
+    (ON_RESUME) に読み直して出す。許可しても失敗した読み込みはそのままなので、引っ張って更新する。
+  * アカウントを開いたとき (起動時) には求めない。以前は答えが出るまで画面を作らない形 (ゲート) にしていたが、起動時の
+    `fetchMe` (`AppContainer` がアカウントを開いた時点で走る) はゲートの外で止められず、作りが込み入るので外した。権限が無い間に始めた
+    接続は、後から許可しても繋がらずにタイムアウトする (エミュレーターで確認)。
+  * ダイアログの文言は NEARBY_DEVICES のグループのもの (「付近のデバイスの検出、接続、相対位置の特定」) で、アプリからは変えられない。
+  * 確かめるときの権限の付け外し: `adb shell pm grant|revoke <pkg> android.permission.ACCESS_LOCAL_NETWORK` (revoke はアプリを終わらせる。
+    もう一度ダイアログを出すには `pm clear-permission-flags <pkg> android.permission.ACCESS_LOCAL_NETWORK user-set user-fixed` も)。
+* **Certificate Transparency が既定でオン**: testbed の自前の CA (ユーザーが入れた CA、debug の `debug-overrides`) でも TLS は通った。
+* **ネイティブのライブラリの読み込みの制限 (Safer Native DCL。`System.load()` は読み取り専用のファイルだけ)**: `System.loadLibrary`・
+  ggml の `nativeLibraryDir` からの dlopen はそのまま動き、端末内の翻訳 (x86_64・CPU) で訳せた。
+* 影響しないことを確かめたもの: 大きな画面の向き・サイズの制限の opt-out の廃止 (manifest で向きを指定していない)、裏での音声の制限
+  (ビューアは `ON_STOP` で一時停止、インラインは `ON_STOP` で Player を解放)。
 
 ### 機密情報とログ
 * **アクセストークン・client_secret・認可コード・code_verifier をログ・例外のメッセージ・クラッシュレポートに出さない。**

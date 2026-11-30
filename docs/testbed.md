@@ -79,12 +79,28 @@ stable だけ + エミュレーターなら空きは 9〜10GB 程度残った (1
      → 警告を進めて `ca.der` を選ぶ。元の画面に戻れば入っている。
      * 設定の検索で「CA certificate」と入れても辿り着ける (→ Install anyway → PIN → `ca.der`)。
      * 警告の画面 (`InstallCaCertificateWarning`) は exported でないので、`am start` で直に開くことはできない。
+   * Play の無いイメージ (google_apis) なら `adb root` が使えるので、画面を操作せずにユーザーの CA の置き場所へ直に置ける
+     (置いたら再起動する):
+     ```
+     adb root
+     h=$(openssl x509 -subject_hash_old -noout -in testbed/state/certs/ca.crt)
+     openssl x509 -in testbed/state/certs/ca.crt -outform PEM > /tmp/$h.0
+     adb shell mkdir -p /data/misc/user/0/cacerts-added
+     adb push /tmp/$h.0 /data/misc/user/0/cacerts-added/
+     adb shell "chown -R system:system /data/misc/user/0/cacerts-added && chmod 755 /data/misc/user/0/cacerts-added && chmod 644 /data/misc/user/0/cacerts-added/* && restorecon -R /data/misc/user/0/cacerts-added"
+     adb reboot
+     ```
 3. debug ビルドを入れ、サーバに `legacy.quasar.test` 等を入れてログイン。認可は Chrome の Custom Tab で開く。
    * debug ビルドはユーザーが入れた CA を信頼する (下記「アプリ側の設定」)。手元で何かを足す必要は無い。
    * Chrome もユーザーの CA を信頼するので、証明書の警告は出ない。
    * 初回は Chrome の初回起動の画面と、「ローカル ネットワークへのアクセス」の許可 (`ERR_LOCAL_NETWORK_PERMISSION_MISSING`。
      `10.0.2.2` がプライベートアドレスのため) が出る。許可して読み込み直す (`small_phone` では許可は求められなかった)。
    * ログイン → 戻り (OAuth の往復) はこの手順で確認済み。
+   * **Android 17 (API 37) の端末では、Quasar にローカルネットワークの権限が要る** (targetSdk 37 のため。`10.0.2.2` は端末と同じ
+     サブネット)。ログインを押したときにシステムのダイアログで求めるので、許可する (拒否すると「サーバーに接続できませんでした」。
+     10 秒のタイムアウト)。ログインした後なら設定の「実験的機能」→「ローカルネットワークへのアクセス」から。adb で与えるなら
+     `adb shell pm grant es.aria_on_the_planet.quasar.debug android.permission.ACCESS_LOCAL_NETWORK`。
+     Chrome (Custom Tab) は Chrome 自身の権限で、API 37 のエミュレーターでは求められなかった。
 
 ## アプリ側の設定
 

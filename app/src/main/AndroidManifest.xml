@@ -2,6 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- targetSdk 37 (Android 17) から、端末と同じサブネットのサーバ (testbed の 10.0.2.2・家の LAN に立てたサーバ) へ
+         繋ぐのに要る実行時の権限 (NEARBY_DEVICES のグループ)。求めるのはログインの始め。後からは設定の「実験的機能」から -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- 端末のアドレス (サブネット) を見て、サーバが同じサブネットか (上の権限が要るか) を決める。インストール時に付く -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:name=".QuasarApplication"

@@ -31,7 +31,7 @@ android {
     defaultConfig {
         applicationId = "es.aria_on_the_planet.quasar"
         minSdk = 33
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 4
         versionName = "1.4"
 

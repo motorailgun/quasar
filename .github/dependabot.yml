@@ -16,6 +16,12 @@ updates:
     # 出たばかりの版はすぐ取り込まない (壊れた版・乗っ取られた版がすぐ取り下げられることがある)
     cooldown:
       default-days: 7
+    # プレリリース (alpha / beta / rc) を全部無視する設定は Dependabot に無い (ignore の update-types は semver の 3 つだけ、
+    # versions に "*-alpha*" のような書き方もできない)。代わりに、今の版が stable の依存にはプレリリースを提案しない
+    # (dependabot-core の maven/shared/shared_version_finder.rb。gradle も同じ)。なので libs.versions.toml の版は
+    # stable にしておく。プレリリースを書くとその依存には次のプレリリースも提案されるようになる
+    # (material3 を 1.5.0-beta01 にしていたら 1.6.0-alpha01 が来て、Compose 全体が alpha に上がった)。
+    # stable が無い photopicker (alpha のみ) だけは例外で、プレリリースの更新が来る。
     commit-message:
       prefix: deps
     open-pull-requests-limit: 10

@@ -21,7 +21,7 @@ android {
     namespace = "es.aria_on_the_planet.quasar"
     compileSdk {
         version = release(37) {
-            minorApiLevel = 1
+            minorApiLevel = 2
         }
     }
 

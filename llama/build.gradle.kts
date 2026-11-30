@@ -16,7 +16,7 @@ android {
     namespace = "es.aria_on_the_planet.quasar.llama"
     compileSdk {
         version = release(37) {
-            minorApiLevel = 1
+            minorApiLevel = 2
         }
     }
     ndkVersion = "29.0.14206865"

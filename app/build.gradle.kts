@@ -32,8 +32,8 @@ android {
         applicationId = "es.aria_on_the_planet.quasar"
         minSdk = 33
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.4"
+        versionCode = 5
+        versionName = "1.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

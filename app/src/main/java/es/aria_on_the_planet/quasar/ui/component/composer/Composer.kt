@@ -206,7 +206,6 @@ fun Composer(
                     if (poll != null) {
                         PollEditor(
                             poll = poll,
-                            onChange = { state.poll = it },
                             limits = limits,
                             modifier = Modifier.padding(top = 12.dp),
                         )

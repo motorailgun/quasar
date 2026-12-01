@@ -1024,9 +1024,11 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
 * 部品は**クイック投稿バーでも組み直せるよう分離**している。どれも状態を持たず、値とコールバックだけを受ける:
   `ComposerAccountIcon` (`UserIcon` + 取得前のプレースホルダ) / `ComposerTextField` (枠無しの `BasicTextField` + `TextFieldState`) /
   `ContentWarningField` / `VisibilityButton` (メニューで選ぶ。`compact` でアイコンのみ) / `ComposerToolbar` (スロット) +
-  `AttachMediaButton` / `PollButton` / `ContentWarningButton` / `CharacterCounter` / `AttachmentStrip` + `SensitiveMediaToggle` / `PollEditor`。
+  `AttachMediaButton` / `PollButton` / `ContentWarningButton` / `CharacterCounter` / `AttachmentStrip` + `SensitiveMediaToggle`。
+  例外は `PollEditor` で、本文と同じく入力欄の状態を受けて直接書き換える (`PollEditorState`: 選択肢ごとの `TextFieldState` + 期間・
+  複数選択。選択肢は端末内の番号 `key` で並べ、途中を消しても後ろの欄の状態がずれない)。
   `Composer` はそれらを X の配置で並べた全体のラッパー (高さいっぱいを使う前提。別の配置では部品を直接使う)。
-* 状態は `ComposerState` (`TextFieldState` + snapshot state)。バー・フル画面・共有では `ComposerSession` が持つ。単独で使うための
+* 状態は `ComposerState` (`TextFieldState` + snapshot state。投票は `PollEditorState`)。バー・フル画面・共有では `ComposerSession` が持つ。単独で使うための
   `rememberComposerState()` (`rememberSaveable`。添付は保存しない) もあるが、今は呼び出し元が無い。`toDraft()` で `PostDraft` にする。
 * ドメイン: `PostDraft` / `PollDraft` / `DraftAttachment` (+ `UploadState`)。送信可否は純粋関数 `PostDraft.problems(limits)`
   (空・文字数超過・メディアと投票の併用・未アップロード・選択肢の数/空/長さ)。メディアと投票は同時に付けられない (Mastodon の制約)

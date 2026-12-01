@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -21,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,37 +41,37 @@ import kotlin.time.Duration
 
 /**
  * 投票の編集欄: 選択肢 (追加・削除)、期間、複数選択。表示用の [es.aria_on_the_planet.quasar.ui.component.poll.PollView]
- * とは別物。選択肢は 2 つ以上・[ComposeLimits.maxPollOptions] 以下に保つ。
+ * とは別物。選択肢は 2 つ以上・[ComposeLimits.maxPollOptions] 以下に保つ。[poll] を直接書き換える。
  */
 @Composable
 fun PollEditor(
-    poll: PollDraft,
-    onChange: (PollDraft) -> Unit,
+    poll: PollEditorState,
     limits: ComposeLimits,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val removable = poll.options.size > MinOptions
         poll.options.forEachIndexed { index, option ->
-            PollOptionField(
-                index = index,
-                value = option,
-                maxLength = limits.maxPollOptionCharacters,
-                onValueChange = { value ->
-                    onChange(poll.copy(options = poll.options.toMutableList().also { it[index] = value }))
-                },
-                onRemove = if (poll.options.size > MinOptions) {
-                    { onChange(poll.copy(options = poll.options.filterIndexed { i, _ -> i != index })) }
-                } else {
-                    null
-                },
-            )
+            // 選択肢ごとの key で並べる (途中を消しても後ろの欄の状態がずれない)
+            key(option.key) {
+                PollOptionField(
+                    index = index,
+                    state = option.text,
+                    maxLength = limits.maxPollOptionCharacters,
+                    onRemove = if (removable) {
+                        { poll.removeOption(option.key) }
+                    } else {
+                        null
+                    },
+                )
+            }
         }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             if (poll.options.size < limits.maxPollOptions) {
-                TextButton(onClick = { onChange(poll.copy(options = poll.options + "")) }) {
+                TextButton(onClick = poll::addOption) {
                     Icon(Symbols.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.composer_poll_add_option), modifier = Modifier.padding(start = 6.dp))
                 }
@@ -76,11 +79,11 @@ fun PollEditor(
             PollDurationChip(
                 selected = poll.expiresIn,
                 options = limits.pollDurations,
-                onSelect = { onChange(poll.copy(expiresIn = it)) },
+                onSelect = { poll.expiresIn = it },
             )
             FilterChip(
                 selected = poll.multiple,
-                onClick = { onChange(poll.copy(multiple = !poll.multiple)) },
+                onClick = { poll.multiple = !poll.multiple },
                 label = { Text(stringResource(R.string.composer_poll_multiple)) },
                 leadingIcon = if (poll.multiple) {
                     { Icon(Symbols.Filled.Check, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) }
@@ -95,22 +98,21 @@ fun PollEditor(
 @Composable
 private fun PollOptionField(
     index: Int,
-    value: String,
+    state: TextFieldState,
     maxLength: Int,
-    onValueChange: (String) -> Unit,
     onRemove: (() -> Unit)?,
 ) {
+    val length = state.text.length
     OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
+        state = state,
         modifier = Modifier.fillMaxWidth(),
         placeholder = { Text(stringResource(R.string.composer_poll_option, index + 1)) },
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         shape = RoundedCornerShape(12.dp),
-        isError = value.length > maxLength,
+        isError = length > maxLength,
         // 上限に近づいてから残りを出す (常に出すとうるさい)
-        suffix = if (value.length > maxLength - 10) {
-            { Text((maxLength - value.length).toString()) }
+        suffix = if (length > maxLength - 10) {
+            { Text((maxLength - length).toString()) }
         } else {
             null
         },
@@ -186,8 +188,7 @@ private const val MinutesPerDay = 24 * 60
 private fun PollEditorPreview() {
     QuasarTheme {
         PollEditor(
-            poll = PollDraft(options = listOf("Cats", "")),
-            onChange = {},
+            poll = remember { PollEditorState(PollDraft(options = listOf("Cats", ""))) },
             limits = ComposeLimits(),
             modifier = Modifier.padding(16.dp),
         )

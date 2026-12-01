@@ -10,8 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -30,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,10 +64,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 fun LoginScreen(login: OAuthLogin, onBack: (() -> Unit)? = null, relogin: ReloginTarget? = null) {
     val status by login.status.collectAsStateWithLifecycle()
     val pendingServer = (status as? LoginStatus.InBrowser)?.serverUrl
-    var server by rememberSaveable {
-        mutableStateOf((relogin?.serverUrl ?: pendingServer)?.removePrefix("https://").orEmpty())
-    }
-    val serverUrl = normalizeServerUrl(server)
+    val server = rememberTextFieldState((relogin?.serverUrl ?: pendingServer)?.removePrefix("https://").orEmpty())
+    val serverUrl = normalizeServerUrl(server.text.toString())
     // ローカルネットワークのサーバなら、登録 (ブラウザを開く前) より先に権限を求める。その間も押せなくする
     var checkingPermission by remember { mutableStateOf(false) }
     val busy = checkingPermission || status == LoginStatus.Registering || status == LoginStatus.Exchanging
@@ -127,14 +125,13 @@ fun LoginScreen(login: OAuthLogin, onBack: (() -> Unit)? = null, relogin: Relogi
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedTextField(
-                value = server,
-                onValueChange = { server = it },
+                state = server,
                 label = { Text(stringResource(R.string.login_server)) },
                 placeholder = { Text("mastodon.social") },
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 enabled = !busy && relogin == null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { start() }),
+                onKeyboardAction = { start() },
                 modifier = Modifier.fillMaxWidth(),
             )
             Button(

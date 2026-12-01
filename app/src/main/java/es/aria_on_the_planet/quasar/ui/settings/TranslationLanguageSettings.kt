@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -139,13 +141,13 @@ private fun TranslationModeItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddLanguageSheet(candidates: List<String>, locale: Locale, onAdd: (String) -> Unit, onDismiss: () -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
+    val query = rememberTextFieldState()
     val languages = remember(candidates, locale) {
         candidates
             .map { code -> LanguageName(code, languageDisplayName(code, locale), languageDisplayName(code, Locale.ENGLISH)) }
             .sortedBy { it.name }
     }
-    val needle = query.trim()
+    val needle = query.text.trim().toString()
     val shown = if (needle.isEmpty()) languages else languages.filter { it.matches(needle) }
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -158,9 +160,8 @@ private fun AddLanguageSheet(candidates: List<String>, locale: Locale, onAdd: (S
             modifier = Modifier.padding(horizontal = 24.dp),
         )
         OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            singleLine = true,
+            state = query,
+            lineLimits = TextFieldLineLimits.SingleLine,
             leadingIcon = { Icon(Symbols.Outlined.Search, contentDescription = null) },
             placeholder = { Text(stringResource(R.string.settings_translation_search_language)) },
             modifier = Modifier

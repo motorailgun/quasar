@@ -42,7 +42,7 @@ class ComposerState(
     var contentWarningEnabled by mutableStateOf(false)
     var visibility by mutableStateOf(visibility)
     var sensitive by mutableStateOf(sensitive)
-    var poll by mutableStateOf<PollDraft?>(null)
+    var poll by mutableStateOf<PollEditorState?>(null)
     var attachments by mutableStateOf<List<DraftAttachment>>(emptyList())
 
     /** ポストの言語 (ISO 639)。`null` (Auto) なら送らずサーバに任せる。 */
@@ -117,7 +117,7 @@ class ComposerState(
         visibility = visibility,
         sensitive = sensitive,
         attachments = attachments,
-        poll = poll,
+        poll = poll?.toDraft(),
         inReplyToId = inReplyTo?.statusId,
         quotedStatusId = quote?.statusId,
         language = language,
@@ -125,7 +125,7 @@ class ComposerState(
 
     /** 投票の有無を切り替える (メディアがある間は付けられない)。 */
     fun togglePoll() {
-        poll = if (poll == null && attachments.isEmpty()) PollDraft() else null
+        poll = if (poll == null && attachments.isEmpty()) PollEditorState() else null
     }
 
     fun removeAttachment(localId: String) {
@@ -153,7 +153,7 @@ class ComposerState(
         contentWarningEnabled = draft.contentWarning != null
         visibility = draft.visibility
         sensitive = draft.sensitive
-        poll = draft.poll
+        poll = draft.poll?.let(::PollEditorState)
         attachments = draft.attachments
         language = draft.language
     }
@@ -165,7 +165,7 @@ class ComposerState(
          */
         val Saver: Saver<ComposerState, Any> = listSaver(
             save = { state ->
-                val poll = state.poll
+                val poll = state.poll?.toDraft()
                 listOf(
                     state.text.text.toString(),
                     state.contentWarning.text.toString(),
@@ -189,7 +189,7 @@ class ComposerState(
                     contentWarningEnabled = saved[2] as Boolean
                     val options = saved[5] as List<String>?
                     if (options != null) {
-                        poll = PollDraft(options, (saved[6] as Long).seconds, saved[7] as Boolean)
+                        poll = PollEditorState(PollDraft(options, (saved[6] as Long).seconds, saved[7] as Boolean))
                     }
                     language = saved[8] as String?
                 }

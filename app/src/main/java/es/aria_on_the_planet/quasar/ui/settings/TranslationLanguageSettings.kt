@@ -1,6 +1,5 @@
 package es.aria_on_the_planet.quasar.ui.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -14,8 +13,9 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -147,7 +147,11 @@ private fun AddLanguageSheet(candidates: List<String>, locale: Locale, onAdd: (S
     }
     val needle = query.trim()
     val shown = if (needle.isEmpty()) languages else languages.filter { it.matches(needle) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Text(
             stringResource(R.string.settings_translation_add_language),
             style = MaterialTheme.typography.titleLarge,
@@ -171,10 +175,11 @@ private fun AddLanguageSheet(candidates: List<String>, locale: Locale, onAdd: (S
         ) {
             items(shown, key = { it.code }) { language ->
                 ListItem(
-                    headlineContent = { Text(language.name) },
+                    onClick = { onAdd(language.code) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable { onAdd(language.code) },
-                )
+                ) {
+                    Text(language.name)
+                }
             }
         }
     }

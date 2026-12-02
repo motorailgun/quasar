@@ -1,16 +1,17 @@
 package es.aria_on_the_planet.quasar.ui.component.composer
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -70,6 +71,11 @@ fun VisibilityButton(
     }
 }
 
+/**
+ * 公開範囲を選ぶメニュー (Expressive のまとまりのあるメニュー)。各項目は公開範囲のアイコン + 名前 + 補足で、選んでいるものは
+ * 選択中の項目 (色付きの面) として出す。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun VisibilityMenu(
     expanded: Boolean,
@@ -77,28 +83,20 @@ private fun VisibilityMenu(
     onSelect: (PostVisibility) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        PostVisibility.entries.forEach { visibility ->
-            DropdownMenuItem(
-                text = {
-                    Column {
-                        Text(stringResource(visibility.labelRes), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            stringResource(visibility.descriptionRes),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-                onClick = { onSelect(visibility) },
-                leadingIcon = { Icon(visibility.selectorIcon, contentDescription = null) },
-                trailingIcon = {
-                    // 選択の有無で幅が変わらないよう枠は常に確保する
-                    Box(Modifier.size(24.dp)) {
-                        if (visibility == selected) Icon(Symbols.Filled.Check, contentDescription = null)
-                    }
-                },
-            )
+    val options = PostVisibility.entries
+    DropdownMenuPopup(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+            options.forEachIndexed { index, visibility ->
+                SelectableDropdownMenuItem(
+                    selected = visibility == selected,
+                    onClick = { onSelect(visibility) },
+                    text = { Text(stringResource(visibility.labelRes)) },
+                    supportingText = { Text(stringResource(visibility.descriptionRes)) },
+                    shapes = MenuDefaults.itemShape(index, options.size),
+                    leadingIcon = { Icon(visibility.selectorIcon, contentDescription = null) },
+                    selectedLeadingIcon = { Icon(visibility.selectorIcon, contentDescription = null) },
+                )
+            }
         }
     }
 }

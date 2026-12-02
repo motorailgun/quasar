@@ -12,6 +12,7 @@ import es.aria_on_the_planet.quasar.domain.model.postLanguageCodes
 import es.aria_on_the_planet.quasar.domain.model.settings.AccountSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.AvatarShape
 import es.aria_on_the_planet.quasar.domain.model.settings.ColumnLayout
+import es.aria_on_the_planet.quasar.domain.model.settings.ThemeMode
 import es.aria_on_the_planet.quasar.domain.model.settings.ConfirmTarget
 import es.aria_on_the_planet.quasar.domain.model.settings.DefaultConfirmations
 import es.aria_on_the_planet.quasar.domain.model.settings.DefaultVisibilityChoices
@@ -188,6 +189,13 @@ private fun DeviceSettingFields(): List<SettingField<DeviceSettings, *, *>> = li
         DisplaySettings.ScaleRange,
         { it.display.fontScale },
         { s, v -> s.copy(display = s.display.copy(fontScale = v)) },
+    ),
+    SettingField(
+        stringPreferencesKey("theme_mode"),
+        { it.display.themeMode },
+        { s, v -> s.copy(display = s.display.copy(themeMode = v)) },
+        encode = { it.name },
+        decode = { stored -> enumOrNull<ThemeMode>(stored)?.let(::Decoded) },
     ),
     SettingField(
         stringPreferencesKey("avatar_shape"),

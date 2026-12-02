@@ -29,6 +29,7 @@ import es.aria_on_the_planet.quasar.data.session.SecureStorage
 import es.aria_on_the_planet.quasar.data.settings.AccountSettingsStore
 import es.aria_on_the_planet.quasar.data.settings.DeviceSettingsStore
 import es.aria_on_the_planet.quasar.data.settings.SettingsStore
+import es.aria_on_the_planet.quasar.data.settings.syncThemeMode
 import es.aria_on_the_planet.quasar.data.translation.PostTranslator
 import es.aria_on_the_planet.quasar.data.translation.TextClassifierLanguageDetector
 import es.aria_on_the_planet.quasar.data.translation.TranslationModelFiles
@@ -86,6 +87,8 @@ class AppContainer(context: Context) {
     val deviceSettings: DeviceSettingsStore = SettingsStore.device(context, appScope)
 
     init {
+        // 設定のテーマ (ライト / ダーク) をアプリの night mode として OS に渡す
+        syncThemeMode(appContext, deviceSettings, appScope)
         // 一覧に無いアカウントのファイル (ログアウトの途中で終わった分) と、アカウントごとに分ける前のキャッシュを消す
         val keys = accountStore.state.value.accounts.mapTo(HashSet()) { it.key.value }
         CacheDatabase.deleteOthers(context, keep = keys)

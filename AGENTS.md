@@ -1391,7 +1391,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
     `ComposerSession` の公開範囲、`AppContainer` の投稿欄の画像の扱い。端末共通: `PostTranslationStore`)。
 * `QuasarAppContent` が `LocalDisplaySettings` (`ui/settings/`)・`LocalUriHandler` (外部リンク、`NewTaskUriHandler`) と
   `ActionConfirmationHost` を提供する。Activity の setContent は `QuasarAppContent(container)` で包む (MainActivity とデバッグ用ギャラリー)。
-  表示設定の項目: `longPostMaxLines` (長文の折りたたみ行数、null で無効)、
+  表示設定の項目: `themeMode` (ライト / ダーク。下記「テーマ / 色」)、`longPostMaxLines` (長文の折りたたみ行数、null で無効)、
   `animateImages` (画像のアニメーション全体。オフなら他の 3 つに関わらず止める) / `animatePostEmojis` (ポストの中身の絵文字) /
   `animateOtherEmojis` (それ以外の絵文字) / `animateAvatars` (アイコン)。判定は `DisplaySettings.animates(ImageKind)`、
   `surfaceBlur` (一覧の上に浮かぶ UI の背景をぼかすか。既定オン) / `surfaceBlurRadiusDp` (ui では `surfaceBlurRadius: Dp`) /
@@ -1453,6 +1453,12 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
 ## テーマ / 色
 
 * `QuasarTheme` は dynamic color + `MaterialExpressiveTheme`。
+* ライト / ダークは設定 (Display →「テーマ」、`DisplaySettings.themeMode`: `System` (既定) / `Light` / `Dark`)。`QuasarTheme` の引数ではなく、
+  `syncThemeMode` (`data/settings/ThemeModeSync.kt`、`AppContainer` が起動時から設定を見る) が `UiModeManager.setApplicationNightMode` で
+  アプリの night mode として OS に渡す。Configuration の uiMode ごと変わるので、`isSystemInDarkTheme`・`values-night` のテーマ
+  (Compose が描く前のウィンドウの背景)・システムバーのアイコンの色 (`enableEdgeToEdge`)・埋め込みの Photo Picker が揃う。変えると Activity は
+  作り直される (状態は残る)。OS が値を覚えているので、次の起動は設定の読み込みを待たずに最初から正しいテーマ (起動時に同じ値を設定し直しても
+  作り直されないことをエミュレーターで確認済み)。今の値を読む API は無い。**`isSystemInDarkTheme()` 以外でライト / ダークを決めない**。
 * **ウィンドウの背景は最上位で決める (各画面・部品で後ろに背景を敷かない)**: Compose が描いていない所 (画面・ページの
   切り替えで半透明になった間、最初のフレームの前) に見えるのはウィンドウの背景。
   * Compose が描き始める前: テーマ (`res/values[-night]/themes.xml` の `Theme.Quasar`) の `windowBackground`。端末の

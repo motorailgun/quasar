@@ -354,7 +354,7 @@
     <string name="settings_account_section">アカウントの設定 (%1$s)</string>
     <string name="settings_app_section">アプリの設定</string>
     <string name="settings_display">表示</string>
-    <string name="settings_display_summary">レイアウト・長いポスト・アイコンの形・ぼかし・アニメーション</string>
+    <string name="settings_display_summary">テーマ・レイアウト・長いポスト・アイコンの形・ぼかし・アニメーション</string>
     <string name="settings_timelines">タイムライン</string>
     <string name="settings_timelines_summary">自動更新・通知</string>
     <string name="settings_posting">投稿</string>
@@ -377,6 +377,11 @@
     <string name="settings_avatar_shape_rounded_square">角丸四角形</string>
     <string name="settings_mention_suggestion_avatars">メンションの候補にアイコンを表示</string>
     <string name="settings_mention_suggestion_avatars_summary">メンションの入力中に出る @ユーザー名 の候補の横に、アカウントのアイコンを表示します。</string>
+    <string name="settings_appearance">外観</string>
+    <string name="settings_theme">テーマ</string>
+    <string name="settings_theme_system">端末の設定に従う</string>
+    <string name="settings_theme_light">ライト</string>
+    <string name="settings_theme_dark">ダーク</string>
     <string name="settings_layout">レイアウト</string>
     <string name="settings_column_layout">表示レイアウトの固定</string>
     <string name="settings_column_layout_auto">自動 (画面の幅に合わせる)</string>

@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import es.aria_on_the_planet.quasar.domain.model.PostVisibility
 import es.aria_on_the_planet.quasar.domain.model.settings.AccountSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.AvatarShape
+import es.aria_on_the_planet.quasar.domain.model.settings.ThemeMode
 import es.aria_on_the_planet.quasar.domain.model.settings.ColumnLayout
 import es.aria_on_the_planet.quasar.domain.model.settings.ConfirmTarget
 import es.aria_on_the_planet.quasar.domain.model.settings.DefaultConfirmations
@@ -31,6 +32,7 @@ class SettingsPreferencesTest {
     /** 全項目を既定値から変えた設定 (端末共通)。 */
     private val changed = DeviceSettings(
         display = DisplaySettings(
+            themeMode = ThemeMode.Dark,
             longPostMaxLines = null,
             surfaceBlur = false,
             menuBlur = false,
@@ -208,6 +210,7 @@ class SettingsPreferencesTest {
         val prefs = mutablePreferencesOf(
             stringPreferencesKey("notification_api") to "Something",
             stringPreferencesKey("avatar_shape") to "Hexagon",
+            stringPreferencesKey("theme_mode") to "Sepia",
             stringPreferencesKey("default_visibility") to "Direct",
             stringPreferencesKey("default_language") to "xx-unknown",
             intPreferencesKey("long_post_max_lines") to -3,

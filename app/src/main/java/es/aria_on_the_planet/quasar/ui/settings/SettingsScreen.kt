@@ -16,6 +16,7 @@ import es.aria_on_the_planet.quasar.domain.model.PostVisibility
 import es.aria_on_the_planet.quasar.domain.model.settings.AccountSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.AvatarShape
 import es.aria_on_the_planet.quasar.domain.model.settings.ColumnLayout
+import es.aria_on_the_planet.quasar.domain.model.settings.ThemeMode
 import es.aria_on_the_planet.quasar.domain.model.settings.ConfirmTarget
 import es.aria_on_the_planet.quasar.domain.model.settings.DefaultVisibilityChoices
 import es.aria_on_the_planet.quasar.domain.model.settings.DeviceSettings
@@ -163,8 +164,9 @@ private val LongPostMaxLinesChoices = listOf(null, 4, 6, 8, 12, 16)
 private val MaxFpsChoices = listOf(15, 30, 60, null)
 private val AvatarShapeChoices = AvatarShape.entries
 private val ColumnLayoutChoices = ColumnLayout.entries
+private val ThemeModeChoices = ThemeMode.entries
 
-/** 表示: UI・文字の倍率・カラムの並べ方・長文の折りたたみ・アイコンの形・ぼかし・アニメーション。 */
+/** 表示: テーマ・UI・文字の倍率・カラムの並べ方・長文の折りたたみ・アイコンの形・ぼかし・アニメーション。 */
 @Composable
 fun DisplaySettingsPage(
     display: DisplaySettings,
@@ -174,6 +176,23 @@ fun DisplaySettingsPage(
 ) {
     fun updateDisplay(transform: DisplaySettings.() -> DisplaySettings) = update { it.copy(display = it.display.transform()) }
     SettingsScaffold(title = stringResource(R.string.settings_display), onBack = onBack) {
+        SettingsGroup(title = stringResource(R.string.settings_appearance)) {
+            SettingsChoiceItem(
+                title = stringResource(R.string.settings_theme),
+                options = ThemeModeChoices,
+                selected = display.themeMode,
+                label = { mode ->
+                    stringResource(
+                        when (mode) {
+                            ThemeMode.System -> R.string.settings_theme_system
+                            ThemeMode.Light -> R.string.settings_theme_light
+                            ThemeMode.Dark -> R.string.settings_theme_dark
+                        },
+                    )
+                },
+                onSelect = { updateDisplay { copy(themeMode = it) } },
+            )
+        }
         SettingsGroup(title = stringResource(R.string.settings_scale)) {
             ScaleSliderItem(
                 title = stringResource(R.string.settings_ui_scale),

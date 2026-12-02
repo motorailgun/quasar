@@ -379,7 +379,7 @@
     <string name="settings_account_section">Account settings (%1$s)</string>
     <string name="settings_app_section">App settings</string>
     <string name="settings_display">Display</string>
-    <string name="settings_display_summary">Layout, long posts, avatar shape, blur, animation</string>
+    <string name="settings_display_summary">Theme, layout, long posts, avatar shape, blur, animation</string>
     <string name="settings_timelines">Timelines</string>
     <string name="settings_timelines_summary">Auto-update, notifications</string>
     <string name="settings_posting">Posting</string>
@@ -404,6 +404,11 @@
     <string name="settings_avatar_shape_rounded_square">Rounded square</string>
     <string name="settings_mention_suggestion_avatars">Show avatars in mention suggestions</string>
     <string name="settings_mention_suggestion_avatars_summary">Show the account\'s avatar next to each @username suggested while typing a mention.</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System default</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
     <string name="settings_layout">Layout</string>
     <string name="settings_column_layout">Force display layout</string>
     <string name="settings_column_layout_auto">Automatic (by screen width)</string>

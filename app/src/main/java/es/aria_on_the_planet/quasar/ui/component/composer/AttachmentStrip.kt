@@ -21,7 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -30,6 +30,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -70,8 +71,16 @@ fun AttachmentStrip(
 ) {
     if (attachments.isEmpty()) return
     val scrollState = rememberScrollState()
-    val startFade by animateFloatAsState(if (scrollState.canScrollBackward) 1f else 0f, label = "startFade")
-    val endFade by animateFloatAsState(if (scrollState.canScrollForward) 1f else 0f, label = "endFade")
+    val startFade by animateFloatAsState(
+        if (scrollState.canScrollBackward) 1f else 0f,
+        MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "startFade",
+    )
+    val endFade by animateFloatAsState(
+        if (scrollState.canScrollForward) 1f else 0f,
+        MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "endFade",
+    )
     Row(
         modifier = modifier
             .horizontalFadingEdges(width = FadingEdgeWidth, start = { startFade }, end = { endFade })
@@ -131,8 +140,12 @@ fun AttachmentThumbnail(
                 if (progress == null) {
                     LoadingIndicator(color = MediaOverlayColors.Content)
                 } else {
-                    val animated by animateFloatAsState(progress, label = "uploadProgress")
-                    CircularProgressIndicator(
+                    val animated by animateFloatAsState(
+                        progress,
+                        WavyProgressIndicatorDefaults.ProgressAnimationSpec,
+                        label = "uploadProgress",
+                    )
+                    CircularWavyProgressIndicator(
                         progress = { animated },
                         color = MediaOverlayColors.Content,
                         trackColor = MediaOverlayColors.ContentInactive,

@@ -81,8 +81,16 @@ fun ConnectedTabRow(
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
-    val startFade by animateFloatAsState(if (scrollState.canScrollBackward) 1f else 0f, label = "tabsStartFade")
-    val endFade by animateFloatAsState(if (scrollState.canScrollForward) 1f else 0f, label = "tabsEndFade")
+    val startFade by animateFloatAsState(
+        if (scrollState.canScrollBackward) 1f else 0f,
+        MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "tabsStartFade",
+    )
+    val endFade by animateFloatAsState(
+        if (scrollState.canScrollForward) 1f else 0f,
+        MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "tabsEndFade",
+    )
     val reveals = remember(tabs.size) { List(tabs.size) { TabReveal() } }
     val widthSpec = MaterialTheme.motionScheme.fastSpatialSpec<Int>()
     val scope = rememberCoroutineScope()

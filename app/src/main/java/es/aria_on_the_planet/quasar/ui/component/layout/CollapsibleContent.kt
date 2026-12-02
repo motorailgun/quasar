@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
@@ -63,7 +64,11 @@ fun CollapsibleContent(
     // 高さはレイアウトで決まるので、そのまま読むと項目が画面に入るたびに組み立て直しになる。はみ出すかどうかが
     // 変わったときだけ組み立て直す (収まる本文が大半なので、ほとんどは 1 回で済む)
     val overflows by remember(maxPx) { derivedStateOf { contentHeight > maxPx } }
-    val fade by animateFloatAsState(if (overflows && !isExpanded) 1f else 0f, label = "collapseFade")
+    val fade by animateFloatAsState(
+        if (overflows && !isExpanded) 1f else 0f,
+        MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "collapseFade",
+    )
 
     Column(modifier.fillMaxWidth()) {
         Box(

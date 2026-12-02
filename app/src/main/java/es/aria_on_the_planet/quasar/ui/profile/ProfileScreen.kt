@@ -230,7 +230,11 @@ private fun ProfileBody(
         derivedStateOf { currentList.firstVisibleItemIndex > 0 || currentList.firstVisibleItemScrollOffset > 0 }
     }
     // 一覧がタブの裏に入っていない間は不透明 (今までどおり)、入ったらぼかしに切り替える
-    val tabsSolidAlpha by animateFloatAsState(if (listScrolled) 0f else 1f, label = "tabsSolidAlpha")
+    val tabsSolidAlpha by animateFloatAsState(
+        if (listScrolled) 0f else 1f,
+        MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "tabsSolidAlpha",
+    )
     val surface = MaterialTheme.colorScheme.surface
 
     // スワイプでもボタンでも、行き先のタブを選択として扱う (初めて開くタブはここで読み込む)

@@ -170,13 +170,19 @@ private fun composerToggleColors() = IconButtonDefaults.iconToggleButtonColors(
 @Composable
 fun CharacterCounter(used: Int, max: Int, modifier: Modifier = Modifier) {
     val remaining = max - used
-    val progress by animateFloatAsState((used.toFloat() / max).coerceIn(0f, 1f), label = "characterProgress")
+    val progress by animateFloatAsState(
+        (used.toFloat() / max).coerceIn(0f, 1f),
+        // 打つたびに追従させたいので、進み具合の部品の既定 (ゆっくり追う) ではなく動き用の値
+        MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "characterProgress",
+    )
     val color by animateColorAsState(
         when {
             remaining < 0 -> MaterialTheme.colorScheme.error
             remaining <= WarningThreshold -> MaterialTheme.colorScheme.tertiary
             else -> MaterialTheme.colorScheme.primary
         },
+        MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "characterColor",
     )
     val description = stringResource(R.string.composer_remaining_characters, remaining)

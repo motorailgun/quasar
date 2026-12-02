@@ -173,7 +173,7 @@ internal fun DrawerAccountHeader(
             if (accounts != null) {
                 val rotation by animateFloatAsState(
                     if (expanded) 270f else 90f,
-                    MaterialTheme.motionScheme.defaultEffectsSpec(),
+                    MaterialTheme.motionScheme.defaultSpatialSpec(),
                     label = "accountsChevron",
                 )
                 IconButton(onClick = onToggleExpanded) {

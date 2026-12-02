@@ -25,7 +25,11 @@ import es.aria_on_the_planet.quasar.R
 @Composable
 fun ShowMoreToggle(expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     // `>` を展開時は上向きに回す
-    val rotation by animateFloatAsState(if (expanded) -90f else 0f, label = "showMoreChevron")
+    val rotation by animateFloatAsState(
+        if (expanded) -90f else 0f,
+        MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "showMoreChevron",
+    )
     Row(
         modifier = modifier
             .clickable(onClick = onToggle)
@@ -51,7 +55,11 @@ fun ShowMoreToggle(expanded: Boolean, onToggle: () -> Unit, modifier: Modifier =
 /** 中央に置く `>` の丸ボタン (折りたたみ時は下向き、展開時は上向き)。ピン留め等で使う。 */
 @Composable
 fun ChevronToggle(expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
-    val rotation by animateFloatAsState(if (expanded) -90f else 90f, label = "chevronRotation")
+    val rotation by animateFloatAsState(
+        if (expanded) -90f else 90f,
+        MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "chevronRotation",
+    )
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         FilledTonalIconButton(onClick = onToggle) {
             Icon(

@@ -47,7 +47,7 @@ import es.aria_on_the_planet.quasar.ui.component.post.rememberPostActionHandler
 import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailLoading
 import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailMessage
 import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailScaffold
-import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailTitle
+import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailTitleName
 
 private val AvatarCenterX = ThreadLineDefaults.AvatarCenterX
 private val AvatarTopY = ThreadLineDefaults.AvatarTopY
@@ -149,15 +149,8 @@ fun PostScreen(
                 onRefresh = viewModel::refresh,
                 revealTitleAfterIndex = mainIndex,
                 title = { Text(stringResource(R.string.post_title)) },
-                revealedTitle = thread?.post?.let { post ->
-                    {
-                        DetailTitle(
-                            name = post.author.nameOrAcct,
-                            emojis = post.author.emojis,
-                            subtitle = "@${post.author.fullScreenName}",
-                        )
-                    }
-                },
+                revealedTitle = thread?.post?.let { post -> { DetailTitleName(post.author.nameOrAcct, post.author.emojis) } },
+                revealedSubtitle = thread?.post?.let { post -> { Text("@${post.author.fullScreenName}") } },
             ) {
                 when {
                     thread == null && state.error != null -> DetailMessage(state.error!!, R.string.post_error)

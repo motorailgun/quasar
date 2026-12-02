@@ -34,6 +34,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,7 +64,7 @@ import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailLoading
 import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailMessage
 import es.aria_on_the_planet.quasar.ui.component.scaffold.OverlayDetailScaffold
 import androidx.compose.runtime.mutableIntStateOf
-import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailTitle
+import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailTitleName
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import es.aria_on_the_planet.quasar.ui.component.tabs.ConnectedTab
 import es.aria_on_the_planet.quasar.ui.component.tabs.ConnectedTabRow
@@ -263,7 +264,8 @@ private fun ProfileBody(
         // タブを初めて開いたときの読み込みは一覧側に出すので、引っ張って更新したときだけ出す
         isRefreshing = profile != null && (state.profile.isRefreshing || (feed.isRefreshing && feed.loaded)),
         onRefresh = onRefresh,
-        revealedTitle = profile?.let { { ProfileTitle(it) } },
+        revealedTitle = profile?.let { { DetailTitleName(it.user.nameOrAcct, it.user.emojis) } },
+        revealedSubtitle = profile?.let { { ProfilePostsCount(it) } },
         actions = { barAlpha ->
             if (profile != null) {
                 ProfileMenu(profile = profile, state = state.button, onAccountAction = onAccountAction, barAlpha = barAlpha)
@@ -458,14 +460,11 @@ private fun ProfileTab.emptyMessage(): Int = when (this) {
     ProfileTab.Bookmarks -> R.string.profile_no_bookmarks
 }
 
+/** トップバーのサブタイトルの「N ポスト」。 */
 @Composable
-private fun ProfileTitle(profile: Profile) {
+private fun ProfilePostsCount(profile: Profile) {
     val locale = LocalConfiguration.current.locales[0]
-    DetailTitle(
-        name = profile.user.nameOrAcct,
-        emojis = profile.user.emojis,
-        subtitle = stringResource(R.string.profile_posts_count, formatCount(profile.postsCount, locale)),
-    )
+    Text(stringResource(R.string.profile_posts_count, formatCount(profile.postsCount, locale)))
 }
 
 /** ヘッダ画像が隠れていくとき、トップバーが透明から不透明に変わるまでのスクロール量。 */

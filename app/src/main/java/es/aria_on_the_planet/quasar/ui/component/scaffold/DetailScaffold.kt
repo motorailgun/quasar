@@ -8,11 +8,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
-import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -20,7 +18,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -40,7 +37,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.size
@@ -50,7 +46,6 @@ import androidx.compose.runtime.setValue
 import es.aria_on_the_planet.quasar.ui.component.player.MediaOverlayColors
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import es.aria_on_the_planet.quasar.R
 import es.aria_on_the_planet.quasar.ui.feed.LoadError
 import es.aria_on_the_planet.quasar.domain.model.CustomEmoji
 import es.aria_on_the_planet.quasar.ui.component.text.EmojiText
@@ -58,11 +53,13 @@ import es.aria_on_the_planet.quasar.ui.component.list.LoadErrorMessage
 
 /**
  * 詳細画面 (プロフィール・ポスト等) 共通の骨組み。
- * 戻るボタン付きのトップバーと pull-to-refresh を持ち、[listState] の先頭から
- * [revealTitleAfterIndex] 番目のアイテムが画面外に出たら、タイトルを [revealedTitle] に切り替える。
+ * 戻るボタン付きのトップバー (M3 のタイトル + サブタイトル) と pull-to-refresh を持ち、[listState] の先頭から
+ * [revealTitleAfterIndex] 番目のアイテムが画面外に出たら、タイトル・サブタイトルを [revealedTitle] / [revealedSubtitle] に切り替える。
  *
  * @param title 通常時のタイトル。
- * @param revealedTitle スクロール後のタイトル。`null` なら常に [title]。
+ * @param subtitle 通常時のサブタイトル。`null` なら出さない (タイトルだけ)。
+ * @param revealedTitle スクロール後のタイトル。`null` なら切り替えない (常に [title] / [subtitle])。
+ * @param revealedSubtitle スクロール後のサブタイトル。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,7 +71,9 @@ fun DetailScaffold(
     modifier: Modifier = Modifier,
     revealTitleAfterIndex: Int = 0,
     title: @Composable () -> Unit = {},
+    subtitle: (@Composable () -> Unit)? = null,
     revealedTitle: (@Composable () -> Unit)? = null,
+    revealedSubtitle: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val revealIndex by rememberUpdatedState(revealTitleAfterIndex)
@@ -88,7 +87,9 @@ fun DetailScaffold(
         onRefresh = onRefresh,
         modifier = modifier,
         title = title,
+        subtitle = subtitle,
         revealedTitle = revealedTitle,
+        revealedSubtitle = revealedSubtitle,
         content = content,
     )
 }
@@ -96,9 +97,9 @@ fun DetailScaffold(
 /**
  * [DetailScaffold] の、タイトルを切り替えるかを呼び出し側が決める版 (一覧が 1 本ではない画面向け)。
  *
- * @param titleRevealed `true` なら [revealedTitle] を出す。
+ * @param titleRevealed `true` なら [revealedTitle] / [revealedSubtitle] を出す。
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DetailScaffold(
     onBack: () -> Unit,
@@ -107,7 +108,9 @@ fun DetailScaffold(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     title: @Composable () -> Unit = {},
+    subtitle: (@Composable () -> Unit)? = null,
     revealedTitle: (@Composable () -> Unit)? = null,
+    revealedSubtitle: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val showRevealed = revealedTitle != null && titleRevealed
@@ -122,12 +125,13 @@ fun DetailScaffold(
                 }
             },
             title = {
-                AnimatedContent(
-                    targetState = showRevealed,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "detailTitle",
-                ) { revealed ->
+                SwitchingTitle(showRevealed, label = "detailTitle") { revealed ->
                     if (revealed) revealedTitle?.invoke() else title()
+                }
+            },
+            subtitle = {
+                SwitchingTitle(showRevealed, label = "detailSubtitle") { revealed ->
+                    if (revealed) revealedSubtitle?.invoke() else subtitle?.invoke()
                 }
             },
         )
@@ -145,7 +149,7 @@ fun DetailScaffold(
 }
 
 /**
- * [DetailScaffold] の、トップバーを中身の上に重ねる版 (プロフィールのヘッダ画像をバーの裏まで描く用)。
+ * [DetailScaffold] の、トップバーを中身の上に重ねる版 (タイトル・サブタイトルはスクロール後の [revealedTitle] / [revealedSubtitle] だけ) (プロフィールのヘッダ画像をバーの裏まで描く用)。
  * 中身は画面の上端 (ステータスバーの裏) から描き、バーの面の濃さは [barAlpha] (0 = 透明、1 = 不透明。引数はバーの高さ (px)。
  * 描画時に読む) で決める。
  * 透明な間は戻るボタンに丸い下地 ([MediaOverlayColors]) を敷き、画像の上でも読めるようにする。
@@ -153,7 +157,7 @@ fun DetailScaffold(
  * @param actions バーの右端。引数はバーの濃さ ([OverlayBarIconButton] に渡すと戻るボタンと同じ見た目になる)。
  * @param content 引数はバーの高さ (ステータスバー込み)。中身はこの分を上端の余白・畳み切ったときの位置に使う。
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OverlayDetailScaffold(
     onBack: () -> Unit,
@@ -163,6 +167,7 @@ fun OverlayDetailScaffold(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     revealedTitle: (@Composable () -> Unit)? = null,
+    revealedSubtitle: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.(barAlpha: () -> Float) -> Unit = {},
     content: @Composable BoxScope.(barHeight: Dp) -> Unit,
 ) {
@@ -188,12 +193,13 @@ fun OverlayDetailScaffold(
                     },
                     actions = { actions(alpha) },
                     title = {
-                        AnimatedContent(
-                            targetState = showRevealed,
-                            transitionSpec = { fadeIn() togetherWith fadeOut() },
-                            label = "detailTitle",
-                        ) { revealed ->
+                        SwitchingTitle(showRevealed, label = "detailTitle") { revealed ->
                             if (revealed) revealedTitle?.invoke()
+                        }
+                    },
+                    subtitle = {
+                        SwitchingTitle(showRevealed, label = "detailSubtitle") { revealed ->
+                            if (revealed) revealedSubtitle?.invoke()
                         }
                     },
                 )
@@ -280,25 +286,26 @@ fun DetailRefreshBox(
     )
 }
 
-/** トップバー用の 2 段タイトル (表示名 + 補足)。 */
+/**
+ * トップバーのタイトルに出す表示名 (カスタム絵文字入り・1 行で省略)。文字の大きさ・色はトップバーのタイトルの既定に任せる。
+ * 補足 (@acct・件数等) はトップバーの `subtitle` に渡す。
+ */
 @Composable
-fun DetailTitle(name: String, emojis: List<CustomEmoji>, subtitle: String) {
-    Column {
-        EmojiText(
-            text = name,
-            emojis = emojis,
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+fun DetailTitleName(name: String, emojis: List<CustomEmoji>) {
+    EmojiText(text = name, emojis = emojis, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/**
+ * トップバーのタイトル・サブタイトルの欄の中身を、[revealed] に応じてフェードで切り替える。欄の高さも追従する
+ * (サブタイトルが出るとタイトルが上へ滑る)。
+ */
+@Composable
+private fun SwitchingTitle(revealed: Boolean, label: String, content: @Composable (revealed: Boolean) -> Unit) {
+    AnimatedContent(
+        targetState = revealed,
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = label,
+    ) { content(it) }
 }
 
 /** 初回読み込み中の全面表示。 */

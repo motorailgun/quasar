@@ -22,7 +22,7 @@ import es.aria_on_the_planet.quasar.ui.component.post.PostCallbacks
 import es.aria_on_the_planet.quasar.ui.component.post.PostList
 import es.aria_on_the_planet.quasar.ui.component.post.rememberPostActionHandler
 import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailScaffold
-import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailTitle
+import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailTitleName
 import es.aria_on_the_planet.quasar.ui.component.user.UserSummary
 import es.aria_on_the_planet.quasar.ui.feed.TimelineItem
 
@@ -79,20 +79,26 @@ fun AccountReactionsContent(
     val listState = rememberLazyListState()
     val items = remember(state.posts) { state.posts.map(TimelineItem::PostItem) }
 
+    val postsTitle = type.postsTitle(if (state.loaded) state.posts.size else postCount)
     DetailScaffold(
         onBack = onBack,
         listState = listState,
         // 初回の読み込みは一覧側に出すので、引っ張って更新したときだけ出す
         isRefreshing = state.isRefreshing && state.loaded,
         onRefresh = onRefresh,
+        // アカウントが分かるまでは件数の文言だけをタイトルに出す
         title = {
-            val subtitle = type.postsTitle(if (state.loaded) state.posts.size else postCount)
             val account = state.account
             if (account != null) {
-                DetailTitle(account.nameOrAcct, account.emojis, subtitle)
+                DetailTitleName(account.nameOrAcct, account.emojis)
             } else {
-                Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(postsTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        },
+        subtitle = if (state.account != null) {
+            { Text(postsTitle) }
+        } else {
+            null
         },
     ) {
         PostList(

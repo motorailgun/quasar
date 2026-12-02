@@ -844,8 +844,9 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
       ポスト画面は本体が消えたら画面を閉じる。
     * 失敗は Toast (`PostEditorHost`)。
 * **DetailScaffold** (`ui/component/scaffold/`): Profile と Post で共通の骨組み。戻る付き TopAppBar、
-  pull-to-refresh、`revealTitleAfterIndex` 番目のアイテムが画面外に出たら `title` → `revealedTitle` に切り替え。
-  補助として `DetailTitle` (名前 + 補足の 2 段)、`DetailLoading`、`DetailMessage` を持つ。
+  pull-to-refresh、`revealTitleAfterIndex` 番目のアイテムが画面外に出たら `title` / `subtitle` → `revealedTitle` /
+  `revealedSubtitle` に切り替え。2 段のタイトルは M3 の `TopAppBar(title, subtitle)` で出す (自前の `Column` で組まない)。
+  補助として `DetailTitleName` (タイトルの欄に出す表示名。絵文字入り・1 行で省略)、`DetailLoading`、`DetailMessage` を持つ。
 * 遷移: `PostCard` のアイコン・表示名 (+ screenName)・「〜 boosted」ラベルのタップで `onUserClick`。
   タイムラインとプロフィールの両方から `openProfile` する (プロフィール中の本人の投稿からは遷移しない)。
   ポスト本体のタップ (`onPostClick`) はタイムライン・プロフィール (ピン留め含む)・ポスト詳細から `openPost` する。

@@ -13,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,7 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.aria_on_the_planet.quasar.R
 import es.aria_on_the_planet.quasar.domain.model.User
-import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailTitle
+import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailTitleName
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import es.aria_on_the_planet.quasar.ui.component.tabs.ConnectedTab
 import es.aria_on_the_planet.quasar.ui.component.tabs.ConnectedTabRow
@@ -62,13 +63,10 @@ fun FollowListScreen(
                     }
                 },
                 title = {
-                    state.profile?.let { profile ->
-                        DetailTitle(
-                            name = profile.user.nameOrAcct,
-                            emojis = profile.user.emojis,
-                            subtitle = "@${profile.user.screenName}",
-                        )
-                    }
+                    state.profile?.let { profile -> DetailTitleName(profile.user.nameOrAcct, profile.user.emojis) }
+                },
+                subtitle = {
+                    state.profile?.let { profile -> Text("@${profile.user.screenName}") }
                 },
             )
         },

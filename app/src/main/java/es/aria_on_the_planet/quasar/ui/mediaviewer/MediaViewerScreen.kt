@@ -17,11 +17,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -252,7 +255,11 @@ private fun TopBar(
     }
 }
 
-/** 右上のメニュー。保存・ブラウザで開くはどちらも元ファイル ([MediaAttachment.originalUrl]、リモートの原本優先)。 */
+/**
+ * 右上のメニュー (Expressive のまとまりのあるメニュー)。保存・ブラウザで開くはどちらも元ファイル
+ * ([MediaAttachment.originalUrl]、リモートの原本優先)。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MediaViewerMenu(
     media: MediaAttachment,
@@ -261,30 +268,30 @@ private fun MediaViewerMenu(
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val originalUrl = media.originalUrl
+    val saveLabel = stringResource(R.string.media_viewer_save)
+    val openLabel = stringResource(R.string.media_viewer_open_in_browser)
+    // 出す項目 (文言・アイコン・操作)。項目の形 (角の丸め) は並びの位置で決まるので先に並べておく
+    val items = buildList {
+        if (onSave != null && originalUrl != null) add(Triple(saveLabel, Symbols.Outlined.Download) { onSave(media) })
+        if (originalUrl != null) add(Triple(openLabel, Symbols.Outlined.OpenInNew) { onOpenUrl(originalUrl) })
+    }
     Box {
         IconButton(onClick = { expanded = true }) {
             Icon(Symbols.Outlined.MoreVert, stringResource(R.string.media_viewer_menu), tint = MediaOverlayColors.Content)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            if (onSave != null && originalUrl != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.media_viewer_save)) },
-                    leadingIcon = { Icon(Symbols.Outlined.Download, contentDescription = null) },
-                    onClick = {
-                        expanded = false
-                        onSave(media)
-                    },
-                )
-            }
-            if (originalUrl != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.media_viewer_open_in_browser)) },
-                    leadingIcon = { Icon(Symbols.Outlined.OpenInNew, contentDescription = null) },
-                    onClick = {
-                        expanded = false
-                        onOpenUrl(originalUrl)
-                    },
-                )
+        DropdownMenuPopup(expanded = expanded && items.isNotEmpty(), onDismissRequest = { expanded = false }) {
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                items.forEachIndexed { index, (label, icon, action) ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        leadingIcon = { Icon(icon, contentDescription = null) },
+                        shape = MenuDefaults.itemShape(index, items.size).shape,
+                        onClick = {
+                            expanded = false
+                            action()
+                        },
+                    )
+                }
             }
         }
     }

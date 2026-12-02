@@ -101,6 +101,12 @@ fun SearchScreen(
 
     Scaffold(
         topBar = {
+            // TODO: M3 の検索付きのトップバー (AppBarWithSearch + SearchBarDefaults.InputField) に揃える。
+            //  material3 1.5.0 では、AppBarWithSearch の検索欄 (SearchBarImpl) が入力欄を DisableSoftKeyboard で包み、
+            //  キーボードを出さない (押すと ExpandedFullScreenSearchBar に広がってそこで打つ想定)。この画面は結果を
+            //  下のタブに出していて広げた先が無いので、置き換えるだけでは打てなくなる (エミュレーターで確認)。揃えるなら
+            //  ExpandedFullScreenSearchBar を足し、開いたら広げる・確定したら畳むという流れごと作り直す。それまでは
+            //  TopAppBar + BasicTextField のまま。
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {

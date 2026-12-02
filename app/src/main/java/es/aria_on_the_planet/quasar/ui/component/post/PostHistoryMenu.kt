@@ -13,7 +13,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,16 +69,16 @@ fun PostHistoryMenu(
         onDismissRequest = onDismissRequest,
         header = {
             val versions = (shown as? PostHistoryMenuState.Loaded)?.versions
-            Text(
-                text = if (versions != null) {
-                    pluralStringResource(R.plurals.post_history_edited_times, versions.size - 1, versions.size - 1)
-                } else {
-                    stringResource(R.string.post_history_title)
-                },
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            )
+            // メニューのまとまりの見出し (文字・色・余白はメニューの標準)
+            MenuDefaults.DropdownMenuGroupLabel {
+                Text(
+                    if (versions != null) {
+                        pluralStringResource(R.plurals.post_history_edited_times, versions.size - 1, versions.size - 1)
+                    } else {
+                        stringResource(R.string.post_history_title)
+                    },
+                )
+            }
         },
     ) {
         when (val current = shown) {

@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,11 +15,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -191,7 +191,8 @@ internal fun DrawerAccountHeader(
 }
 
 /**
- * 全アカウントの一覧 (使っているアカウントは印付きで押せない) +「アカウントを追加」。[visible] の間だけ出す (縦に開閉する)。
+ * 全アカウントの一覧 +「アカウントを追加」。[visible] の間だけ出す (縦に開閉する)。行は M3 の [ListItem] を既定のまま使い、
+ * 使っているアカウントは選択中の行 (`selected = true`) + 右端の ✓ で出す。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -202,64 +203,49 @@ internal fun DrawerAccountList(accounts: DrawerAccounts, visible: Boolean, modif
         enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
         exit = shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
     ) {
-        Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            AccountRow(accounts.current, current = true, onClick = null)
+        Column(Modifier.padding(horizontal = 12.dp)) {
+            AccountRow(accounts.current, current = true, onClick = {})
             accounts.others.forEach { other -> AccountRow(other, current = false, onClick = { accounts.onSwitch(other.key) }) }
             AddAccountRow(onClick = accounts.onAdd)
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AccountRow(account: DrawerAccount, current: Boolean, onClick: (() -> Unit)?) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun AccountRow(account: DrawerAccount, current: Boolean, onClick: () -> Unit) {
+    ListItem(
+        selected = current,
+        onClick = onClick,
+        leadingContent = { AccountIcon(account.user, size = 40.dp) },
+        supportingContent = if (account.user != null) {
+            { Text(account.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        } else {
+            null
+        },
+        // 色・大きさは ListItem の既定 (選択中の行の右端の色)
+        trailingContent = if (current) {
+            { Icon(Symbols.Filled.CheckCircle, contentDescription = stringResource(R.string.drawer_account_current)) }
+        } else {
+            null
+        },
     ) {
-        AccountIcon(account.user, size = 40.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            if (account.user != null) {
-                UserName(account.user, style = MaterialTheme.typography.titleSmall)
-            }
-            Text(
-                account.label,
-                style = if (account.user != null) MaterialTheme.typography.bodySmall else MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (current) {
-            Icon(
-                Symbols.Filled.CheckCircle,
-                contentDescription = stringResource(R.string.drawer_account_current),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 8.dp).size(20.dp),
-            )
+        if (account.user != null) {
+            UserName(account.user, style = LocalTextStyle.current)
+        } else {
+            Text(account.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AddAccountRow(onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    ListItem(
+        onClick = onClick,
+        leadingContent = { Icon(Symbols.Filled.Add, contentDescription = null) },
     ) {
-        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-            Icon(Symbols.Filled.Add, contentDescription = null)
-        }
-        Spacer(Modifier.width(12.dp))
-        Text(stringResource(R.string.add_account), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.add_account))
     }
 }
 

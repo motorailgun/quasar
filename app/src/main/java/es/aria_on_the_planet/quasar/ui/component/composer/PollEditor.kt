@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -11,14 +12,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -126,6 +132,11 @@ private fun PollOptionField(
     )
 }
 
+/**
+ * 期間を選ぶチップ。押すと選択肢のメニュー (Expressive のまとまりのあるメニュー。選んでいるものに ✓。設定の
+ * `SettingsDropdownItem` と同じ形)。チップ自体は選択状態を持たない (今の値を出して開くだけ) ので AssistChip。
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PollDurationChip(
     selected: Duration,
@@ -134,35 +145,36 @@ private fun PollDurationChip(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        FilterChip(
-            selected = false,
+        AssistChip(
             onClick = { expanded = true },
             label = { Text(durationLabel(selected)) },
             leadingIcon = {
                 Icon(
                     Symbols.Outlined.Schedule,
                     contentDescription = stringResource(R.string.composer_poll_duration),
-                    modifier = Modifier.size(FilterChipDefaults.IconSize),
+                    modifier = Modifier.size(AssistChipDefaults.IconSize),
                 )
             },
             trailingIcon = {
-                Icon(Symbols.Filled.ArrowDropDown, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize))
+                Icon(Symbols.Filled.ArrowDropDown, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize))
             },
         )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { duration ->
-                DropdownMenuItem(
-                    text = { Text(durationLabel(duration)) },
-                    onClick = {
-                        expanded = false
-                        onSelect(duration)
-                    },
-                    trailingIcon = if (duration == selected) {
-                        { Icon(Symbols.Filled.Check, contentDescription = null) }
-                    } else {
-                        null
-                    },
-                )
+        DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                options.forEachIndexed { index, duration ->
+                    SelectableDropdownMenuItem(
+                        selected = duration == selected,
+                        onClick = {
+                            expanded = false
+                            onSelect(duration)
+                        },
+                        text = { Text(durationLabel(duration)) },
+                        shapes = MenuDefaults.itemShape(index, options.size),
+                        // ✓ の分を空けて、選んでいないものの文字の位置を揃える
+                        leadingIcon = { Spacer(Modifier.size(24.dp)) },
+                        selectedLeadingIcon = { Icon(Symbols.Filled.Check, contentDescription = null) },
+                    )
+                }
             }
         }
     }

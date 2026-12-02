@@ -1,10 +1,12 @@
 package es.aria_on_the_planet.quasar.ui.personal
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -15,6 +17,7 @@ import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -82,37 +85,73 @@ fun FollowRequestsScreen(
             },
             trailing = { user ->
                 val answering = state.answering[user.inServerId]
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledIconButton(
-                        onClick = { if (answering == null) viewModel.answer(user, accept = true) },
-                        enabled = answering != false,
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        AnswerIcon(
-                            Symbols.Filled.Check,
-                            stringResource(R.string.profile_follow_request_accept),
-                            loading = answering == true,
-                        )
+                val idle = answering == null
+                val accept = { if (idle) viewModel.answer(user, accept = true) }
+                val reject = {
+                    if (idle) {
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                            // 拒否は取り消せない (相手に申請し直してもらうしかない) ので、設定に従って確認する
+                            if (confirmer.confirm(ConfirmTarget.RejectFollowRequest)) {
+                                viewModel.answer(user, accept = false)
+                            }
+                        }
                     }
-                    OutlinedIconButton(
-                        onClick = {
-                            if (answering != null) return@OutlinedIconButton
-                            scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                // 拒否は取り消せない (相手に申請し直してもらうしかない) ので、設定に従って確認する
-                                if (confirmer.confirm(ConfirmTarget.RejectFollowRequest)) {
-                                    viewModel.answer(user, accept = false)
-                                }
+                }
+                val acceptLabel = stringResource(R.string.profile_follow_request_accept)
+                val rejectLabel = stringResource(R.string.profile_follow_request_reject)
+                val acceptInteraction = remember { MutableInteractionSource() }
+                val rejectInteraction = remember { MutableInteractionSource() }
+                // プロフィールの FollowRequestCard と同じ Expressive のボタンのまとまり (押した方が広がる)
+                ButtonGroup(
+                    // 2 つだけなので溢れない (必須の引数なので標準のものを渡しておく)
+                    overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
+                ) {
+                    customItem(
+                        buttonGroupContent = {
+                            FilledIconButton(
+                                onClick = accept,
+                                enabled = answering != false,
+                                shapes = IconButtonDefaults.shapes(),
+                                interactionSource = acceptInteraction,
+                                modifier = Modifier.animateWidth(acceptInteraction),
+                            ) {
+                                AnswerIcon(Symbols.Filled.Check, acceptLabel, loading = answering == true)
                             }
                         },
-                        enabled = answering != true,
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        AnswerIcon(
-                            Symbols.Outlined.Close,
-                            stringResource(R.string.profile_follow_request_reject),
-                            loading = answering == false,
-                        )
-                    }
+                        menuContent = { menu ->
+                            DropdownMenuItem(
+                                text = { Text(acceptLabel) },
+                                onClick = {
+                                    menu.dismiss()
+                                    accept()
+                                },
+                                enabled = idle,
+                            )
+                        },
+                    )
+                    customItem(
+                        buttonGroupContent = {
+                            OutlinedIconButton(
+                                onClick = reject,
+                                enabled = answering != true,
+                                shapes = IconButtonDefaults.shapes(),
+                                interactionSource = rejectInteraction,
+                                modifier = Modifier.animateWidth(rejectInteraction),
+                            ) {
+                                AnswerIcon(Symbols.Outlined.Close, rejectLabel, loading = answering == false)
+                            }
+                        },
+                        menuContent = { menu ->
+                            DropdownMenuItem(
+                                text = { Text(rejectLabel) },
+                                onClick = {
+                                    menu.dismiss()
+                                    reject()
+                                },
+                                enabled = idle,
+                            )
+                        },
+                    )
                 }
             },
         )

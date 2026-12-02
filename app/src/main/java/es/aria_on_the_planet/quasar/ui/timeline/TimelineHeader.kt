@@ -1,7 +1,6 @@
 package es.aria_on_the_planet.quasar.ui.timeline
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -23,6 +22,8 @@ import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -111,17 +112,23 @@ private fun Modifier.blurredSurface(hazeState: HazeState, style: SurfaceBlurStyl
     .clip(shape)
     .surfaceBlur(hazeState, style)
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MenuButton(hazeState: HazeState, blurStyle: SurfaceBlurStyle, onClick: () -> Unit) {
+    // ぼかしの面 (形の変わらない円) を下に敷き、ボタン自体は透明な IconButton (押すと Expressive の形に変わる)
     Box(
         Modifier
             .size(MenuButtonSize)
             .shadow(HeaderShadowElevation, CircleShape)
-            .blurredSurface(hazeState, blurStyle, CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
+            .blurredSurface(hazeState, blurStyle, CircleShape),
     ) {
-        Icon(Symbols.Outlined.Menu, contentDescription = stringResource(R.string.open_menu))
+        IconButton(
+            onClick = onClick,
+            shapes = IconButtonDefaults.shapes(),
+            modifier = Modifier.size(MenuButtonSize),
+        ) {
+            Icon(Symbols.Outlined.Menu, contentDescription = stringResource(R.string.open_menu))
+        }
     }
 }
 

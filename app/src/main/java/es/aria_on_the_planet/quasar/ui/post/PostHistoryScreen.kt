@@ -63,7 +63,6 @@ import es.aria_on_the_planet.quasar.ui.component.post.PostDetailDefaults
 import es.aria_on_the_planet.quasar.ui.component.post.formatDetailedTime
 import es.aria_on_the_planet.quasar.ui.component.post.rememberPostLinkHandler
 import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailLoading
-import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailTitle
 import es.aria_on_the_planet.quasar.ui.component.scaffold.backIcon
 import es.aria_on_the_planet.quasar.ui.component.scaffold.backLabel
 import es.aria_on_the_planet.quasar.ui.component.text.EmojiText
@@ -103,7 +102,7 @@ fun PostHistoryScreen(
 }
 
 /** [PostHistoryScreen] の中身 (ViewModel を持たない。デバッグ用ギャラリーからも使う)。 */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PostHistoryContent(
     state: PostHistoryState,
@@ -129,16 +128,11 @@ fun PostHistoryContent(
                         Icon(backIcon(), backLabel())
                     }
                 },
-                title = {
-                    val title = stringResource(R.string.post_history_title)
-                    if (versions.isNullOrEmpty()) {
-                        Text(title)
-                    } else {
-                        DetailTitle(
-                            name = title,
-                            emojis = emptyList(),
-                            subtitle = stringResource(R.string.post_history_position, pagerState.targetPage + 1, versions.size),
-                        )
+                title = { Text(stringResource(R.string.post_history_title)) },
+                // 「2 / 4」。版を読み込むまでは空 (タイトルだけ)
+                subtitle = {
+                    if (!versions.isNullOrEmpty()) {
+                        Text(stringResource(R.string.post_history_position, pagerState.targetPage + 1, versions.size))
                     }
                 },
                 actions = {

@@ -118,14 +118,14 @@ private fun MenuButton(hazeState: HazeState, blurStyle: SurfaceBlurStyle, onClic
     // ぼかしの面 (形の変わらない円) を下に敷き、ボタン自体は透明な IconButton (押すと Expressive の形に変わる)
     Box(
         Modifier
-            .size(MenuButtonSize)
+            .size(IconButtonDefaults.smallContainerSize())
             .shadow(HeaderShadowElevation, CircleShape)
             .blurredSurface(hazeState, blurStyle, CircleShape),
     ) {
         IconButton(
             onClick = onClick,
             shapes = IconButtonDefaults.shapes(),
-            modifier = Modifier.size(MenuButtonSize),
+            modifier = Modifier.size(IconButtonDefaults.smallContainerSize()),
         ) {
             Icon(Symbols.Outlined.Menu, contentDescription = stringResource(R.string.open_menu))
         }
@@ -152,7 +152,7 @@ private fun ColumnTabs(
     // 未選択のボタンは透明にして、この面を見せる
     Row(
         modifier = modifier
-            .height(TabHeight)
+            .height(ToggleButtonDefaults.MinHeight)
             // 一覧の上に浮いて見えるよう軽い影を付ける (視認性のため)
             .shadow(HeaderShadowElevation, CircleShape)
             // 選択中のボタンはカプセルの高さいっぱいに塗る (内側に寄せない)
@@ -170,7 +170,7 @@ private fun ColumnTabs(
                 onCheckedChange = { onSelect(type) },
                 modifier = Modifier
                     .weight(weight)
-                    .height(TabHeight)
+                    .height(ToggleButtonDefaults.MinHeight)
                     .semantics { role = Role.RadioButton },
                 shapes = columnTabShapes(index, selected),
                 colors = ToggleButtonDefaults.colors(
@@ -180,7 +180,7 @@ private fun ColumnTabs(
                     checkedContentColor = colors.onPrimary,
                 ),
             ) {
-                Icon(type.icon(), contentDescription = if (checked) null else label, modifier = Modifier.size(18.dp))
+                Icon(type.icon(), contentDescription = if (checked) null else label, modifier = Modifier.size(ToggleButtonDefaults.IconSize))
                 if (checked) {
                     Spacer(Modifier.width(ToggleButtonDefaults.IconSpacing))
                     Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -216,6 +216,4 @@ private val CircleCorner = CornerSize(50)
 private val GroupInnerCorner = CornerSize(6.dp)
 
 private const val SelectedWeight = 1.8f
-private val MenuButtonSize: Dp = 44.dp
-private val TabHeight: Dp = 44.dp
 private val HeaderShadowElevation: Dp = 8.dp

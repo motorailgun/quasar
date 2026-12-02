@@ -17,8 +17,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -98,10 +98,11 @@ fun EmojiSuggestionStrip(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(shown.emojis, key = { it.shortcode }) { emoji ->
-                AssistChip(
+                // 入力に応じて出る候補なので SuggestionChip (AssistChip は操作用)
+                SuggestionChip(
                     onClick = { shown.select(emoji) },
                     label = { Text(":${emoji.shortcode}:", maxLines = 1) },
-                    leadingIcon = {
+                    icon = {
                         RemoteImage(
                             url = emoji.url,
                             staticUrl = emoji.staticUrl,

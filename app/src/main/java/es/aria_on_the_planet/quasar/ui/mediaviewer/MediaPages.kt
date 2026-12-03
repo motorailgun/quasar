@@ -18,6 +18,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,10 +37,13 @@ import es.aria_on_the_planet.quasar.domain.model.MediaAttachment
 import es.aria_on_the_planet.quasar.ui.component.image.ImageKind
 import es.aria_on_the_planet.quasar.ui.component.image.RemoteImage
 import es.aria_on_the_planet.quasar.ui.component.player.FullControls
+import es.aria_on_the_planet.quasar.ui.component.player.MediaLoadState
+import es.aria_on_the_planet.quasar.ui.component.player.MediaLoadStatus
 import es.aria_on_the_planet.quasar.ui.component.player.MediaOverlayColors
 import es.aria_on_the_planet.quasar.ui.component.player.MediaPlayer
 import es.aria_on_the_planet.quasar.ui.component.player.MediaPoster
 import es.aria_on_the_planet.quasar.ui.component.player.PlaybackController
+import es.aria_on_the_planet.quasar.ui.component.player.rememberIsBuffering
 
 /**
  * 画像。元サイズの画像 (url → 読めなければ remote_url) を画面に収まるように拡大縮小して出す。
@@ -58,6 +62,8 @@ fun ImagePage(
 ) {
     val urls = media.viewUrls
     var urlIndex by rememberSaveable(media.id) { mutableIntStateOf(0) }
+    // 再読み込みの回数。同じ URL のままでは読み直さないので、変えて RemoteImage を作り直す
+    var attempt by remember(media.id) { mutableIntStateOf(0) }
     var loaded by remember(media.id) { mutableStateOf(false) }
     var failed by remember(media.id) { mutableStateOf(urls.isEmpty()) }
     val zoom = rememberZoomState(media.id, contentAspectRatio = media.meta?.aspectRatio)
@@ -83,27 +89,44 @@ fun ImagePage(
         Box(Modifier.fillMaxSize().zoomable(zoom), contentAlignment = Alignment.Center) {
             if (!loaded) MediaPoster(media, ContentScale.Fit, Modifier.fillMaxSize())
             urls.getOrNull(urlIndex)?.let { url ->
-                RemoteImage(
-                    url = url,
-                    kind = ImageKind.Other,
-                    contentDescription = media.description,
-                    contentScale = ContentScale.Fit,
-                    onLoaded = { size ->
-                        loaded = true
-                        // meta に無い・不正確なこともあるので、実際の画像の縦横比で移動範囲を決める
-                        if (size.width > 0f && size.height > 0f) {
-                            zoom.contentAspectRatio = size.width / size.height
-                            onLoaded(size.width / size.height)
-                        }
-                    },
-                    onError = {
-                        if (urlIndex < urls.lastIndex) urlIndex++ else failed = true
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
+                key(attempt) {
+                    RemoteImage(
+                        url = url,
+                        kind = ImageKind.Other,
+                        contentDescription = media.description,
+                        contentScale = ContentScale.Fit,
+                        onLoaded = { size ->
+                            loaded = true
+                            // meta に無い・不正確なこともあるので、実際の画像の縦横比で移動範囲を決める
+                            if (size.width > 0f && size.height > 0f) {
+                                zoom.contentAspectRatio = size.width / size.height
+                                onLoaded(size.width / size.height)
+                            }
+                        },
+                        onError = {
+                            if (urlIndex < urls.lastIndex) urlIndex++ else failed = true
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
-        if (failed && !loaded) {
+        // 拡大に合わせて動かないよう zoomable の外に置く。URL が 1 つも無いものは読み直しても同じなので出さない
+        if (urls.isNotEmpty()) {
+            MediaLoadStatus(
+                state = when {
+                    loaded -> MediaLoadState.Loaded
+                    failed -> MediaLoadState.Failed
+                    else -> MediaLoadState.Loading
+                },
+                onRetry = {
+                    urlIndex = 0
+                    failed = false
+                    attempt++
+                },
+                errorDescription = stringResource(R.string.media_viewer_load_error_retry),
+            )
+        } else {
             Icon(
                 Symbols.Outlined.BrokenImage,
                 contentDescription = stringResource(R.string.media_viewer_load_error),
@@ -127,6 +150,7 @@ fun PlayerPage(
     modifier: Modifier = Modifier,
 ) {
     val player = playback.player?.takeIf { playback.isActive(media) }
+    val isBuffering by rememberIsBuffering(player)
     MediaPlayer(
         media = media,
         player = player,
@@ -142,10 +166,16 @@ fun PlayerPage(
                 onVisibleChange = onControlsVisibleChange,
             )
         }
-        if (player != null && playback.failed) {
-            Text(
-                stringResource(R.string.player_error),
-                color = MediaOverlayColors.Content,
+        // 操作部分 (FullControls) より上に置き、再読み込みボタンを押せるようにする
+        if (player != null) {
+            MediaLoadStatus(
+                state = when {
+                    playback.failed -> MediaLoadState.Failed
+                    isBuffering -> MediaLoadState.Loading
+                    else -> MediaLoadState.Loaded
+                },
+                onRetry = playback::retry,
+                errorDescription = stringResource(R.string.player_error_retry),
                 modifier = Modifier.align(Alignment.Center),
             )
         }

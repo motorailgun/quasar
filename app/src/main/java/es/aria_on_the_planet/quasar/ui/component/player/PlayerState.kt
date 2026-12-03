@@ -26,6 +26,22 @@ fun rememberIsPlaying(player: Player?): State<Boolean> {
     return state
 }
 
+/** [player] が読み込み待ち ([Player.STATE_BUFFERING]、最初の読み込みと再生途中の両方) か。`null` なら常に `false`。 */
+@Composable
+fun rememberIsBuffering(player: Player?): State<Boolean> {
+    val state = remember(player) { mutableStateOf(player?.playbackState == Player.STATE_BUFFERING) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                state.value = playbackState == Player.STATE_BUFFERING
+            }
+        }
+        player?.addListener(listener)
+        onDispose { player?.removeListener(listener) }
+    }
+    return state
+}
+
 /** 再生中のメディアに音声トラックがあるか (gifv には無い)。トラックが分かるまでは `false`。 */
 @Composable
 fun rememberHasAudio(player: Player?): State<Boolean> {

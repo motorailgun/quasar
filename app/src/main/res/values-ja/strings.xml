@@ -215,6 +215,8 @@
     <string name="media_viewer_open_in_browser">ブラウザで開く</string>
     <string name="media_viewer_unsupported">この種類のメディアはアプリ内で表示できません</string>
     <string name="media_viewer_load_error">画像を読み込めませんでした</string>
+    <string name="media_viewer_load_error_retry">画像を読み込めませんでした。再読み込み</string>
+    <string name="player_error_retry">メディアを読み込めませんでした。再読み込み</string>
     <string name="column_notifications">通知</string>
     <string name="timeline_load_gap">もっと見る</string>
     <string name="column_empty">まだ何もありません</string>

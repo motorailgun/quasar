@@ -107,6 +107,15 @@ ui/mediaviewer/                 ビューア画面
 * ダブルタップは左右 1/3 で ±10 秒 (連打で「+20s」と積み上がる)。中央のダブルタップは何もしない。
 * ページ切り替え時のミュート: video / gifv はページをまたいで直前のミュート状態を引き継ぎ、audio は常に音ありで始める。
 * ミュートボタンは音声トラックがあるときだけ出る (Mastodon の gifv には無い)。
+* 読み込みの表示 (`MediaLoadStatus`、`ui/component/player/`。ビューアだけ): 中央に読み込み中は `ContainedLoadingIndicator`、
+  失敗したら同じ位置・大きさの再読み込みボタン (フェードで切り替わる)。読み込み中の表示はキャッシュから一瞬で読めるときに
+  点滅しないよう 350ms 待ってから出す。
+  * 画像: 読み込み中 = `loaded` でも `failed` でもない間 (url → remote_url を試している間も)。再読み込みは url からやり直し、
+    `key(attempt)` で `RemoteImage` を作り直す (同じ URL のままでは Coil は読み直さない)。表示は拡大に合わせて動かないよう `zoomable` の外。
+  * video / gifv / audio: 読み込み中 = `STATE_BUFFERING` (`rememberIsBuffering`。最初の読み込みと再生途中の両方)、失敗 =
+    `PlaybackController.failed`。再読み込みは `PlaybackController.retry()` (url から、失敗した位置で `prepare`)。操作部分より上に置く。
+  * タイムアウトも失敗として届く (OkHttp の既定: 接続・読み取りとも 10 秒)。動画は ExoPlayer が自分で何度か読み直してから
+    `onPlayerError` を出すので遅く、testbed のプロキシを `docker pause` したときはボタンに変わるまで約 45 秒だった (画像は約 10 秒)。
 * 再生中は画面を消さない (`View.keepScreenOn`)。開発機はアニメーション速度 0.5 倍の設定なので、アニメーションの見た目は設定値の半分。
 
 ## 描画は TextureView

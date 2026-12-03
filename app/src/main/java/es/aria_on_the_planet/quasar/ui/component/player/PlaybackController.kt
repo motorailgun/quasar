@@ -93,6 +93,23 @@ class PlaybackController(private val createPlayer: () -> ExoPlayer) {
         p.playWhenReady = true
     }
 
+    /**
+     * すべての候補 URL で失敗した ([failed]) 再生を、最初の URL から読み直す。位置は失敗したときのまま。
+     * 通信のタイムアウトもここに来る (ExoPlayer が何度か読み直した後に [Player.Listener.onPlayerError])。
+     */
+    fun retry() {
+        val current = media ?: return
+        val p = player ?: return
+        if (!failed) return
+        val urls = current.viewUrls
+        if (urls.isEmpty()) return
+        urlIndex = 0
+        failed = false
+        p.setMediaItem(MediaItem.fromUri(urls.first()), p.currentPosition.coerceAtLeast(0))
+        p.prepare()
+        p.playWhenReady = true
+    }
+
     /** 持ち主が [owner] のときだけ止める (他の持ち主の再生には触れない)。 */
     fun stop(owner: Any) {
         if (activeOwner === owner) stopActive()

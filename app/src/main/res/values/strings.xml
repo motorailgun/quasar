@@ -227,6 +227,8 @@
     <string name="media_viewer_open_in_browser">Open in browser</string>
     <string name="media_viewer_unsupported">This media type can\'t be shown in the app</string>
     <string name="media_viewer_load_error">Couldn\'t load the image</string>
+    <string name="media_viewer_load_error_retry">Couldn\'t load the image. Retry</string>
+    <string name="player_error_retry">Couldn\'t load this media. Retry</string>
     <string name="column_notifications">Notifications</string>
     <string name="timeline_load_gap">Load more</string>
     <string name="column_empty">Nothing here yet</string>

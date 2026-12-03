@@ -17,6 +17,7 @@ import es.aria_on_the_planet.quasar.domain.model.settings.AccountSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.AvatarShape
 import es.aria_on_the_planet.quasar.domain.model.settings.ColumnLayout
 import es.aria_on_the_planet.quasar.domain.model.settings.ThemeMode
+import es.aria_on_the_planet.quasar.domain.model.settings.UnknownMediaSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.ConfirmTarget
 import es.aria_on_the_planet.quasar.domain.model.settings.DefaultVisibilityChoices
 import es.aria_on_the_planet.quasar.domain.model.settings.DeviceSettings
@@ -107,15 +108,12 @@ fun SettingsTopPage(
                 icon = Symbols.Outlined.TaskAlt,
                 onClick = { onNavigate(Route.SettingsConfirmations) },
             )
-            // 中身 (翻訳・ローカルネットワークへのアクセス) が 1 つも無ければページごと出さない
-            if (translationAvailable || localNetworkPermissionExists()) {
-                SettingsNavigationItem(
-                    title = stringResource(R.string.settings_experimental),
-                    summary = stringResource(R.string.settings_experimental_summary),
-                    icon = Symbols.Outlined.Science,
-                    onClick = { onNavigate(Route.SettingsExperimental) },
-                )
-            }
+            SettingsNavigationItem(
+                title = stringResource(R.string.settings_experimental),
+                summary = stringResource(R.string.settings_experimental_summary),
+                icon = Symbols.Outlined.Science,
+                onClick = { onNavigate(Route.SettingsExperimental) },
+            )
         }
         SettingsGroup(title = null) {
             SettingsNavigationItem(
@@ -570,13 +568,28 @@ fun ConfirmationSettingsPage(confirmations: Set<ConfirmTarget>, update: UpdateDe
 }
 
 /**
- * 実験的機能: 試作の機能の入口 + 末尾の注意書き。端末内の翻訳 (翻訳の入ったビルドだけ) と、ローカルネットワークへの
- * アクセス (Android 17 以上だけ。Android の設定のこのアプリのページを開く)。
+ * 実験的機能: 試作の機能の入口 + 末尾の注意書き。端末内の翻訳 (翻訳の入ったビルドだけ)、種類の分からないメディア、
+ * ローカルネットワークへのアクセス (Android 17 以上だけ。Android の設定のこのアプリのページを開く)。
  */
 @Composable
-fun ExperimentalSettingsPage(translationAvailable: Boolean, onNavigate: (Route) -> Unit, onBack: () -> Unit) {
+fun ExperimentalSettingsPage(
+    translationAvailable: Boolean,
+    unknownMedia: UnknownMediaSettings,
+    onNavigate: (Route) -> Unit,
+    onBack: () -> Unit,
+) {
     SettingsScaffold(title = stringResource(R.string.settings_experimental), onBack = onBack) {
         SettingsGroup(title = null) {
+            SettingsNavigationItem(
+                title = stringResource(R.string.settings_unknown_media),
+                summary = if (unknownMedia.fetchRemote) {
+                    stringResource(R.string.settings_unknown_media_summary_on, unknownMedia.maxSizeMegabytes)
+                } else {
+                    stringResource(R.string.settings_unknown_media_summary_off)
+                },
+                icon = Symbols.Outlined.BrokenImage,
+                onClick = { onNavigate(Route.SettingsUnknownMedia) },
+            )
             if (translationAvailable) {
                 SettingsNavigationItem(
                     title = stringResource(R.string.settings_translation),
@@ -589,6 +602,66 @@ fun ExperimentalSettingsPage(translationAvailable: Boolean, onNavigate: (Route) 
         }
         SettingsFooter(stringResource(R.string.settings_experimental_note))
     }
+}
+
+/**
+ * 種類の分からない (unknown) メディア: 投稿元のサーバーから直接読むか ([UnknownMediaSettings.fetchRemote]) と、その大きさの上限
+ * (従量制でない / 従量制 / データセーバー中の 3 つ。スライダーは [UnknownMediaSettings.MaxSizeRange] を 1MB 刻み) + 末尾の警告。接続中のサーバーへの取り直しの依頼は設定に関わらず行う。
+ */
+@Composable
+fun UnknownMediaSettingsPage(settings: UnknownMediaSettings, update: UpdateDeviceSettings, onBack: () -> Unit) {
+    fun updateUnknownMedia(transform: UnknownMediaSettings.() -> UnknownMediaSettings) =
+        update { it.copy(unknownMedia = it.unknownMedia.transform()) }
+    SettingsScaffold(title = stringResource(R.string.settings_unknown_media), onBack = onBack) {
+        SettingsGroup(title = null) {
+            SettingsSwitchItem(
+                title = stringResource(R.string.settings_unknown_media_fetch_remote),
+                summary = stringResource(R.string.settings_unknown_media_fetch_remote_summary),
+                checked = settings.fetchRemote,
+                onCheckedChange = { checked -> updateUnknownMedia { copy(fetchRemote = checked) } },
+            )
+        }
+        SettingsGroup(title = stringResource(R.string.settings_unknown_media_max_size)) {
+            SizeLimitSliderItem(
+                title = stringResource(R.string.settings_unknown_media_unmetered),
+                megabytes = settings.maxSizeMegabytes,
+                onChange = { updateUnknownMedia { copy(maxSizeMegabytes = it) } },
+                enabled = settings.fetchRemote,
+            )
+            SizeLimitSliderItem(
+                title = stringResource(R.string.settings_unknown_media_metered),
+                megabytes = settings.meteredMaxSizeMegabytes,
+                onChange = { updateUnknownMedia { copy(meteredMaxSizeMegabytes = it) } },
+                enabled = settings.fetchRemote,
+            )
+            SizeLimitSliderItem(
+                title = stringResource(R.string.settings_unknown_media_data_saver),
+                megabytes = settings.dataSaverMaxSizeMegabytes,
+                onChange = { updateUnknownMedia { copy(dataSaverMaxSizeMegabytes = it) } },
+                enabled = settings.fetchRemote,
+            )
+        }
+        SettingsFooter(stringResource(R.string.settings_unknown_media_warning))
+    }
+}
+
+/**
+ * 大きさの上限 (MB)。[UnknownMediaSettings.MaxSizeRange] を 1MB 刻みで選ぶ。目盛りを 1MB ごとに打つと点が詰まりすぎるので、
+ * スライダーは無段階にして整数に丸める。
+ */
+@Composable
+private fun SizeLimitSliderItem(title: String, megabytes: Int, onChange: (Int) -> Unit, enabled: Boolean) {
+    val range = UnknownMediaSettings.MaxSizeRange
+    fun megabytesAt(value: Float) = value.roundToInt().coerceIn(range)
+    SettingsSliderItem(
+        title = title,
+        value = megabytes.coerceIn(range).toFloat(),
+        valueRange = range.first.toFloat()..range.last.toFloat(),
+        steps = 0,
+        valueLabel = { stringResource(R.string.settings_megabytes, megabytesAt(it)) },
+        onValueChange = { onChange(megabytesAt(it)) },
+        enabled = enabled,
+    )
 }
 
 /**

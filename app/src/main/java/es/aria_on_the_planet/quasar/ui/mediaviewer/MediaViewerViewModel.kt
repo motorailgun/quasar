@@ -1,22 +1,50 @@
 package es.aria_on_the_planet.quasar.ui.mediaviewer
 
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.media3.exoplayer.ExoPlayer
+import es.aria_on_the_planet.quasar.data.media.UnknownMediaResult
 import es.aria_on_the_planet.quasar.domain.model.MediaAttachment
 import es.aria_on_the_planet.quasar.domain.model.MediaType
 import es.aria_on_the_planet.quasar.ui.component.player.PlaybackController
 import es.aria_on_the_planet.quasar.ui.component.player.isPlayable
+import kotlinx.coroutines.launch
+
+/** 種類の分からないメディアのページの状態 ([MediaViewerViewModel.unknownStates])。分かったらページごと差し替わる。 */
+sealed interface UnknownMediaState {
+    /** 調べている。 */
+    data object Resolving : UnknownMediaState
+
+    /** 分からなかった・投稿元のファイルが上限より大きかった (ブラウザで開くしかない)。 */
+    data object Unresolved : UnknownMediaState
+}
 
 /**
  * メディアビューアの状態。Player ([PlaybackController]) を 1 つだけ持ち、回転しても再生を続ける。
  * ページが切り替わったら ([showPage]) そのページのメディアに差し替える。各ページの持ち主は [items] の要素自身。
+ *
+ * 種類の分からない (unknown) メディアは、そのページを表示したときに [resolveUnknown] で調べ、分かったら [items] の
+ * その要素を差し替える (画像・再生のページになる)。調べている間・分からなかったときは [unknownStates]。
+ *
+ * @param resolveUnknown unknown のメディアの種類を調べる。`null` なら調べない (ブラウザで開くだけ)。
  */
 class MediaViewerViewModel(
     val args: MediaViewerArgs,
     createPlayer: () -> ExoPlayer,
+    private val resolveUnknown: (suspend (MediaAttachment) -> UnknownMediaResult)? = null,
 ) : ViewModel() {
-    val items: List<MediaAttachment> = args.items.map { it.toAttachment() }
+    val items: SnapshotStateList<MediaAttachment> = args.items.map { it.toAttachment() }.toMutableStateList()
+
+    /** unknown のメディアの状態 (メディア ID ごと)。無ければまだ調べ始めていない。 */
+    val unknownStates: SnapshotStateMap<String, UnknownMediaState> = mutableStateMapOf()
+
+    /** 表示中のページ。調べ終えたメディアがこのページなら再生を始める。 */
+    private var currentIndex = -1
 
     val playback = PlaybackController(createPlayer)
 
@@ -34,7 +62,9 @@ class MediaViewerViewModel(
     }
 
     fun showPage(index: Int) {
+        currentIndex = index
         val media = items.getOrNull(index) ?: return
+        if (media.type == MediaType.Unknown) resolve(index, media)
         // 離れるページが video / gifv なら、そのミュート状態を次へ引き継ぐ
         val active = playback.activeOwner as? MediaAttachment
         if (active != null && active.type != MediaType.Audio) videoMuted = playback.muted
@@ -51,6 +81,27 @@ class MediaViewerViewModel(
             startPositionMs = start,
             muted = if (media.type == MediaType.Audio) false else videoMuted,
         )
+    }
+
+    /** [index] の unknown のメディアを調べる (1 回だけ)。分かったら差し替え、表示中のページなら再生を始める。 */
+    private fun resolve(index: Int, media: MediaAttachment) {
+        if (media.id in unknownStates) return
+        val resolver = resolveUnknown ?: run {
+            unknownStates[media.id] = UnknownMediaState.Unresolved
+            return
+        }
+        unknownStates[media.id] = UnknownMediaState.Resolving
+        viewModelScope.launch {
+            when (val result = resolver(media)) {
+                is UnknownMediaResult.Resolved -> {
+                    items[index] = result.media
+                    unknownStates.remove(media.id)
+                    if (currentIndex == index) showPage(index)
+                }
+                is UnknownMediaResult.TooLarge, UnknownMediaResult.Unresolved ->
+                    unknownStates[media.id] = UnknownMediaState.Unresolved
+            }
+        }
     }
 
     /**

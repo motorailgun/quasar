@@ -11,7 +11,7 @@ AGENTS.md から参照される詳細。添付メディア (https://docs.joinmas
 | video | ビューアを開く。中央の再生ボタンだけはその場でミュート再生 → 再生中のタップで続きからビューア | 自動再生 (最初はミュート) |
 | gifv | 同上 (繰り返し再生、音声トラック無し) | 自動再生・繰り返し |
 | audio | 同上 (投稿者アイコンが回る) | 自動再生・**音あり**。投稿者アイコンを中央で回転 |
-| unknown | 元ファイル (`originalUrl`) をブラウザで開く | 「ブラウザで開く」ボタンだけのページ (左右スワイプで来たとき) |
+| unknown | ビューアを開く | 種類を調べ (下記「種類の分からないメディア」)、分かれば画像・再生のページに替わる。分からなければ「ブラウザで開く」ボタンだけのページ |
 
 * ポストの添付以外 (プロフィールのアイコン・ヘッダ画像) は `MediaViewerArgs.singleImage` + `Navigator.openMediaViewer` で画像 1 枚として開く。
   `meta` が無いので、閉じるときの戻り先の縦横比はビューアで読み込んだ画像のもの (`MediaViewerViewModel.onImageLoaded`) を使う
@@ -35,7 +35,7 @@ ui/component/player/            再生部品 (一覧とビューアで共通)
 └── InlinePlayback.kt       LocalInlinePlayback / rememberInlinePlayback
 ui/component/media/MediaClick.kt   タップの情報 (ポスト + メディア + インライン再生の位置)
 ui/mediaviewer/                 ビューア画面
-├── MediaViewerEntry.kt     画面 (Route.MediaViewer) の組み立て (ViewModel・保存) と openMedia (unknown はブラウザ)
+├── MediaViewerEntry.kt     画面 (Route.MediaViewer) の組み立て (ViewModel・保存・unknown の種類の調べ方) と openMedia
 ├── MediaViewerArgs.kt      画面の引数 (@Serializable、Route.MediaViewer が持つ。ViewerMedia はドメインの写し)
 ├── MediaViewerViewModel.kt PlaybackController を保持 (回転しても再生継続)、ページ切り替えで差し替え。Player の作り方は関数で受け取る
 ├── MediaViewerScreen.kt    HorizontalPager + 上部バー (閉じる / 位置 / メニュー)。操作部分の表示状態・システムバー
@@ -116,6 +116,29 @@ ui/mediaviewer/                 ビューア画面
     `PlaybackController.failed`。再読み込みは `PlaybackController.retry()` (url から、失敗した位置で `prepare`)。操作部分より上に置く。
   * タイムアウトも失敗として届く (OkHttp の既定: 接続・読み取りとも 10 秒)。動画は ExoPlayer が自分で何度か読み直してから
     `onPlayerError` を出すので遅く、testbed のプロキシを `docker pause` したときはボタンに変わるまで約 45 秒だった (画像は約 10 秒)。
+* **種類の分からないメディア** (`type: unknown`。`data/media/UnknownMediaResolver`、判定は純粋関数 `MediaSniffing.kt` /
+  `MediaSniffingTest`): ページを表示したときに調べ、分かったら `MediaViewerViewModel.items` のその要素を差し替える
+  (調べている間は `MediaLoadStatus` の読み込み中、分からない・大きすぎるは `UnknownMediaState`)。
+  * Mastodon (4.7 のソースと testbed で確認) はリモートの添付を `unknown` で作り、ファイルを取ってこられたら中身で種類を決める。
+    取ってこられないのは: 相手の AP の `mediaType` が受け付ける一覧に無い (Misskey は APNG を `image/apng`、mkv を
+    `video/matroska` で送るので取りに行きもしない)・取得の失敗 (裏で 3 回まで取り直す)・大きさ (画像 16MB・動画 99MB)・
+    解像度 (4K 超)・fps (120 超) の上限・管理者のメディアの拒否。GIF・mp4 は Misskey からでも gifv になる。
+  * 1. 接続中のサーバー (常に): unknown の `url` は `/media_proxy/:id/original` (3.5 も同じ) で、ここへのリクエストでサーバーが
+    取り直す (成功すればファイルへの 302、サーバー側の種類も直る。だめなら 404)。HEAD して、行き着いた先の Content-Type で決める。
+    APNG はこれで画像になる (AP の `mediaType` ではなく中身で判定し直すため)。mkv は受け付けない形式なので 404。
+    タイムラインのサムネイル (`preview_url` も media_proxy) を読んだだけでもサーバーは取り直す。
+  * 2. 投稿元のサーバー (設定 Experimental →「種類の分からないメディア」`UnknownMediaSettings.fetchRemote`、既定オフ): `remote_url`
+    に HEAD (Content-Type・Content-Length・Content-Disposition のファイル名)。種類か大きさが分からなければ先頭 64 バイトを
+    Range で取り、中身 (マジックナンバー)・Content-Range の全体の大きさで決める。Misskey はブラウザで出せない形式 (mkv) を
+    `application/octet-stream` で返す。大きさが分からない・上限を超えるものは読まない (表示は分からなかったときと同じ)。上限は
+    今のネットワーク (`NetworkCost`、`data/network/NetworkCost.kt`) ごとに別: 従量制でない `maxSizeMegabytes` (既定 50)・従量制
+    `meteredMaxSizeMegabytes` (既定 20)・データセーバー中 `dataSaverMaxSizeMegabytes` (既定 5)。どれも 1〜80MB (スライダーは無段階で、整数の MB に丸める)。
+    Android のガイドラインどおり Wi-Fi かどうかではなく従量制か (`isActiveNetworkMetered` = `NET_CAPABILITY_NOT_METERED` の有無)
+    で決める (従量制に設定した Wi-Fi は従量制)。データセーバー中 = 従量制で `restrictBackgroundStatus` が ENABLED (このアプリが
+    対象外 = WHITELISTED なら従量制の上限。ガイドラインは対象外でも従量制なら通信量を抑えるよう求めている)。
+    分かったら `url` / `remote_url` を投稿元の URL にして表示する (ExoPlayer は mkv も再生できる)。
+  * 一覧のサムネイル・種類は変わらない (unknown のまま)。ビューアで分かった種類は一覧には戻さない。
+  * 確かめ方: testbed の Misskey から APNG / mkv を投稿する (`/api/drive/files/create` → `/api/notes/create`)。
 * 再生中は画面を消さない (`View.keepScreenOn`)。開発機はアニメーション速度 0.5 倍の設定なので、アニメーションの見た目は設定値の半分。
 
 ## 描画は TextureView

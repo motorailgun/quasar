@@ -21,6 +21,7 @@ import es.aria_on_the_planet.quasar.data.media.ImageReencoder
 import es.aria_on_the_planet.quasar.data.media.toImageUploadLimits
 import es.aria_on_the_planet.quasar.data.media.MediaDownloader
 import es.aria_on_the_planet.quasar.data.media.SystemMediaDownloader
+import es.aria_on_the_planet.quasar.data.media.UnknownMediaResolver
 import es.aria_on_the_planet.quasar.data.media.UploadSource
 import es.aria_on_the_planet.quasar.data.remote.MastodonApi
 import es.aria_on_the_planet.quasar.data.repository.EmojiRepository
@@ -114,6 +115,9 @@ class AppContainer(context: Context) {
 
     /** メディアの保存 (システムの DownloadManager に任せる)。 */
     val mediaDownloader: MediaDownloader = SystemMediaDownloader(context)
+
+    /** 種類の分からない添付メディアの種類を調べる (メディアビューア)。 */
+    val unknownMediaResolver = UnknownMediaResolver(okHttpClient)
 
     /** アカウントごとの設定 (キーごとに 1 つ。DataStore は同じファイルに 1 つしか作れない)。値はそのコルーチンと組。 */
     private val accountSettings = HashMap<AccountKey, Pair<AccountSettingsStore, CoroutineScope>>()

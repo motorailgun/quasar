@@ -22,6 +22,7 @@ import es.aria_on_the_planet.quasar.domain.model.settings.NotificationApi
 import es.aria_on_the_planet.quasar.domain.model.settings.PostMenuItem
 import es.aria_on_the_planet.quasar.domain.model.settings.PredictiveBackSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.TranslationMode
+import es.aria_on_the_planet.quasar.domain.model.settings.UnknownMediaSettings
 
 /**
  * 設定 ([DeviceSettings] / [AccountSettings]) と DataStore (Preferences) の対応 ([DeviceSettingsSchema] /
@@ -267,6 +268,30 @@ private fun DeviceSettingFields(): List<SettingField<DeviceSettings, *, *>> = li
         { s, v -> s.copy(translation = s.translation.copy(targetLanguage = v)) },
         encode = { it ?: DeviceTranslationTarget },
         decode = { stored -> Decoded(stored.takeIf { it != DeviceTranslationTarget && it.isNotBlank() }) },
+    ),
+    boolean<DeviceSettings>("unknown_media_fetch_remote", { it.unknownMedia.fetchRemote }) { s, v ->
+        s.copy(unknownMedia = s.unknownMedia.copy(fetchRemote = v))
+    },
+    SettingField(
+        intPreferencesKey("unknown_media_max_size_mb"),
+        { it.unknownMedia.maxSizeMegabytes },
+        { s, v -> s.copy(unknownMedia = s.unknownMedia.copy(maxSizeMegabytes = v)) },
+        encode = { it },
+        decode = { stored -> stored.takeIf { it in UnknownMediaSettings.MaxSizeRange }?.let(::Decoded) },
+    ),
+    SettingField(
+        intPreferencesKey("unknown_media_metered_max_size_mb"),
+        { it.unknownMedia.meteredMaxSizeMegabytes },
+        { s, v -> s.copy(unknownMedia = s.unknownMedia.copy(meteredMaxSizeMegabytes = v)) },
+        encode = { it },
+        decode = { stored -> stored.takeIf { it in UnknownMediaSettings.MaxSizeRange }?.let(::Decoded) },
+    ),
+    SettingField(
+        intPreferencesKey("unknown_media_data_saver_max_size_mb"),
+        { it.unknownMedia.dataSaverMaxSizeMegabytes },
+        { s, v -> s.copy(unknownMedia = s.unknownMedia.copy(dataSaverMaxSizeMegabytes = v)) },
+        encode = { it },
+        decode = { stored -> stored.takeIf { it in UnknownMediaSettings.MaxSizeRange }?.let(::Decoded) },
     ),
     float(
         "predictive_back_max_drag_fraction",

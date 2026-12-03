@@ -32,9 +32,10 @@ es.aria_on_the_planet.quasar
 ├── QuasarApplication.kt / MainActivity.kt   MainActivity が主の Activity (中身は QuasarNavHost)。共有の受け口は ui/share/ShareActivity
 ├── di/AppContainer.kt              手動 DI (アプリ全体のもの + アカウントごとの AccountUiContext を作る。AccountManager を持つ)
 ├── data/streaming/                 Streaming API (StreamingClient / StreamEvent)
-├── data/network/                   サーバが端末と同じサブネットか (LocalNetwork。Android 17 の ACCESS_LOCAL_NETWORK 用)
+├── data/network/                   サーバが端末と同じサブネットか (LocalNetwork。Android 17 の ACCESS_LOCAL_NETWORK 用)・今のネットワークの従量制 / データセーバー (NetworkCost)
 ├── data/media/                     アップロード元 (UploadSource / ContentUriUploadSource) と進み具合付きの RequestBody、
-│                                   メディアの保存 (MediaDownloader / SystemMediaDownloader = DownloadManager)
+│                                   メディアの保存 (MediaDownloader / SystemMediaDownloader = DownloadManager)、
+│                                   種類の分からない添付の判定 (UnknownMediaResolver / MediaSniffing)
 ├── data/
 │   ├── cache/                      API の結果のキャッシュ (Room: CacheDatabase / CacheDao / EntityCache。版で比べて書く CAS)
 │   ├── remote/
@@ -644,7 +645,7 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
 * アスペクト比不明時は 1:1、極端な比率は 1/3〜3 に丸めて Crop 表示する。
 * 種別ごとの表示: video=再生アイコン、gifv=「GIF」ラベル、audio=プレビューが無ければ音声アイコン。
 * プレースホルダ/エラー時は BlurHash (`rememberBlurHashPainter`) を使う。
-* タップ: メディアのタップはメディアビューア (unknown は元ファイルをブラウザ)。video / gifv / audio は**中央の再生ボタンだけ**
+* タップ: メディアのタップはメディアビューア (unknown もビューアで種類を調べ、分からなければそこからブラウザ。[docs/media-viewer.md](docs/media-viewer.md))。video / gifv / audio は**中央の再生ボタンだけ**
   その場でミュート再生 (`LocalInlinePlayback`。**自動再生はしない**。帯域の細いサーバが多いため)、再生中のタップで再生位置ごとビューアへ。
   呼び出し側へは `onMediaClick: (MediaClick) -> Unit` (ポスト + メディア + 再生位置 + 一覧での各メディアの位置) で伝え、
   `Navigator.openMedia` に渡す。位置はビューアを上下スワイプで閉じるときに縮んで戻る先。
@@ -1367,7 +1368,8 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   * 端末共通: ポストのメニューに出さない項目 (`hiddenPostMenuItems`)・翻訳 (`TranslationSettings`: オン / オフ・言語ごとの扱い (`defaultMode` + `languageModes`)・訳す先。翻訳のあるビルドだけ
     設定画面に出る)・表示 (`DisplaySettings`)・確認する操作 (`Set<ConfirmTarget>`、既定は自分のポストの編集の保存・削除・フォローリクエストの拒否 = `DefaultConfirmations`)・
     予測型「戻る」の動き (`PredictiveBackSettings`: 引いたときの最大のずれ・
-    log の曲がり具合・遷移の長さ。保存・読み込みはできるが設定画面には出しておらず、今は既定値のみ。上級者向けの設定で出す想定)。
+    log の曲がり具合・遷移の長さ。保存・読み込みはできるが設定画面には出しておらず、今は既定値のみ。上級者向けの設定で出す想定)・
+    種類の分からないメディア (`UnknownMediaSettings`: 投稿元のサーバーから直接読むか・大きさの上限 (従量制でない / 従量制 / データセーバー中)。実験的機能)。
   * アカウントごと: 通知の取得 API・カラムごとの自動更新 (`StreamingSettings`)・新しい投稿の公開範囲 (`defaultVisibility`、`null` =
     アカウントの既定 `source.privacy`。ダイレクトは選べない)・新しい投稿の言語 (`defaultLanguage`、`null` = Auto)・大きな画像の圧縮・
     画像のメタデータの削除・メンションの候補のアイコン (`mentionSuggestionAvatars`)。
@@ -1419,7 +1421,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   (`appliedVisibility`) から変わっていたら (ユーザーが選び直した・返信で狭めた) 触らない。設定を変えたときも同様に追従する。
 * **設定画面** (`Route.Settings` ほか、`Navigator.openSettings()`。入口はタイムラインのドロワー): AOSP
   (Android 16) の設定画面の形。ページ (`Route.Settings` / `SettingsDisplay` / `SettingsAnimation` / `SettingsTimelines` / `SettingsPostMenu` /
-  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド) と、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」)。どちらも無ければ出さない)) は他の画面と同じバックスタックに積む。
+  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
   トップは「アカウントの設定 (@acct@host)」(Timelines = 自動更新・通知 API / Posting = 公開範囲・言語・画像の扱い・メンションの候補のアイコン。使っているアカウントの設定を
   読み書きする。ログアウト中は出さない) と「アプリの設定」(Display / Post menu / Confirmations / 実験的機能。端末共通) に分け、
   その下にライセンス・ログアウト。ページの中身はエントリの中で読む (`WithDeviceSettings` / `WithAccountSettings`)。

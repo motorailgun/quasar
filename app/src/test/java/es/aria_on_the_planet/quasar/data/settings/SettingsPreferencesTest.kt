@@ -23,6 +23,7 @@ import es.aria_on_the_planet.quasar.domain.model.settings.PredictiveBackSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.StreamingSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.TranslationMode
 import es.aria_on_the_planet.quasar.domain.model.settings.TranslationSettings
+import es.aria_on_the_planet.quasar.domain.model.settings.UnknownMediaSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,6 +57,12 @@ class SettingsPreferencesTest {
             defaultMode = TranslationMode.Hidden,
             languageModes = mapOf("es" to TranslationMode.Automatic, "zh-hans" to TranslationMode.Offer),
             targetLanguage = "en",
+        ),
+        unknownMedia = UnknownMediaSettings(
+            fetchRemote = true,
+            maxSizeMegabytes = 80,
+            meteredMaxSizeMegabytes = 13,
+            dataSaverMaxSizeMegabytes = 1,
         ),
     )
 
@@ -223,6 +230,10 @@ class SettingsPreferencesTest {
             booleanPreferencesKey("stream_local") to false,
             floatPreferencesKey("predictive_back_max_drag_fraction") to 0f,
             intPreferencesKey("predictive_back_transition_millis") to 0,
+            // 範囲外の上限
+            intPreferencesKey("unknown_media_max_size_mb") to 81,
+            intPreferencesKey("unknown_media_metered_max_size_mb") to 500,
+            intPreferencesKey("unknown_media_data_saver_max_size_mb") to 0,
         )
         val settings = prefs.device()
         val account = prefs.account()
@@ -233,6 +244,7 @@ class SettingsPreferencesTest {
         assertEquals(null, account.defaultLanguage)
         assertEquals(DisplaySettings(), settings.display)
         assertEquals(PredictiveBackSettings(), settings.predictiveBack)
+        assertEquals(UnknownMediaSettings(), settings.unknownMedia)
         // 個別のキーで持つもの (既定でオン) はキーが無いので既定値
         assertEquals(setOf(ConfirmTarget.Boost) + DefaultConfirmations, settings.confirmations)
         // 知らない項目は捨てる

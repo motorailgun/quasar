@@ -1,16 +1,14 @@
 package es.aria_on_the_planet.quasar.ui.mediaviewer
 
-import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import es.aria_on_the_planet.quasar.data.network.currentNetworkCost
 import es.aria_on_the_planet.quasar.di.AppContainer
-import es.aria_on_the_planet.quasar.domain.model.MediaType
 import es.aria_on_the_planet.quasar.domain.model.mediaSaveTarget
-import es.aria_on_the_planet.quasar.ui.component.link.externalViewIntent
 import es.aria_on_the_planet.quasar.ui.component.media.MediaClick
 import es.aria_on_the_planet.quasar.ui.component.player.createMediaPlayer
 import es.aria_on_the_planet.quasar.ui.navigation.OverlaySceneStrategy
@@ -25,7 +23,19 @@ fun EntryProviderScope<NavKey>.mediaViewerEntry(container: AppContainer, onBack:
         val context = LocalContext.current.applicationContext
         val viewModel: MediaViewerViewModel = viewModel(
             factory = viewModelFactory {
-                initializer { MediaViewerViewModel(key.args) { createMediaPlayer(context, container.okHttpClient) } }
+                initializer {
+                    MediaViewerViewModel(
+                        args = key.args,
+                        createPlayer = { createMediaPlayer(context, container.okHttpClient) },
+                        resolveUnknown = { media ->
+                            container.unknownMediaResolver.resolve(
+                                media = media,
+                                settings = container.deviceSettings.current().unknownMedia,
+                                cost = currentNetworkCost(context),
+                            )
+                        },
+                    )
+                }
             },
         )
         MediaViewerScreen(
@@ -37,15 +47,9 @@ fun EntryProviderScope<NavKey>.mediaViewerEntry(container: AppContainer, onBack:
 }
 
 /**
- * 添付メディアのタップ。unknown は元のファイルをブラウザで開き、それ以外は [openViewer] (メディアビューア)。
- * 開く側の画面のインライン再生は、呼び出し元 (`MediaAttachments`) が止めている。
+ * 添付メディアのタップ。[openViewer] (メディアビューア) で開く。unknown もビューアで種類を調べ、分からなければそこから
+ * ブラウザで開く (`UnknownPage`)。開く側の画面のインライン再生は、呼び出し元 (`MediaAttachments`) が止めている。
  */
-fun openMedia(context: Context, click: MediaClick, openViewer: (MediaViewerArgs) -> Unit) {
-    if (click.attachment.type == MediaType.Unknown) {
-        click.attachment.originalUrl?.let { url ->
-            runCatching { context.startActivity(externalViewIntent(url)) }
-        }
-        return
-    }
+fun openMedia(click: MediaClick, openViewer: (MediaViewerArgs) -> Unit) {
     openViewer(MediaViewerArgs.from(click))
 }

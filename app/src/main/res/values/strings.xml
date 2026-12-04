@@ -508,16 +508,14 @@
     <string name="settings_embedded_media_picker_summary">Choose media in a sheet inside the app instead of the system picker</string>
     <string name="settings_embedded_media_picker_unavailable">Requires Android 14 or later with SDK extension 15</string>
     <string name="settings_unknown_media">Unknown media types</string>
-    <string name="settings_unknown_media_summary_off">Asks your server to fetch it again</string>
-    <string name="settings_unknown_media_summary_on">Loads from the original server (up to %1$d MB)</string>
     <string name="settings_unknown_media_fetch_remote">Load from the original server</string>
-    <string name="settings_unknown_media_fetch_remote_summary">Shows media your server couldn\'t identify by checking the original file</string>
+    <string name="settings_unknown_media_fetch_remote_summary">Fetch from remote server when media type is unknown</string>
     <string name="settings_unknown_media_max_size">Size limit</string>
     <string name="settings_unknown_media_unmetered">Unmetered network</string>
     <string name="settings_unknown_media_metered">Metered network</string>
     <string name="settings_unknown_media_data_saver">Data Saver on</string>
     <string name="settings_megabytes" translatable="false">%d MB</string>
-    <string name="settings_unknown_media_warning">Media your server couldn\'t identify (such as APNG images or MKV videos posted from Misskey) can\'t be shown as is. When you open it, Quasar first asks your server to fetch it again. If this setting is on and that doesn\'t work, Quasar loads the file directly from the server it was posted on. That server can see this device\'s IP address. Your server hasn\'t checked the file, so it may not display correctly or may use a lot of data. Files over the size limit for the current network (metered networks such as mobile data or Wi-Fi set as metered, and Data Saver, have their own limits), or whose size is unknown, aren\'t loaded.</string>
+    <string name="settings_unknown_media_warning">Mastodon treats media in unsupported formats or over the server\'s size limit as an unknown type. Fetching such media from the remote server with this feature reveals your IP address to that server.</string>
     <string name="settings_translation">Translation</string>
     <string name="settings_translation_summary">Target language, showing translations per language</string>
     <string name="settings_translation_model">On-device translation model</string>

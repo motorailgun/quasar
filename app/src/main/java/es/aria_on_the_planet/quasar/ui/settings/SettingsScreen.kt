@@ -581,16 +581,11 @@ fun ExperimentalSettingsPage(
     onNavigate: (Route) -> Unit,
     onBack: () -> Unit,
 ) {
-    val unknownMedia = settings.unknownMedia
     SettingsScaffold(title = stringResource(R.string.settings_experimental), onBack = onBack) {
         SettingsGroup(title = null) {
             SettingsNavigationItem(
                 title = stringResource(R.string.settings_unknown_media),
-                summary = if (unknownMedia.fetchRemote) {
-                    stringResource(R.string.settings_unknown_media_summary_on, unknownMedia.maxSizeMegabytes)
-                } else {
-                    stringResource(R.string.settings_unknown_media_summary_off)
-                },
+                summary = null,
                 icon = Symbols.Outlined.BrokenImage,
                 onClick = { onNavigate(Route.SettingsUnknownMedia) },
             )

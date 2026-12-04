@@ -19,12 +19,13 @@ import es.aria_on_the_planet.quasar.ui.component.post.LocalHiddenPostMenuItems
 import es.aria_on_the_planet.quasar.ui.component.player.rememberInlinePlayback
 import es.aria_on_the_planet.quasar.ui.component.time.LocalNow
 import es.aria_on_the_planet.quasar.ui.component.time.rememberTickingNow
+import es.aria_on_the_planet.quasar.ui.composer.LocalEmbeddedMediaPicker
 import es.aria_on_the_planet.quasar.ui.settings.LocalDisplaySettings
 import es.aria_on_the_planet.quasar.ui.theme.QuasarTheme
 import es.aria_on_the_planet.quasar.ui.theme.SyncWindowBackground
 
 /**
- * Activity の setContent の最上位 (アプリ本体の MainActivity とデバッグ用ギャラリー)。テーマと端末共通の設定 (表示・ポストのメニューの項目・確認)・表示用の現在時刻 ([LocalNow])・外部リンクの開き方 ([LocalUriHandler]) を提供し、
+ * Activity の setContent の最上位 (アプリ本体の MainActivity とデバッグ用ギャラリー)。テーマと端末共通の設定 (表示・ポストのメニューの項目・確認・メディアのピッカー)・表示用の現在時刻 ([LocalNow])・外部リンクの開き方 ([LocalUriHandler]) を提供し、
  * 操作の前の確認のダイアログ ([ActionConfirmationHost]) を出す。メニューの背景のぼかしの元 ([BackdropBlurHost]) も置く。ウィンドウの背景もテーマに合わせる ([SyncWindowBackground])。
  * 端末共通の設定の読み込み前は中身を描かない (既定値で描いてから切り替わらないように。普通は最初のフレームまでに読み終わる)。
  * アカウントごとの設定は待たない (ログアウト中も同じに動く)。
@@ -53,6 +54,7 @@ fun QuasarAppContent(
                 LocalNow provides now,
                 LocalUriHandler provides rememberNewTaskUriHandler(),
                 LocalHiddenPostMenuItems provides loaded.hiddenPostMenuItems,
+                LocalEmbeddedMediaPicker provides loaded.embeddedMediaPicker,
             ) {
                 // 設定とバッテリーセーバーから決まる。バッテリーセーバー中はどちらもぼかさない
                 val blurAllowed = !rememberPowerSaveMode()

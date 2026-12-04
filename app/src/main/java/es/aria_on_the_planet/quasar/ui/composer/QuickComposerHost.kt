@@ -123,6 +123,7 @@ fun QuickComposerHost(
                     session = session,
                     hazeState = hazeState,
                     onExpand = { expanded = true },
+                    snackbarHostState = snackbarHostState,
                     barState = barState,
                     onMediaClick = onMediaClick,
                     mentionSearch = mentionSearch ?: session::searchMentions,

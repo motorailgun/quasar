@@ -1,6 +1,5 @@
 package es.aria_on_the_planet.quasar.ui.navigation
 
-import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +44,7 @@ import es.aria_on_the_planet.quasar.ui.component.media.MediaClick
 import es.aria_on_the_planet.quasar.ui.component.post.LocalOwnPostActions
 import es.aria_on_the_planet.quasar.ui.composer.ComposerScreen
 import es.aria_on_the_planet.quasar.ui.composer.DraftStore
+import es.aria_on_the_planet.quasar.ui.composer.LocalOpenMediaPickerSettings
 import es.aria_on_the_planet.quasar.ui.composer.PostEditorHost
 import es.aria_on_the_planet.quasar.ui.follows.FollowListScreen
 import es.aria_on_the_planet.quasar.ui.follows.FollowListTab
@@ -81,6 +81,7 @@ import es.aria_on_the_planet.quasar.ui.settings.AnimationSettingsPage
 import es.aria_on_the_planet.quasar.ui.settings.ConfirmationSettingsPage
 import es.aria_on_the_planet.quasar.ui.settings.DisplaySettingsPage
 import es.aria_on_the_planet.quasar.ui.settings.ExperimentalSettingsPage
+import es.aria_on_the_planet.quasar.ui.settings.UnknownMediaSettingsPage
 import es.aria_on_the_planet.quasar.ui.settings.LicenseDetailPage
 import es.aria_on_the_planet.quasar.ui.settings.LicensesPage
 import es.aria_on_the_planet.quasar.ui.settings.PostingSettingsPage
@@ -147,7 +148,8 @@ fun QuasarNavHost(
     }
     // 幅の広い画面では、ポスト・プロフィール等をタイムラインの上に浮かぶパネルで開く (docs/tablet-layout.md)
     val panel = remember(backStack) { DetailPanelState(pop = { backStack.removeLastOrNull() }) }
-    val navigator = remember(backStack, context) { BackStackNavigator(backStack, context, panel, onExit) }
+    val navigator = remember(backStack) { BackStackNavigator(backStack, panel, onExit) }
+    val openMediaPickerSettings: () -> Unit = remember(backStack) { { backStack.add(Route.SettingsExperimental) } }
     val backDamping = remember { PredictiveBackDamping() }
     val settings by container.deviceSettings.settings.collectAsStateWithLifecycle()
     SideEffect {
@@ -170,6 +172,8 @@ fun QuasarNavHost(
         LocalOwnPostActions provides account?.postEditStore,
         LocalPostTranslations provides container.postTranslations,
         LocalFloatingPanelInset provides panel.coveredWidth,
+        // 埋め込みのメディアのピッカーが開けなかったときのスナックバーから、そのスイッチのある「実験的機能」へ
+        LocalOpenMediaPickerSettings provides openMediaPickerSettings,
     ) {
         Box(Modifier.fillMaxSize()) {
             NavDisplay(
@@ -270,7 +274,6 @@ private fun NavBackStack<NavKey>.replace(from: Route, to: Route) {
 /** [Navigator] の本体: バックスタックに積む。 */
 private class BackStackNavigator(
     private val backStack: NavBackStack<NavKey>,
-    private val context: Context,
     private val panel: DetailPanelState,
     private val onExit: () -> Unit,
 ) : Navigator {
@@ -307,7 +310,7 @@ private class BackStackNavigator(
     }
 
     override fun openMedia(click: MediaClick) {
-        openMedia(context, click, ::openMediaViewer)
+        openMedia(click, ::openMediaViewer)
     }
 
     override fun openMediaViewer(args: MediaViewerArgs) {
@@ -691,11 +694,18 @@ private fun EntryProviderScope<NavKey>.settingsEntries(
         WithDeviceSettings(container) { ConfirmationSettingsPage(it.confirmations, update, onBack = navigator::back) }
     }
     entry<Route.SettingsExperimental> {
-        ExperimentalSettingsPage(
-            translationAvailable = container.postTranslations != null,
-            onNavigate = navigate,
-            onBack = navigator::back,
-        )
+        WithDeviceSettings(container) {
+            ExperimentalSettingsPage(
+                translationAvailable = container.postTranslations != null,
+                settings = it,
+                update = update,
+                onNavigate = navigate,
+                onBack = navigator::back,
+            )
+        }
+    }
+    entry<Route.SettingsUnknownMedia> {
+        WithDeviceSettings(container) { UnknownMediaSettingsPage(it.unknownMedia, update, onBack = navigator::back) }
     }
     entry<Route.SettingsTranslation> {
         val translations = container.postTranslations

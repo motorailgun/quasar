@@ -17,6 +17,7 @@ import es.aria_on_the_planet.quasar.domain.model.settings.AccountSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.AvatarShape
 import es.aria_on_the_planet.quasar.domain.model.settings.ColumnLayout
 import es.aria_on_the_planet.quasar.domain.model.settings.ThemeMode
+import es.aria_on_the_planet.quasar.domain.model.settings.UnknownMediaSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.ConfirmTarget
 import es.aria_on_the_planet.quasar.domain.model.settings.DefaultVisibilityChoices
 import es.aria_on_the_planet.quasar.domain.model.settings.DeviceSettings
@@ -25,6 +26,7 @@ import es.aria_on_the_planet.quasar.domain.model.settings.NotificationApi
 import es.aria_on_the_planet.quasar.domain.model.settings.PostMenuItem
 import es.aria_on_the_planet.quasar.domain.model.settings.StreamingSettings
 import es.aria_on_the_planet.quasar.ui.component.composer.LanguageDialog
+import es.aria_on_the_planet.quasar.ui.component.composer.isEmbeddedPhotoPickerAvailable
 import es.aria_on_the_planet.quasar.ui.component.dialog.ConfirmDialog
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import es.aria_on_the_planet.quasar.ui.component.permission.hasLocalNetworkAccess
@@ -107,15 +109,12 @@ fun SettingsTopPage(
                 icon = Symbols.Outlined.TaskAlt,
                 onClick = { onNavigate(Route.SettingsConfirmations) },
             )
-            // 中身 (翻訳・ローカルネットワークへのアクセス) が 1 つも無ければページごと出さない
-            if (translationAvailable || localNetworkPermissionExists()) {
-                SettingsNavigationItem(
-                    title = stringResource(R.string.settings_experimental),
-                    summary = stringResource(R.string.settings_experimental_summary),
-                    icon = Symbols.Outlined.Science,
-                    onClick = { onNavigate(Route.SettingsExperimental) },
-                )
-            }
+            SettingsNavigationItem(
+                title = stringResource(R.string.settings_experimental),
+                summary = stringResource(R.string.settings_experimental_summary),
+                icon = Symbols.Outlined.Science,
+                onClick = { onNavigate(Route.SettingsExperimental) },
+            )
         }
         SettingsGroup(title = null) {
             SettingsNavigationItem(
@@ -570,13 +569,26 @@ fun ConfirmationSettingsPage(confirmations: Set<ConfirmTarget>, update: UpdateDe
 }
 
 /**
- * 実験的機能: 試作の機能の入口 + 末尾の注意書き。端末内の翻訳 (翻訳の入ったビルドだけ) と、ローカルネットワークへの
- * アクセス (Android 17 以上だけ。Android の設定のこのアプリのページを開く)。
+ * 実験的機能: 試作の機能の入口 + 末尾の注意書き。種類の分からないメディア、端末内の翻訳 (翻訳の入ったビルドだけ)、
+ * 埋め込みのメディアのピッカー (使えない端末ではグレーアウト)、ローカルネットワークへのアクセス (Android 17 以上だけ。
+ * Android の設定のこのアプリのページを開く)。
  */
 @Composable
-fun ExperimentalSettingsPage(translationAvailable: Boolean, onNavigate: (Route) -> Unit, onBack: () -> Unit) {
+fun ExperimentalSettingsPage(
+    translationAvailable: Boolean,
+    settings: DeviceSettings,
+    update: UpdateDeviceSettings,
+    onNavigate: (Route) -> Unit,
+    onBack: () -> Unit,
+) {
     SettingsScaffold(title = stringResource(R.string.settings_experimental), onBack = onBack) {
         SettingsGroup(title = null) {
+            SettingsNavigationItem(
+                title = stringResource(R.string.settings_unknown_media),
+                summary = null,
+                icon = Symbols.Outlined.BrokenImage,
+                onClick = { onNavigate(Route.SettingsUnknownMedia) },
+            )
             if (translationAvailable) {
                 SettingsNavigationItem(
                     title = stringResource(R.string.settings_translation),
@@ -585,10 +597,85 @@ fun ExperimentalSettingsPage(translationAvailable: Boolean, onNavigate: (Route) 
                     onClick = { onNavigate(Route.SettingsTranslation) },
                 )
             }
+            val embeddedPickerAvailable = isEmbeddedPhotoPickerAvailable()
+            SettingsSwitchItem(
+                title = stringResource(R.string.settings_embedded_media_picker),
+                summary = stringResource(
+                    if (embeddedPickerAvailable) {
+                        R.string.settings_embedded_media_picker_summary
+                    } else {
+                        R.string.settings_embedded_media_picker_unavailable
+                    },
+                ),
+                checked = settings.embeddedMediaPicker && embeddedPickerAvailable,
+                onCheckedChange = { checked -> update { it.copy(embeddedMediaPicker = checked) } },
+                enabled = embeddedPickerAvailable,
+                icon = Symbols.Outlined.AddPhotoAlternate,
+            )
             if (localNetworkPermissionExists()) LocalNetworkAccessItem()
         }
         SettingsFooter(stringResource(R.string.settings_experimental_note))
     }
+}
+
+/**
+ * 種類の分からない (unknown) メディア: 投稿元のサーバーから直接読むか ([UnknownMediaSettings.fetchRemote]) と、その大きさの上限
+ * (従量制でない / 従量制 / データセーバー中の 3 つ。スライダーは [UnknownMediaSettings.MaxSizeRange] を 1MB 刻み) + 末尾の警告。接続中のサーバーへの取り直しの依頼は設定に関わらず行う。
+ */
+@Composable
+fun UnknownMediaSettingsPage(settings: UnknownMediaSettings, update: UpdateDeviceSettings, onBack: () -> Unit) {
+    fun updateUnknownMedia(transform: UnknownMediaSettings.() -> UnknownMediaSettings) =
+        update { it.copy(unknownMedia = it.unknownMedia.transform()) }
+    SettingsScaffold(title = stringResource(R.string.settings_unknown_media), onBack = onBack) {
+        SettingsGroup(title = null) {
+            SettingsSwitchItem(
+                title = stringResource(R.string.settings_unknown_media_fetch_remote),
+                summary = stringResource(R.string.settings_unknown_media_fetch_remote_summary),
+                checked = settings.fetchRemote,
+                onCheckedChange = { checked -> updateUnknownMedia { copy(fetchRemote = checked) } },
+            )
+        }
+        SettingsGroup(title = stringResource(R.string.settings_unknown_media_max_size)) {
+            SizeLimitSliderItem(
+                title = stringResource(R.string.settings_unknown_media_unmetered),
+                megabytes = settings.maxSizeMegabytes,
+                onChange = { updateUnknownMedia { copy(maxSizeMegabytes = it) } },
+                enabled = settings.fetchRemote,
+            )
+            SizeLimitSliderItem(
+                title = stringResource(R.string.settings_unknown_media_metered),
+                megabytes = settings.meteredMaxSizeMegabytes,
+                onChange = { updateUnknownMedia { copy(meteredMaxSizeMegabytes = it) } },
+                enabled = settings.fetchRemote,
+            )
+            SizeLimitSliderItem(
+                title = stringResource(R.string.settings_unknown_media_data_saver),
+                megabytes = settings.dataSaverMaxSizeMegabytes,
+                onChange = { updateUnknownMedia { copy(dataSaverMaxSizeMegabytes = it) } },
+                enabled = settings.fetchRemote,
+            )
+        }
+        SettingsFooter(stringResource(R.string.settings_unknown_media_warning))
+    }
+}
+
+/**
+ * 大きさの上限 (MB)。[UnknownMediaSettings.MaxSizeRange] を 1MB 刻みで選ぶ。目盛りを 1MB ごとに打つと点が詰まりすぎるので、
+ * スライダーは無段階にして整数に丸める。
+ */
+@Composable
+private fun SizeLimitSliderItem(title: String, megabytes: Int, onChange: (Int) -> Unit, enabled: Boolean) {
+    val range = UnknownMediaSettings.MaxSizeRange
+    fun megabytesAt(value: Float) = value.roundToInt().coerceIn(range)
+    SettingsSliderItem(
+        title = title,
+        value = megabytes.coerceIn(range).toFloat(),
+        valueRange = range.first.toFloat()..range.last.toFloat(),
+        steps = 0,
+        valueLabel = { stringResource(R.string.settings_megabytes, megabytesAt(it)) },
+        onValueChange = { onChange(megabytesAt(it)) },
+        enabled = enabled,
+    )
 }
 
 /**

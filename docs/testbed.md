@@ -1,6 +1,6 @@
 # testbed: 動作確認用の連合環境の使い方
 
-`testbed/` は Docker の中に Mastodon を 3 台と Misskey を 1 台立てて互いに連合させ、bots が投稿・リアクションし合う環境。
+`testbed/` は Docker の中に Mastodon を 4 台と Misskey を 1 台立てて互いに連合させ、bots が投稿・リアクションし合う環境。
 自分の管理下にない実サーバで条件に合う投稿を探したり、版ごとの API の違いを確かめたりする代わりに使う。
 環境そのものの構成 (compose・CA・アカウント・bots の中身) は [testbed/README.md](../testbed/README.md)。
 ここには、Quasar の開発で使うときの設定とセットアップの手順をまとめる。
@@ -8,7 +8,8 @@
 | ドメイン | 版 (`testbed/.env`) |
 | --- | --- |
 | `alpha.quasar.test` | main の nightly を日付で固定 (`ALPHA_TAG`。alpha は版で tag されない) |
-| `stable.quasar.test` | 最新安定版 (`STABLE_TAG`) |
+| `v5.quasar.test` | 5.0 系 (`V5_TAG`) |
+| `stable.quasar.test` | 4.7 系 (`STABLE_TAG`。5.0 より前の最新安定版) |
 | `legacy.quasar.test` | 3.5.19 (`LEGACY_TAG`) |
 | `misskey.quasar.test` | Misskey (`MISSKEY_TAG`)。Mastodon 以外から届くポストの確かめ用 (ログインはしない) |
 
@@ -29,7 +30,7 @@
 
 | 項目 | 意味 |
 | --- | --- |
-| `ALPHA_TAG` / `STABLE_TAG` / `LEGACY_TAG` | 各サーバのイメージの tag。書き換えて `./testbed.sh up` で入れ替わる (既存の DB には `db:migrate`) |
+| `ALPHA_TAG` / `V5_TAG` / `STABLE_TAG` / `LEGACY_TAG` | 各サーバのイメージの tag。書き換えて `./testbed.sh up` で入れ替わる (既存の DB には `db:migrate`。後から足したサーバのロール・DB も `up` が作る) |
 | `TESTBED_BIND` / `TESTBED_HTTPS_PORT` | proxy (HTTPS) と DNS を公開するアドレス・ポート。外に出したくなければ `127.0.0.1` のまま |
 | `DEVICE_HOST_ADDR` | 端末から見たホストのアドレス。DNS が `*.quasar.test` をここに向ける。エミュレーターは `10.0.2.2` |
 | `BOT_INTERVAL` | bots の動作間隔 (秒、既定 12)。変えたら `./testbed.sh bots start` で作り直される |

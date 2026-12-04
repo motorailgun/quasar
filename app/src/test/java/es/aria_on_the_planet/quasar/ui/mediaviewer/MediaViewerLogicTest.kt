@@ -120,7 +120,7 @@ class MediaViewerLogicTest {
     @Test
     fun dismissTargetFallsBackToLoadedAspectRatio() {
         val args = MediaViewerArgs.singleImage("avatar:1", "https://e/a.png", null, Rect(0f, 0f, 100f, 100f), IntSize(1080, 2376))
-        val viewModel = MediaViewerViewModel(args) { error("no player") }
+        val viewModel = MediaViewerViewModel(args, createPlayer = { error("no player") })
         val window = IntSize(1080, 2376)
         assertNull(viewModel.dismissTarget(0, window))
         viewModel.onImageLoaded(viewModel.items[0], 1f)

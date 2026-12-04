@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -115,6 +116,7 @@ import kotlinx.coroutines.launch
  * @param barState 外から入力を始めさせる (返信ボタン等。[QuickPostBarState.requestInput])。
  * @param onMediaClick 返信先のメディアのタップ。
  * @param mentionSearch `@user` の補完の候補を引く (既定はサーバ。ギャラリーが差し替える)。
+ * @param snackbarHostState 埋め込みのメディアのピッカーが開けなかったことを知らせる先 (バーの上のスナックバー)。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -122,6 +124,7 @@ fun QuickPostBar(
     session: ComposerSession,
     hazeState: HazeState,
     onExpand: () -> Unit,
+    snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
     barState: QuickPostBarState = rememberQuickPostBarState(),
     onMediaClick: (MediaClick) -> Unit = {},
@@ -138,7 +141,7 @@ fun QuickPostBar(
     val suggestions by rememberEmojiSuggestions(composer.text, state.emojis)
     val mentionSuggestions by rememberMentionSuggestions(composer.text, mentionSearch)
     val highlight = rememberPostTextHighlight(state.emojis)
-    val openMediaPicker = rememberMediaPicker(session)
+    val openMediaPicker = rememberMediaPicker(session, snackbarHostState)
 
     var focused by remember { mutableStateOf(false) }
     var emojiPickerOpen by rememberSaveable { mutableStateOf(false) }

@@ -101,7 +101,7 @@ fun ComposerScreen(
         }
     }
 
-    val openMediaPicker = rememberMediaPicker(session)
+    val openMediaPicker = rememberMediaPicker(session, snackbarHostState)
     val replyTarget = composer.inReplyTo
     val quoteTarget = composer.quote
 

@@ -1,5 +1,6 @@
 package es.aria_on_the_planet.quasar.domain.model.settings
 
+import es.aria_on_the_planet.quasar.domain.model.NetworkCost
 import es.aria_on_the_planet.quasar.domain.model.PostAction
 import es.aria_on_the_planet.quasar.domain.model.PostActionType
 
@@ -17,7 +18,47 @@ data class DeviceSettings(
     val hiddenPostMenuItems: Set<PostMenuItem> = emptySet(),
     val predictiveBack: PredictiveBackSettings = PredictiveBackSettings(),
     val translation: TranslationSettings = TranslationSettings(),
+    val unknownMedia: UnknownMediaSettings = UnknownMediaSettings(),
+    /**
+     * 投稿の添付を埋め込みの Photo Picker (アプリの中のシート) で選ぶ (実験的機能)。オフなら OS 標準の Photo Picker (別画面)。
+     * 既定はオン。端末が対応しているかは保存せず使うときに調べ、使えない端末ではオンでも OS 標準 (設定のスイッチはグレーアウト)。
+     * なので後から対応した (SDK 拡張が上がった) 端末では、変えていなければそのまま埋め込みになる。
+     */
+    val embeddedMediaPicker: Boolean = true,
 )
+
+/**
+ * 種類の分からない (`type: unknown`) 添付メディアの扱い (実験的機能)。接続中のサーバーに取り直しを頼むのは設定に関わらず行い、
+ * それでも分からないときに投稿元のサーバーから直接読むか ([fetchRemote]) とその大きさの上限 ([maxSizeMegabytes]) を決める。
+ */
+data class UnknownMediaSettings(
+    /** 投稿元のサーバー (`remote_url`) に直接問い合わせて種類を調べ、ビューアで表示する。 */
+    val fetchRemote: Boolean = false,
+    /**
+     * 直接読むファイルの大きさの上限 (MB = 1,000,000 バイト)。従量制でないネットワークのとき。以下どれも [MaxSizeRange] の中。
+     */
+    val maxSizeMegabytes: Int = DefaultMaxSizeMegabytes,
+    /** 従量制のネットワーク (データセーバーはオフ) の上限。 */
+    val meteredMaxSizeMegabytes: Int = DefaultMeteredMaxSizeMegabytes,
+    /** データセーバー中 (従量制のネットワークで、このアプリが対象外でない) の上限。 */
+    val dataSaverMaxSizeMegabytes: Int = DefaultDataSaverMaxSizeMegabytes,
+) {
+    /** [cost] のネットワークでの上限 (バイト)。 */
+    fun maxSizeBytes(cost: NetworkCost): Long = when (cost) {
+        NetworkCost.Unmetered -> maxSizeMegabytes
+        NetworkCost.Metered -> meteredMaxSizeMegabytes
+        NetworkCost.DataSaver -> dataSaverMaxSizeMegabytes
+    } * BytesPerMegabyte
+
+    companion object {
+        /** 上限に選べる範囲 (MB。設定画面のスライダーで 1MB 刻み)。 */
+        val MaxSizeRange = 1..80
+        const val DefaultMaxSizeMegabytes = 50
+        const val DefaultMeteredMaxSizeMegabytes = 20
+        const val DefaultDataSaverMaxSizeMegabytes = 5
+        const val BytesPerMegabyte = 1_000_000L
+    }
+}
 
 /**
  * ポストの翻訳 (端末内のモデル。full のフレーバーだけ)。言語は翻訳のモデル (PLaMo 3 Translate) の言語コード

@@ -144,7 +144,7 @@ fun MediaViewerScreen(
                     controlsVisible = showControls,
                     onControlsVisibleChange = { controlsVisible = it },
                 )
-                MediaType.Unknown -> UnknownPage(media, onOpen = openUrl)
+                MediaType.Unknown -> UnknownPage(media, state = viewModel.unknownStates[media.id], onOpen = openUrl)
             }
         }
         AnimatedVisibility(

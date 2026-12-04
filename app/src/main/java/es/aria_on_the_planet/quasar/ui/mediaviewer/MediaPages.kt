@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import es.aria_on_the_planet.quasar.R
 import es.aria_on_the_planet.quasar.domain.model.MediaAttachment
@@ -182,9 +183,28 @@ fun PlayerPage(
     }
 }
 
-/** 種別不明 (unknown)。ビューアでは表示できないので、元のファイルをブラウザで開くボタンだけ出す。 */
+/**
+ * 種別不明 (unknown)。[state] が調べている間 (`null` = まだ調べ始めていない も同じ) は読み込み中の表示。分かったらページごと
+ * 画像・再生のページに替わる (`MediaViewerViewModel`)。分からなかった・大きすぎたら、元のファイルをブラウザで開くボタンを出す
+ * (どちらも同じ表示)。
+ */
 @Composable
-fun UnknownPage(media: MediaAttachment, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+fun UnknownPage(
+    media: MediaAttachment,
+    state: UnknownMediaState?,
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (state == null || state == UnknownMediaState.Resolving) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            MediaLoadStatus(
+                state = MediaLoadState.Loading,
+                onRetry = {},
+                errorDescription = stringResource(R.string.media_viewer_unsupported),
+            )
+        }
+        return
+    }
     Column(
         modifier.fillMaxSize(),
         verticalArrangement = Arrangement.Center,
@@ -200,6 +220,7 @@ fun UnknownPage(media: MediaAttachment, onOpen: (String) -> Unit, modifier: Modi
             stringResource(R.string.media_viewer_unsupported),
             color = MediaOverlayColors.Content,
             style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
             modifier = Modifier.padding(16.dp),
         )
         media.originalUrl?.let { url ->

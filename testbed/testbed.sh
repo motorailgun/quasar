@@ -11,7 +11,7 @@
 set -eu
 cd "$(dirname "$0")"
 
-SERVERS="alpha stable legacy"
+SERVERS="alpha v5 stable legacy"
 dc() { docker compose "$@"; }
 log() { printf '\033[1m==> %s\033[0m\n' "$*"; }
 
@@ -44,7 +44,17 @@ prepare_db() {
   fi
 }
 
-# Postgres の初期化スクリプト (postgres/) はデータが空の初回しか走らないので、後から足した Misskey の DB はここで作る
+# Postgres の初期化スクリプト (postgres/) はデータが空の初回しか走らないので、後から足したサーバのロールと DB はここで作る
+prepare_mastodon_role() {
+  s=$1
+  has=$(dc exec -T db psql -U postgres -tAc "select 1 from pg_roles where rolname = 'mastodon_$s'")
+  [ "$has" = 1 ] && return
+  log "$s: create role + database"
+  pass=$(sed -n 's/^DB_PASS=//p' "state/secrets/$s.env")
+  dc exec -T db psql -U postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE mastodon_$s LOGIN PASSWORD '$pass'" \
+    -c "CREATE DATABASE mastodon_$s OWNER mastodon_$s"
+}
+
 prepare_misskey_db() {
   has=$(dc exec -T db psql -U postgres -tAc "select 1 from pg_roles where rolname = 'misskey'")
   [ "$has" = 1 ] && return
@@ -81,9 +91,9 @@ cmd_up() {
   log "init (CA, secrets)"
   mkdir -p state
   dc --profile tools run --rm --build --user "$(id -u):$(id -g)" init
-  dc up -d db alpha-redis stable-redis legacy-redis
+  dc up -d db $(for s in $SERVERS; do printf '%s-redis ' "$s"; done)
   wait_healthy db
-  for s in $SERVERS; do prepare_db "$s"; done
+  for s in $SERVERS; do prepare_mastodon_role "$s"; prepare_db "$s"; done
   prepare_misskey_db
   log "starting servers"
   dc up -d --remove-orphans
@@ -93,7 +103,7 @@ cmd_up() {
   done
   # Misskey も uid 991
   docker run --rm -v quasar-testbed_misskey-files:/v alpine:3.22 chown 991:991 /v
-  wait_healthy alpha-web stable-web legacy-web misskey
+  wait_healthy $(for s in $SERVERS; do printf '%s-web ' "$s"; done) misskey
   for s in $SERVERS; do create_accounts "$s"; done
   log "bots: wait + setup (profiles, follows)"
   dc run --rm bots python -u bots.py wait

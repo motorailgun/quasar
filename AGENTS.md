@@ -32,9 +32,10 @@ es.aria_on_the_planet.quasar
 ├── QuasarApplication.kt / MainActivity.kt   MainActivity が主の Activity (中身は QuasarNavHost)。共有の受け口は ui/share/ShareActivity
 ├── di/AppContainer.kt              手動 DI (アプリ全体のもの + アカウントごとの AccountUiContext を作る。AccountManager を持つ)
 ├── data/streaming/                 Streaming API (StreamingClient / StreamEvent)
-├── data/network/                   サーバが端末と同じサブネットか (LocalNetwork。Android 17 の ACCESS_LOCAL_NETWORK 用)
+├── data/network/                   サーバが端末と同じサブネットか (LocalNetwork。Android 17 の ACCESS_LOCAL_NETWORK 用)・今のネットワークの従量制 / データセーバー (NetworkCost)
 ├── data/media/                     アップロード元 (UploadSource / ContentUriUploadSource) と進み具合付きの RequestBody、
-│                                   メディアの保存 (MediaDownloader / SystemMediaDownloader = DownloadManager)
+│                                   メディアの保存 (MediaDownloader / SystemMediaDownloader = DownloadManager)、
+│                                   種類の分からない添付の判定 (UnknownMediaResolver / MediaSniffing)
 ├── data/
 │   ├── cache/                      API の結果のキャッシュ (Room: CacheDatabase / CacheDao / EntityCache。版で比べて書く CAS)
 │   ├── remote/
@@ -644,7 +645,7 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
 * アスペクト比不明時は 1:1、極端な比率は 1/3〜3 に丸めて Crop 表示する。
 * 種別ごとの表示: video=再生アイコン、gifv=「GIF」ラベル、audio=プレビューが無ければ音声アイコン。
 * プレースホルダ/エラー時は BlurHash (`rememberBlurHashPainter`) を使う。
-* タップ: メディアのタップはメディアビューア (unknown は元ファイルをブラウザ)。video / gifv / audio は**中央の再生ボタンだけ**
+* タップ: メディアのタップはメディアビューア (unknown もビューアで種類を調べ、分からなければそこからブラウザ。[docs/media-viewer.md](docs/media-viewer.md))。video / gifv / audio は**中央の再生ボタンだけ**
   その場でミュート再生 (`LocalInlinePlayback`。**自動再生はしない**。帯域の細いサーバが多いため)、再生中のタップで再生位置ごとビューアへ。
   呼び出し側へは `onMediaClick: (MediaClick) -> Unit` (ポスト + メディア + 再生位置 + 一覧での各メディアの位置) で伝え、
   `Navigator.openMedia` に渡す。位置はビューアを上下スワイプで閉じるときに縮んで戻る先。
@@ -1097,23 +1098,31 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
   * 未実装: 最近使った絵文字、長押しでのショートコード表示。
 * **メディアの添付**:
   * 選ぶのは Photo Picker。**権限は宣言しない** (`READ_MEDIA_*` は使わない)。返る `content://` は一時的な許可なので、選んだらすぐ送る。
-    * 埋め込み版 (`MediaPickerSheet`、`androidx.photopicker:photopicker-compose`。**alpha**): Android 14 + SDK 拡張 15 以上
-      (`isEmbeddedPhotoPickerAvailable()`) で使う。`ModalBottomSheet` に載せ、最初は半分の高さ (ピッカーは簡易表示)、
+    使える端末では埋め込み版、それ以外は OS 標準版。埋め込み版は実験的機能 (設定の「実験的機能」→「埋め込みピッカーを利用する」、
+    `DeviceSettings.embeddedMediaPicker`、既定オン。`QuasarAppContent` が `LocalEmbeddedMediaPicker` で渡す)。端末が対応しているかは
+    保存せず使うとき (と設定画面) に `isEmbeddedPhotoPickerAvailable()` で調べる (後から SDK 拡張が上がった端末も追従する)。入口は `rememberMediaPicker(session, snackbarHostState)` (`MediaPickerHost.kt`)。
+    * 埋め込み版 (`MediaPickerSheet`、`androidx.photopicker:photopicker-compose`。**alpha**): 設定でオンにしていて、Android 14 + SDK 拡張 15 以上
+      (`isEmbeddedPhotoPickerAvailable()`。使えない端末では設定のスイッチをグレーアウトし、オンでも OS 標準版) のとき使う。`ModalBottomSheet` に載せ、最初は半分の高さ (ピッカーは簡易表示)、
       引き上げると全体表示 (タブ・Done バー付き) に切り替える (`isExpanded` をシートの状態に合わせる)。
       選択はその場で反映 (選ぶ → `addMedia`、外す → `removeMedia`。URI は `DraftAttachment.previewUri` で対応付け)。
       添付済みのものは `initialMediaSelection` で選択済みとして出す。Done (`onSelectionComplete`) で閉じる。
       半分の高さでは Done バーが画面外なので、閉じるのは下へのスワイプか外側のタップ (選択は反映済みなので問題ない)。
-      セッションのエラー時は以後 OS 標準のピッカーに切り替える。alpha の API 変更はこのファイルで吸収する。
+      セッションのエラー (`onSessionError`) はシートを閉じてスナックバー「Failed to open media picker. Try using default picker」で知らせ、
+      「設定を開く」で `Route.SettingsExperimental` へ (`LocalOpenMediaPickerSettings`。`QuasarNavHost` が提供。共有・ギャラリーでは無いので
+      ボタンを出さない)。代わりに OS 標準版を開くことはしない。alpha の API 変更はこのファイルで吸収する。
       見た目はピッカー側 (別プロセス) が描くので、アプリから変えられるのはアクセントカラーとダーク / ライトのみ。
-      * アクセント: ピッカーはアクセントの上の文字色を輝度で決める (0.6 以上で黒、未満で白。AOSP の `AccentColorHelper`)。
-        受け付けるのは輝度 0.05〜0.9。アクセントには primary をそのまま渡しており、ダークの primary (トーン 80) は 0.6 未満の
-        ため選択中のタブが「明るい面に白文字」で読みにくい。ライブラリ (alpha) 側の挙動なので回避はしていない (回避するなら
-        ダークで `primaryFixed` (トーン 90) を渡せば黒文字になることは確認済み)。`setThemeNightMode` は明示する
-        (渡さないとダークのシートにライトの面が出る)。
+      * **アクセントカラーは渡さない**。渡さなければピッカーは OS の dynamic color で描き、Quasar と同じ配色になる (エミュレーターの
+        既定のテーマのライト / ダークで、選択中のタブ・Done・チェックが primary と同じ色であることを確認。面の色味も Quasar に近い)。
+        渡すと: ピッカーはアクセントの上の文字色を輝度で決める (0.6 以上で黒、未満で白。AOSP の `AccentColorHelper`) ので、ダークの
+        primary (トーン 80) に白文字が載って読みにくい。受け付けるのは輝度 0.05 以上 0.9 未満で、**範囲外を渡すとピッカーのプロセスで
+        `IllegalArgumentException` になってセッションが開かず、`onSessionError` も呼ばれない** (空のシートが残る。`setAccentColor` 自身は
+        検査しない)。dynamic color のモノクロのテーマでは primary が白・黒に寄るので起きる (エミュレーターのモノクロ・ダークで `#F9F9F9`)。
+        API は 1 色 (ライト / ダーク共通のブランドカラー) を想定しており、テーマごとに変わる primary を渡すのは合っていない。
+      * `setThemeNightMode` は明示する (アプリのテーマの設定に合わせる。渡さないとダークのシートにライトの面が出た)。
       * タブ (Photos / Collections) が右に寄るのはピッカー側のレイアウト。シートを外して置いても同じだった (シートや絵文字
         ピッカーとは無関係)。AOSP main の `NavigationBar.kt` は左右対称なので、端末に入っている Photo Picker の版の問題と
         思われる。アプリからは直せない。
-    * OS 標準版 (`PickMultipleVisualMedia` / 残り 1 枚なら `PickVisualMedia`): 埋め込み版が使えない端末。開き方 (高さ) は
+    * OS 標準版 (`PickMultipleVisualMedia` / 残り 1 枚なら `PickVisualMedia`): 埋め込み版をオフにしたとき・使えない端末。開き方 (高さ) は
       OS が決めるので調整できない。既に画像があれば画像だけを選ばせる。
   * 段取りは `AttachmentUploads` (`ui/composer/`、テストは `AttachmentUploadsTest`): 追加 → 送る前の検査 (`checkUpload`:
     `supported_mime_types`・`image_size_limit` / `video_size_limit`) → 送信中 (進み具合) → 変換待ち (`Processing`) → 完了 / 失敗。
@@ -1348,9 +1357,14 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
     先頭に入っても位置がずれない)。ボタンで `max_id = gap.maxId`・`since_id = gap.sinceId` を取得し `fillGap` で上側から
     40 件ずつ埋める (40 件未満なら gap を消す)。
   * 通知: `prependNotificationGroups` (件数は総数で置き換え)。1 ページ埋まったら gap は作らず丸ごと読み直す。
-* 最大件数: ストリーム・補完で一覧が伸びたら (`PagedFeed.updateList` の後の `trim`) 古い側を捨てる。ポストは
-  `MaxTimelinePosts` = 400 件 (`trimTimeline`、gap は数えず末尾に残った gap も捨てる)、通知は 400 行。捨てたら次ページの
-  `max_id` を残った末尾から求め直すので、下へスクロールすれば読み直せる。読み進めて伸ばした分 (loadMore) は捨てない。
+* 最大件数: ストリームの新着・再接続時の補完で一覧が伸びたとき (`PagedFeed.updateList(addsNewer = true)` の `trim`) に、
+  **一覧の先頭を表示していれば** 古い側を捨てる。ポストは `MaxTimelinePosts` = 400 件 (`trimTimeline`、gap は数えず末尾に
+  残った gap も捨てる)、通知は 400 行。捨てたら次ページの `max_id` を残った末尾から求め直すので、下へスクロールすれば読み直せる。
+  * 先頭にいるかは `TimelineScreen` が各カラムの `LazyListState` から `TimelineViewModel.setAtTop` → `PagedFeed.setAtTop` で伝える。
+    先頭にいない間は切り詰めず (上限なしで伸びる)、先頭に戻った後の新着でまとめて捨てる。下を読んでいる最中に捨てると、見ている
+    位置が残った末尾まで引き戻される (400 件を超えて読み進めた状態でブックマークすると戻る不具合があった)。
+  * 読み進めて伸ばした分 (loadMore)・削除・差し替え (ブースト等の反映 `updatePosts` は `updateItems`、ブロック・編集・
+    ストリームの削除・編集)・gap の読み込みでは捨てない。
 * 表示: 先頭にいるときに先頭へ新着が入ったら `StickToTopEffect` で先頭に留まって見せる (新着は `animateItem` で現れ、
   下の項目が押し下げられる)。読み進めている途中は LazyColumn がキーで位置を保つ。項目の出入りは `Modifier.animateItem()`。
   * 再接続時の補完で入った分は、先頭にいても先頭に留まらず、読んでいたポストの位置を保って上に入れる (1 ページ埋まれば
@@ -1367,7 +1381,9 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   * 端末共通: ポストのメニューに出さない項目 (`hiddenPostMenuItems`)・翻訳 (`TranslationSettings`: オン / オフ・言語ごとの扱い (`defaultMode` + `languageModes`)・訳す先。翻訳のあるビルドだけ
     設定画面に出る)・表示 (`DisplaySettings`)・確認する操作 (`Set<ConfirmTarget>`、既定は自分のポストの編集の保存・削除・フォローリクエストの拒否 = `DefaultConfirmations`)・
     予測型「戻る」の動き (`PredictiveBackSettings`: 引いたときの最大のずれ・
-    log の曲がり具合・遷移の長さ。保存・読み込みはできるが設定画面には出しておらず、今は既定値のみ。上級者向けの設定で出す想定)。
+    log の曲がり具合・遷移の長さ。保存・読み込みはできるが設定画面には出しておらず、今は既定値のみ。上級者向けの設定で出す想定)・
+    種類の分からないメディア (`UnknownMediaSettings`: 投稿元のサーバーから直接読むか・大きさの上限 (従量制でない / 従量制 / データセーバー中)。実験的機能)・
+    埋め込みのメディアのピッカーを使うか (`embeddedMediaPicker`、既定オン (使える端末だけ効く)。実験的機能)。
   * アカウントごと: 通知の取得 API・カラムごとの自動更新 (`StreamingSettings`)・新しい投稿の公開範囲 (`defaultVisibility`、`null` =
     アカウントの既定 `source.privacy`。ダイレクトは選べない)・新しい投稿の言語 (`defaultLanguage`、`null` = Auto)・大きな画像の圧縮・
     画像のメタデータの削除・メンションの候補のアイコン (`mentionSuggestionAvatars`)。
@@ -1419,7 +1435,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   (`appliedVisibility`) から変わっていたら (ユーザーが選び直した・返信で狭めた) 触らない。設定を変えたときも同様に追従する。
 * **設定画面** (`Route.Settings` ほか、`Navigator.openSettings()`。入口はタイムラインのドロワー): AOSP
   (Android 16) の設定画面の形。ページ (`Route.Settings` / `SettingsDisplay` / `SettingsAnimation` / `SettingsTimelines` / `SettingsPostMenu` /
-  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド) と、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」)。どちらも無ければ出さない)) は他の画面と同じバックスタックに積む。
+  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、埋め込みピッカーを利用する (スイッチ。使えない端末ではグレーアウト)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
   トップは「アカウントの設定 (@acct@host)」(Timelines = 自動更新・通知 API / Posting = 公開範囲・言語・画像の扱い・メンションの候補のアイコン。使っているアカウントの設定を
   読み書きする。ログアウト中は出さない) と「アプリの設定」(Display / Post menu / Confirmations / 実験的機能。端末共通) に分け、
   その下にライセンス・ログアウト。ページの中身はエントリの中で読む (`WithDeviceSettings` / `WithAccountSettings`)。
@@ -1494,7 +1510,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
 * Compose コンパイラのレポート (skippable / 引数の安定性): `./gradlew :app:compileFullBenchmarkKotlin -PcomposeReports --rerun`
   → `app/build/compose_compiler/`。
 * **動作確認用の連合環境** (`testbed/`。使い方・設定・セットアップは [docs/testbed.md](docs/testbed.md)、環境の構成は
-  [testbed/README.md](testbed/README.md)): Docker の中に Mastodon 3 台 (nightly / 最新安定版 / 3.5.19) と Misskey 1 台を立てて連合させ、bots が
+  [testbed/README.md](testbed/README.md)): Docker の中に Mastodon 4 台 (nightly / 5.0 / 4.7 / 3.5.19) と Misskey 1 台を立てて連合させ、bots が
   投稿・リアクションし合う。`testbed/testbed.sh up`。エミュレーターは `-dns-server 127.0.0.1` で起動して CA を入れれば
   debug ビルドからログインできる (debug ビルドはユーザーが入れた CA も信頼する。`network_security_config` の `debug-overrides`)。
   版ごとの API の違い (3.5 には v2 通知が無い等) はここで確かめる。
@@ -1714,7 +1730,7 @@ Android 17 の端末で targetSdk 37 のアプリにだけ効く変更のうち�
 * **設定**: サーバ側の既定の公開範囲 (`update_credentials`) との同期は無い。
   v2 通知は Mastodon 4.3+ 前提で、互換サーバ (Pleroma / GoToSocial 等) やバージョン判定はまだ無い。
 * **自動更新**: 通知の gap は無い (1 ページ埋まったら読み直し)、背面での受信 (Web Push) 無し、
-  通知の削除イベント未対応。一覧の上限 (400) で捨てる際、下端を読んでいる最中でも古い側が消えうる。
+  通知の削除イベント未対応。
 * **プロフィール**: 返信のタブ、プロフィール編集のスイッチ類 (鍵・bot 等)・画像の削除と切り抜き、一覧の行ごとのフォローボタン、フォロー失敗時の UI 通知。
 * **通知**: ユーザー単位のまとめに時間の窓が無い (同じユーザーなら古いリアクションも同じ行に入る)。
 * **画像のアニメーション**: GIF / APNG / Motion WebP の再生・設定のオン / オフ・メモリ不足時の挙動は確認済み。負荷は

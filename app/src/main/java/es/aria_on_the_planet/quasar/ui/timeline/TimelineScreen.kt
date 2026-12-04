@@ -87,6 +87,14 @@ fun TimelineScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     // カラムごとにスクロール位置を保持する
     val listStates = ColumnType.entries.associateWith { rememberLazyListState() }
+    // 先頭にいるかを伝える (先頭にいる間だけ、新着で伸びた一覧を最大件数に切り詰める。下を読んでいる最中に切ると、
+    // 見ている位置が残った末尾まで引き戻される)。ページの外で見るので、画面外のカラムも最後の位置のまま伝わる
+    listStates.forEach { (column, listState) ->
+        LaunchedEffect(viewModel, listState) {
+            snapshotFlow { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
+                .collect { viewModel.setAtTop(column, it) }
+        }
+    }
     val pageSpring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val pagerState = rememberPagerState(initialPage = state.selected.ordinal) { ColumnType.entries.size }
     val dragging by pagerState.interactionSource.collectIsDraggedAsState()

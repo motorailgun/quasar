@@ -144,7 +144,7 @@ class DebugGalleryActivity : ComponentActivity() {
                 val backStack = rememberNavBackStack(GalleryHome)
                 val context = LocalContext.current
                 val navigator = remember(backStack) {
-                    GalleryNavigator(context, backStack, onExit = ::finish)
+                    GalleryNavigator(backStack, onExit = ::finish)
                 }
                 val accountActions = remember { GalleryAccountActions() }
                 val ownPostActions = remember { GalleryOwnPostActions(context) }
@@ -193,7 +193,6 @@ private data object GalleryHome : NavKey
 
 /** ギャラリーの遷移: メディアビューアだけ開く (プロフィール等への遷移はデータ層を通らないので無効)。 */
 private class GalleryNavigator(
-    private val context: Context,
     private val backStack: NavBackStack<NavKey>,
     private val onExit: () -> Unit,
 ) : Navigator {
@@ -210,7 +209,7 @@ private class GalleryNavigator(
     override fun openFollowRequests() = Unit
     override fun openSearch() = Unit
     override fun openRelogin() = Unit
-    override fun openMedia(click: MediaClick) = openMedia(context, click, ::openMediaViewer)
+    override fun openMedia(click: MediaClick) = openMedia(click, ::openMediaViewer)
     override fun openMediaViewer(args: MediaViewerArgs) {
         backStack.add(Route.MediaViewer(args))
     }

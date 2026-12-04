@@ -274,6 +274,8 @@
     <string name="composer_discard_edit_message">この操作は取り消せません。変更内容は失われます。</string>
     <string name="composer_keep_editing">編集を続ける</string>
     <string name="composer_post_failed">投稿できませんでした: %1$s</string>
+    <string name="media_picker_failed">メディアピッカーを開けませんでした。標準のピッカーを試してください</string>
+    <string name="media_picker_open_settings">設定を開く</string>
     <string name="composer_save">更新</string>
     <string name="composer_save_failed">更新できませんでした: %1$s</string>
     <string name="composer_poll_option">選択肢%1$d</string>
@@ -472,6 +474,17 @@
     <string name="settings_local_network_allowed">許可されています。Android の設定で変更できます</string>
     <string name="settings_local_network_not_allowed">この端末と同じネットワークにあるサーバーを使うのに必要です</string>
     <string name="settings_experimental_note">これらの機能は試験的なもので、正しく動作しないことがあります。今後のアップデートで変更・削除される可能性があります。</string>
+    <string name="settings_embedded_media_picker">埋め込みピッカーを利用する</string>
+    <string name="settings_embedded_media_picker_summary">OS 標準のピッカーの代わりに、アプリ内のシートでメディアを選びます</string>
+    <string name="settings_embedded_media_picker_unavailable">Android 14 以上 (SDK 拡張 15 以上) が必要です</string>
+    <string name="settings_unknown_media">不明なメディア</string>
+    <string name="settings_unknown_media_fetch_remote">投稿元のサーバーから読み込む</string>
+    <string name="settings_unknown_media_fetch_remote_summary">Mastodonが種類を判別できなかったメディアをリモートから取得する</string>
+    <string name="settings_unknown_media_max_size">サイズの上限</string>
+    <string name="settings_unknown_media_unmetered">従量制でないネットワーク</string>
+    <string name="settings_unknown_media_metered">従量制のネットワーク</string>
+    <string name="settings_unknown_media_data_saver">データセーバー中</string>
+    <string name="settings_unknown_media_warning">対応していない形式のメディアやサーバー側のサイズ上限を超えたファイルはMastodon側で未知の形式として扱われます。この機能でリモートサーバーから取得を行う場合、リモートサーバーは接続元IPアドレスを知ることができます。</string>
     <string name="settings_translation">翻訳</string>
     <string name="settings_translation_summary">翻訳先の言語・言語ごとの翻訳の表示</string>
     <string name="settings_translation_model">端末内の翻訳モデル</string>

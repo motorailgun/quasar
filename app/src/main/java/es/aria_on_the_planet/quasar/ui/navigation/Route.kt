@@ -87,6 +87,7 @@ sealed interface Route : NavKey {
     @Serializable data object SettingsConfirmations : Route
     @Serializable data object SettingsExperimental : Route
     @Serializable data object SettingsTranslation : Route
+    @Serializable data object SettingsUnknownMedia : Route
     @Serializable data object SettingsLicenses : Route
 
     /** ライセンスの本文。[id] は `LicensedComponent.id` (Maven の依存なら `group:artifact`)。 */

@@ -10,6 +10,7 @@ import es.aria_on_the_planet.quasar.domain.model.TimelineType
 import es.aria_on_the_planet.quasar.domain.model.User
 import es.aria_on_the_planet.quasar.domain.model.asGroup
 import es.aria_on_the_planet.quasar.domain.model.settings.StreamingSettings
+import es.aria_on_the_planet.quasar.ui.feed.MaxTimelinePosts
 import es.aria_on_the_planet.quasar.ui.feed.PagedFeed
 import es.aria_on_the_planet.quasar.ui.feed.PostFeed
 import es.aria_on_the_planet.quasar.ui.feed.TimelineItem
@@ -147,6 +148,61 @@ class TimelineSyncTest {
 
         sync.handle(StreamEvent.NotificationReceived(notification(40)))
         assertEquals(listOf("ungrouped-40", "ungrouped-10"), notifications.state.value.items.map { it.key })
+    }
+
+    // --- 最大件数への切り詰め -------------------------------------------------------------------
+
+    /** 読み進めて最大件数を超えた Home (ID は [MaxTimelinePosts] + 10 から 1 まで)。 */
+    private fun overgrownHome(server: FakeServer): PostFeed {
+        val loaded = (MaxTimelinePosts + 10 downTo 1).toList()
+        server.timelines[TimelineType.Home] = { _, sinceId ->
+            if (sinceId == null) loaded.map(::post) else posts(MaxTimelinePosts + 30, MaxTimelinePosts + 20)
+        }
+        return feedFor(server, TimelineType.Home).apply { refresh() }
+    }
+
+    @Test
+    fun newPostsDoNotTrimWhileReadingBelowTheTop() = runBlocking {
+        val server = FakeServer()
+        val home = overgrownHome(server).apply { setAtTop(false) }
+        val sync = sync(server, mapOf(TimelineType.Home to home), pageLimit = 3)
+
+        // 下を読んでいる最中に末尾を捨てると、見ている位置が残った末尾まで引き戻される
+        sync.handle(StreamEvent.Update(StreamChannel.User, post(MaxTimelinePosts + 11)))
+        sync.handle(StreamEvent.Connected)
+        val items = home.state.value.items
+        assertEquals(MaxTimelinePosts + 13, items.size)
+        assertEquals("1", describe(items).last())
+    }
+
+    @Test
+    fun newPostsTrimOnceBackAtTheTop() = runBlocking {
+        val server = FakeServer()
+        val home = overgrownHome(server).apply { setAtTop(false) }
+        val sync = sync(server, mapOf(TimelineType.Home to home))
+        sync.handle(StreamEvent.Update(StreamChannel.User, post(MaxTimelinePosts + 11)))
+
+        // 先頭に戻った後の新着で、伸びた分をまとめて捨てる (次ページは残った末尾から)
+        home.setAtTop(true)
+        sync.handle(StreamEvent.Update(StreamChannel.User, post(MaxTimelinePosts + 12)))
+        val state = home.state.value
+        assertEquals(MaxTimelinePosts, state.items.size)
+        assertEquals("13", describe(state.items).last())
+        assertEquals("13", state.nextMaxId)
+    }
+
+    @Test
+    fun deleteAndEditDoNotTrimEvenAtTheTop() = runBlocking {
+        val server = FakeServer()
+        val home = overgrownHome(server)
+        val sync = sync(server, mapOf(TimelineType.Home to home))
+
+        // 新着ではない書き換え (削除・編集) では、先頭にいても切り詰めない
+        sync.handle(StreamEvent.Delete("5"))
+        sync.handle(StreamEvent.StatusUpdate(post(3)))
+        val items = home.state.value.items
+        assertEquals(MaxTimelinePosts + 9, items.size)
+        assertEquals("1", describe(items).last())
     }
 
     // --- 再接続時の補完 -------------------------------------------------------------------------

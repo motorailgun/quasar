@@ -1,12 +1,13 @@
 # Quasar の動作確認用の連合環境。直接 up せず ./testbed.sh を使う (初期化の順番があるため)。
 #
 #   alpha.quasar.test   Mastodon nightly (latest alpha)
-#   stable.quasar.test  Mastodon latest stable
+#   v5.quasar.test      Mastodon 5.0
+#   stable.quasar.test  Mastodon 4.7
 #   legacy.quasar.test  Mastodon 3.5.19
 #   misskey.quasar.test Misskey latest
 #
 # Mastodon と Postgres / Redis / bots は外に出られない internal ネットワークだけに繋ぐ。
-# proxy (nginx) だけが外向きのネットワークにも繋がり、3 つのドメインの別名を持って TLS を終端する。
+# proxy (nginx) だけが外向きのネットワークにも繋がり、各ドメインの別名を持って TLS を終端する。
 name: quasar-testbed
 
 x-mastodon-env: &mastodon-env
@@ -44,6 +45,19 @@ x-alpha: &alpha
   networks: [fediverse]
   restart: unless-stopped
   depends_on: { db: { condition: service_healthy }, alpha-redis: { condition: service_healthy } }
+
+x-v5: &v5
+  image: ghcr.io/mastodon/mastodon:${V5_TAG}
+  env_file: [{ path: ./state/secrets/v5.env, required: false }]
+  environment:
+    <<: *mastodon-env
+    LOCAL_DOMAIN: v5.quasar.test
+    DB_NAME: mastodon_v5
+    DB_USER: mastodon_v5
+    REDIS_HOST: v5-redis
+  networks: [fediverse]
+  restart: unless-stopped
+  depends_on: { db: { condition: service_healthy }, v5-redis: { condition: service_healthy } }
 
 x-stable: &stable
   image: ghcr.io/mastodon/mastodon:${STABLE_TAG}
@@ -106,6 +120,7 @@ services:
       interval: 5s
 
   alpha-redis: *redis
+  v5-redis: *redis
   stable-redis: *redis
   legacy-redis: *redis
   misskey-redis: *redis
@@ -122,6 +137,20 @@ services:
   alpha-streaming:
     <<: *alpha
     image: ghcr.io/mastodon/mastodon-streaming:${ALPHA_TAG}
+    volumes: *mastodon-volumes
+
+  v5-web:
+    <<: *v5
+    command: bundle exec puma -C config/puma.rb
+    volumes: [v5-system:/opt/mastodon/public/system, ./state:/testbed/state:ro, ./mastodon:/testbed/mastodon:ro]
+    healthcheck: *web-healthcheck
+  v5-sidekiq:
+    <<: *v5
+    command: bundle exec sidekiq
+    volumes: [v5-system:/opt/mastodon/public/system, ./state:/testbed/state:ro, ./mastodon:/testbed/mastodon:ro]
+  v5-streaming:
+    <<: *v5
+    image: ghcr.io/mastodon/mastodon-streaming:${V5_TAG}
     volumes: *mastodon-volumes
 
   stable-web:
@@ -179,7 +208,7 @@ services:
     networks:
       fediverse:
         ipv4_address: 172.31.89.10
-        aliases: [alpha.quasar.test, stable.quasar.test, legacy.quasar.test, misskey.quasar.test]
+        aliases: [alpha.quasar.test, v5.quasar.test, stable.quasar.test, legacy.quasar.test, misskey.quasar.test]
       edge: {}
     ports:
       - "${TESTBED_BIND:-127.0.0.1}:${TESTBED_HTTPS_PORT:-443}:443"
@@ -198,7 +227,7 @@ services:
       - "${TESTBED_BIND:-127.0.0.1}:53:53/tcp"
     restart: unless-stopped
 
-  # 10 アカウント x 3 サーバで投稿・リアクションし合う。./testbed.sh bots start で動かす
+  # 10 アカウント x 4 サーバ (+ Misskey) で投稿・リアクションし合う。./testbed.sh bots start で動かす
   bots:
     image: python:3.15-alpine
     profiles: [bots]
@@ -224,6 +253,7 @@ networks:
 volumes:
   db:
   alpha-system:
+  v5-system:
   stable-system:
   legacy-system:
   misskey-files:

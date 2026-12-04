@@ -1,12 +1,13 @@
 # testbed: 動作確認用の連合環境
 
-自分の管理下にない実サーバで確かめる代わりに、Docker の中に Mastodon を 3 台と Misskey を 1 台立てて互いに連合させ、
+自分の管理下にない実サーバで確かめる代わりに、Docker の中に Mastodon を 4 台と Misskey を 1 台立てて互いに連合させ、
 各アカウントが投稿・リアクションし合う環境。
 
 | ドメイン | 版 (`.env`) |
 | --- | --- |
 | `alpha.quasar.test` | latest alpha (`ALPHA_TAG`。alpha は版で tag されないので main の nightly を日付で固定) |
-| `stable.quasar.test` | latest stable (`STABLE_TAG`) |
+| `v5.quasar.test` | 5.0 系 (`V5_TAG`) |
+| `stable.quasar.test` | 4.7 系 (`STABLE_TAG`。5.0 より前の最新安定版) |
 | `legacy.quasar.test` | 3.5.19 (`LEGACY_TAG`) |
 | `misskey.quasar.test` | Misskey (`MISSKEY_TAG`) |
 
@@ -27,7 +28,7 @@
 * `compose.yaml`: サーバごとに web / sidekiq / streaming / redis。Postgres は 1 つを共有し、サーバごとにロールと DB を
   分ける (`postgres/10-mastodon.sh`)。
 * **閉じ込め**: Mastodon・Postgres・Redis・bots は `internal` のネットワーク (`fediverse`) だけに繋がり、外には出られない。
-  `proxy` (nginx) だけが外向きにも繋がり、3 つのドメインの別名を持って TLS を終端する。連合の通信も proxy を通る
+  `proxy` (nginx) だけが外向きにも繋がり、各ドメインの別名を持って TLS を終端する。連合の通信も proxy を通る
   (`ALLOWED_PRIVATE_ADDRESSES` でプライベートアドレスへの配送を許している)。
 * `state/` (git 管理外): `init` が作る自前の CA・サーバ証明書 (`*.quasar.test`)・各サーバの秘密の値と、
   `mastodon/accounts.rb` (`rails runner`) が作ったトークン (`tokens/<server>.json`)。各コンテナは CA を `SSL_CERT_FILE` で信頼する。

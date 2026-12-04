@@ -3,7 +3,7 @@
 set -eu
 
 S=/state
-SERVERS="alpha stable legacy"
+SERVERS="alpha v5 stable legacy"
 DOMAIN_SUFFIX=quasar.test
 umask 022
 mkdir -p "$S/certs" "$S/secrets" "$S/tokens"

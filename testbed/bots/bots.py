@@ -24,7 +24,7 @@ import zlib
 from pathlib import Path
 
 STATE = Path("/testbed/state")
-SERVERS = ["alpha", "stable", "legacy"]
+SERVERS = ["alpha", "v5", "stable", "legacy"]
 # 鍵アカウントにする番号 (フォローがリクエストになる)
 LOCKED = {"user10"}
 MISSKEY_DOMAIN = "misskey.quasar.test"

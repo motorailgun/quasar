@@ -19,6 +19,12 @@ data class DeviceSettings(
     val predictiveBack: PredictiveBackSettings = PredictiveBackSettings(),
     val translation: TranslationSettings = TranslationSettings(),
     val unknownMedia: UnknownMediaSettings = UnknownMediaSettings(),
+    /**
+     * 投稿の添付を埋め込みの Photo Picker (アプリの中のシート) で選ぶ (実験的機能)。オフなら OS 標準の Photo Picker (別画面)。
+     * 既定はオン。端末が対応しているかは保存せず使うときに調べ、使えない端末ではオンでも OS 標準 (設定のスイッチはグレーアウト)。
+     * なので後から対応した (SDK 拡張が上がった) 端末では、変えていなければそのまま埋め込みになる。
+     */
+    val embeddedMediaPicker: Boolean = true,
 )
 
 /**

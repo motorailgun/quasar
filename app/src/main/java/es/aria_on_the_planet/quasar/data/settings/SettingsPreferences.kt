@@ -293,6 +293,7 @@ private fun DeviceSettingFields(): List<SettingField<DeviceSettings, *, *>> = li
         encode = { it },
         decode = { stored -> stored.takeIf { it in UnknownMediaSettings.MaxSizeRange }?.let(::Decoded) },
     ),
+    boolean<DeviceSettings>("embedded_media_picker", { it.embeddedMediaPicker }) { s, v -> s.copy(embeddedMediaPicker = v) },
     float(
         "predictive_back_max_drag_fraction",
         PredictiveBackSettings.MaxDragFractionRange,

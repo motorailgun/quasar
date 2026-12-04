@@ -64,6 +64,7 @@ class SettingsPreferencesTest {
             meteredMaxSizeMegabytes = 13,
             dataSaverMaxSizeMegabytes = 1,
         ),
+        embeddedMediaPicker = false,
     )
 
     /** 全項目を既定値から変えた設定 (アカウントごと)。 */

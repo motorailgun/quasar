@@ -26,6 +26,7 @@ import es.aria_on_the_planet.quasar.domain.model.settings.NotificationApi
 import es.aria_on_the_planet.quasar.domain.model.settings.PostMenuItem
 import es.aria_on_the_planet.quasar.domain.model.settings.StreamingSettings
 import es.aria_on_the_planet.quasar.ui.component.composer.LanguageDialog
+import es.aria_on_the_planet.quasar.ui.component.composer.isEmbeddedPhotoPickerAvailable
 import es.aria_on_the_planet.quasar.ui.component.dialog.ConfirmDialog
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import es.aria_on_the_planet.quasar.ui.component.permission.hasLocalNetworkAccess
@@ -568,16 +569,19 @@ fun ConfirmationSettingsPage(confirmations: Set<ConfirmTarget>, update: UpdateDe
 }
 
 /**
- * 実験的機能: 試作の機能の入口 + 末尾の注意書き。端末内の翻訳 (翻訳の入ったビルドだけ)、種類の分からないメディア、
- * ローカルネットワークへのアクセス (Android 17 以上だけ。Android の設定のこのアプリのページを開く)。
+ * 実験的機能: 試作の機能の入口 + 末尾の注意書き。種類の分からないメディア、端末内の翻訳 (翻訳の入ったビルドだけ)、
+ * 埋め込みのメディアのピッカー (使えない端末ではグレーアウト)、ローカルネットワークへのアクセス (Android 17 以上だけ。
+ * Android の設定のこのアプリのページを開く)。
  */
 @Composable
 fun ExperimentalSettingsPage(
     translationAvailable: Boolean,
-    unknownMedia: UnknownMediaSettings,
+    settings: DeviceSettings,
+    update: UpdateDeviceSettings,
     onNavigate: (Route) -> Unit,
     onBack: () -> Unit,
 ) {
+    val unknownMedia = settings.unknownMedia
     SettingsScaffold(title = stringResource(R.string.settings_experimental), onBack = onBack) {
         SettingsGroup(title = null) {
             SettingsNavigationItem(
@@ -598,6 +602,21 @@ fun ExperimentalSettingsPage(
                     onClick = { onNavigate(Route.SettingsTranslation) },
                 )
             }
+            val embeddedPickerAvailable = isEmbeddedPhotoPickerAvailable()
+            SettingsSwitchItem(
+                title = stringResource(R.string.settings_embedded_media_picker),
+                summary = stringResource(
+                    if (embeddedPickerAvailable) {
+                        R.string.settings_embedded_media_picker_summary
+                    } else {
+                        R.string.settings_embedded_media_picker_unavailable
+                    },
+                ),
+                checked = settings.embeddedMediaPicker && embeddedPickerAvailable,
+                onCheckedChange = { checked -> update { it.copy(embeddedMediaPicker = checked) } },
+                enabled = embeddedPickerAvailable,
+                icon = Symbols.Outlined.AddPhotoAlternate,
+            )
             if (localNetworkPermissionExists()) LocalNetworkAccessItem()
         }
         SettingsFooter(stringResource(R.string.settings_experimental_note))

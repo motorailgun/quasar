@@ -294,6 +294,8 @@
     <string name="composer_discard_edit_message">This can\'t be undone and you\'ll lose your changes.</string>
     <string name="composer_keep_editing">Keep editing</string>
     <string name="composer_post_failed">Couldn\'t post: %1$s</string>
+    <string name="media_picker_failed">Failed to open media picker. Try using default picker</string>
+    <string name="media_picker_open_settings">Open settings</string>
     <string name="composer_save">Update</string>
     <string name="composer_save_failed">Couldn\'t update: %1$s</string>
     <string name="composer_poll_option">Choice %1$d</string>
@@ -502,6 +504,9 @@
     <string name="settings_local_network_allowed">Allowed. Change it in Android settings</string>
     <string name="settings_local_network_not_allowed">Needed to use a server on the same network as this device</string>
     <string name="settings_experimental_note">These features are experimental and may not work properly. These may change or be removed in future updates.</string>
+    <string name="settings_embedded_media_picker">Use embedded picker</string>
+    <string name="settings_embedded_media_picker_summary">Choose media in a sheet inside the app instead of the system picker</string>
+    <string name="settings_embedded_media_picker_unavailable">Requires Android 14 or later with SDK extension 15</string>
     <string name="settings_unknown_media">Unknown media types</string>
     <string name="settings_unknown_media_summary_off">Asks your server to fetch it again</string>
     <string name="settings_unknown_media_summary_on">Loads from the original server (up to %1$d MB)</string>

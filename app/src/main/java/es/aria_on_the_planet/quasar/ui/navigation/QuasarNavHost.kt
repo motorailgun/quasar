@@ -44,6 +44,7 @@ import es.aria_on_the_planet.quasar.ui.component.media.MediaClick
 import es.aria_on_the_planet.quasar.ui.component.post.LocalOwnPostActions
 import es.aria_on_the_planet.quasar.ui.composer.ComposerScreen
 import es.aria_on_the_planet.quasar.ui.composer.DraftStore
+import es.aria_on_the_planet.quasar.ui.composer.LocalOpenMediaPickerSettings
 import es.aria_on_the_planet.quasar.ui.composer.PostEditorHost
 import es.aria_on_the_planet.quasar.ui.follows.FollowListScreen
 import es.aria_on_the_planet.quasar.ui.follows.FollowListTab
@@ -148,6 +149,7 @@ fun QuasarNavHost(
     // 幅の広い画面では、ポスト・プロフィール等をタイムラインの上に浮かぶパネルで開く (docs/tablet-layout.md)
     val panel = remember(backStack) { DetailPanelState(pop = { backStack.removeLastOrNull() }) }
     val navigator = remember(backStack) { BackStackNavigator(backStack, panel, onExit) }
+    val openMediaPickerSettings: () -> Unit = remember(backStack) { { backStack.add(Route.SettingsExperimental) } }
     val backDamping = remember { PredictiveBackDamping() }
     val settings by container.deviceSettings.settings.collectAsStateWithLifecycle()
     SideEffect {
@@ -170,6 +172,8 @@ fun QuasarNavHost(
         LocalOwnPostActions provides account?.postEditStore,
         LocalPostTranslations provides container.postTranslations,
         LocalFloatingPanelInset provides panel.coveredWidth,
+        // 埋め込みのメディアのピッカーが開けなかったときのスナックバーから、そのスイッチのある「実験的機能」へ
+        LocalOpenMediaPickerSettings provides openMediaPickerSettings,
     ) {
         Box(Modifier.fillMaxSize()) {
             NavDisplay(
@@ -693,7 +697,8 @@ private fun EntryProviderScope<NavKey>.settingsEntries(
         WithDeviceSettings(container) {
             ExperimentalSettingsPage(
                 translationAvailable = container.postTranslations != null,
-                unknownMedia = it.unknownMedia,
+                settings = it,
+                update = update,
                 onNavigate = navigate,
                 onBack = navigator::back,
             )

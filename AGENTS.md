@@ -1098,23 +1098,31 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
   * 未実装: 最近使った絵文字、長押しでのショートコード表示。
 * **メディアの添付**:
   * 選ぶのは Photo Picker。**権限は宣言しない** (`READ_MEDIA_*` は使わない)。返る `content://` は一時的な許可なので、選んだらすぐ送る。
-    * 埋め込み版 (`MediaPickerSheet`、`androidx.photopicker:photopicker-compose`。**alpha**): Android 14 + SDK 拡張 15 以上
-      (`isEmbeddedPhotoPickerAvailable()`) で使う。`ModalBottomSheet` に載せ、最初は半分の高さ (ピッカーは簡易表示)、
+    使える端末では埋め込み版、それ以外は OS 標準版。埋め込み版は実験的機能 (設定の「実験的機能」→「埋め込みピッカーを利用する」、
+    `DeviceSettings.embeddedMediaPicker`、既定オン。`QuasarAppContent` が `LocalEmbeddedMediaPicker` で渡す)。端末が対応しているかは
+    保存せず使うとき (と設定画面) に `isEmbeddedPhotoPickerAvailable()` で調べる (後から SDK 拡張が上がった端末も追従する)。入口は `rememberMediaPicker(session, snackbarHostState)` (`MediaPickerHost.kt`)。
+    * 埋め込み版 (`MediaPickerSheet`、`androidx.photopicker:photopicker-compose`。**alpha**): 設定でオンにしていて、Android 14 + SDK 拡張 15 以上
+      (`isEmbeddedPhotoPickerAvailable()`。使えない端末では設定のスイッチをグレーアウトし、オンでも OS 標準版) のとき使う。`ModalBottomSheet` に載せ、最初は半分の高さ (ピッカーは簡易表示)、
       引き上げると全体表示 (タブ・Done バー付き) に切り替える (`isExpanded` をシートの状態に合わせる)。
       選択はその場で反映 (選ぶ → `addMedia`、外す → `removeMedia`。URI は `DraftAttachment.previewUri` で対応付け)。
       添付済みのものは `initialMediaSelection` で選択済みとして出す。Done (`onSelectionComplete`) で閉じる。
       半分の高さでは Done バーが画面外なので、閉じるのは下へのスワイプか外側のタップ (選択は反映済みなので問題ない)。
-      セッションのエラー時は以後 OS 標準のピッカーに切り替える。alpha の API 変更はこのファイルで吸収する。
+      セッションのエラー (`onSessionError`) はシートを閉じてスナックバー「Failed to open media picker. Try using default picker」で知らせ、
+      「設定を開く」で `Route.SettingsExperimental` へ (`LocalOpenMediaPickerSettings`。`QuasarNavHost` が提供。共有・ギャラリーでは無いので
+      ボタンを出さない)。代わりに OS 標準版を開くことはしない。alpha の API 変更はこのファイルで吸収する。
       見た目はピッカー側 (別プロセス) が描くので、アプリから変えられるのはアクセントカラーとダーク / ライトのみ。
-      * アクセント: ピッカーはアクセントの上の文字色を輝度で決める (0.6 以上で黒、未満で白。AOSP の `AccentColorHelper`)。
-        受け付けるのは輝度 0.05〜0.9。アクセントには primary をそのまま渡しており、ダークの primary (トーン 80) は 0.6 未満の
-        ため選択中のタブが「明るい面に白文字」で読みにくい。ライブラリ (alpha) 側の挙動なので回避はしていない (回避するなら
-        ダークで `primaryFixed` (トーン 90) を渡せば黒文字になることは確認済み)。`setThemeNightMode` は明示する
-        (渡さないとダークのシートにライトの面が出る)。
+      * **アクセントカラーは渡さない**。渡さなければピッカーは OS の dynamic color で描き、Quasar と同じ配色になる (エミュレーターの
+        既定のテーマのライト / ダークで、選択中のタブ・Done・チェックが primary と同じ色であることを確認。面の色味も Quasar に近い)。
+        渡すと: ピッカーはアクセントの上の文字色を輝度で決める (0.6 以上で黒、未満で白。AOSP の `AccentColorHelper`) ので、ダークの
+        primary (トーン 80) に白文字が載って読みにくい。受け付けるのは輝度 0.05 以上 0.9 未満で、**範囲外を渡すとピッカーのプロセスで
+        `IllegalArgumentException` になってセッションが開かず、`onSessionError` も呼ばれない** (空のシートが残る。`setAccentColor` 自身は
+        検査しない)。dynamic color のモノクロのテーマでは primary が白・黒に寄るので起きる (エミュレーターのモノクロ・ダークで `#F9F9F9`)。
+        API は 1 色 (ライト / ダーク共通のブランドカラー) を想定しており、テーマごとに変わる primary を渡すのは合っていない。
+      * `setThemeNightMode` は明示する (アプリのテーマの設定に合わせる。渡さないとダークのシートにライトの面が出た)。
       * タブ (Photos / Collections) が右に寄るのはピッカー側のレイアウト。シートを外して置いても同じだった (シートや絵文字
         ピッカーとは無関係)。AOSP main の `NavigationBar.kt` は左右対称なので、端末に入っている Photo Picker の版の問題と
         思われる。アプリからは直せない。
-    * OS 標準版 (`PickMultipleVisualMedia` / 残り 1 枚なら `PickVisualMedia`): 埋め込み版が使えない端末。開き方 (高さ) は
+    * OS 標準版 (`PickMultipleVisualMedia` / 残り 1 枚なら `PickVisualMedia`): 埋め込み版をオフにしたとき・使えない端末。開き方 (高さ) は
       OS が決めるので調整できない。既に画像があれば画像だけを選ばせる。
   * 段取りは `AttachmentUploads` (`ui/composer/`、テストは `AttachmentUploadsTest`): 追加 → 送る前の検査 (`checkUpload`:
     `supported_mime_types`・`image_size_limit` / `video_size_limit`) → 送信中 (進み具合) → 変換待ち (`Processing`) → 完了 / 失敗。
@@ -1369,7 +1377,8 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
     設定画面に出る)・表示 (`DisplaySettings`)・確認する操作 (`Set<ConfirmTarget>`、既定は自分のポストの編集の保存・削除・フォローリクエストの拒否 = `DefaultConfirmations`)・
     予測型「戻る」の動き (`PredictiveBackSettings`: 引いたときの最大のずれ・
     log の曲がり具合・遷移の長さ。保存・読み込みはできるが設定画面には出しておらず、今は既定値のみ。上級者向けの設定で出す想定)・
-    種類の分からないメディア (`UnknownMediaSettings`: 投稿元のサーバーから直接読むか・大きさの上限 (従量制でない / 従量制 / データセーバー中)。実験的機能)。
+    種類の分からないメディア (`UnknownMediaSettings`: 投稿元のサーバーから直接読むか・大きさの上限 (従量制でない / 従量制 / データセーバー中)。実験的機能)・
+    埋め込みのメディアのピッカーを使うか (`embeddedMediaPicker`、既定オン (使える端末だけ効く)。実験的機能)。
   * アカウントごと: 通知の取得 API・カラムごとの自動更新 (`StreamingSettings`)・新しい投稿の公開範囲 (`defaultVisibility`、`null` =
     アカウントの既定 `source.privacy`。ダイレクトは選べない)・新しい投稿の言語 (`defaultLanguage`、`null` = Auto)・大きな画像の圧縮・
     画像のメタデータの削除・メンションの候補のアイコン (`mentionSuggestionAvatars`)。
@@ -1421,7 +1430,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   (`appliedVisibility`) から変わっていたら (ユーザーが選び直した・返信で狭めた) 触らない。設定を変えたときも同様に追従する。
 * **設定画面** (`Route.Settings` ほか、`Navigator.openSettings()`。入口はタイムラインのドロワー): AOSP
   (Android 16) の設定画面の形。ページ (`Route.Settings` / `SettingsDisplay` / `SettingsAnimation` / `SettingsTimelines` / `SettingsPostMenu` /
-  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
+  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、埋め込みピッカーを利用する (スイッチ。使えない端末ではグレーアウト)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
   トップは「アカウントの設定 (@acct@host)」(Timelines = 自動更新・通知 API / Posting = 公開範囲・言語・画像の扱い・メンションの候補のアイコン。使っているアカウントの設定を
   読み書きする。ログアウト中は出さない) と「アプリの設定」(Display / Post menu / Confirmations / 実験的機能。端末共通) に分け、
   その下にライセンス・ログアウト。ページの中身はエントリの中で読む (`WithDeviceSettings` / `WithAccountSettings`)。

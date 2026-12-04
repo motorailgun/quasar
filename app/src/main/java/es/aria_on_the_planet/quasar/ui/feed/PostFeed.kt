@@ -12,7 +12,7 @@ typealias PostFeedState = FeedState<TimelineItem>
 /**
  * ポスト一覧の [PagedFeed]。タイムライン・プロフィールなど、ポスト一覧を持つ ViewModel で共通に使う。
  * 一覧の要素は [TimelineItem] (ポストか gap)。ページングにはポストの ID (ブーストならブースト自体の ID) を使う。
- * ストリーム・補完で伸びたら [MaxTimelinePosts] 件を超えた古い側を捨てる。
+ * ストリーム・補完で伸びたら、先頭を表示している間 ([setAtTop]) だけ [MaxTimelinePosts] 件を超えた古い側を捨てる。
  */
 class PostFeed private constructor(
     scope: CoroutineScope,
@@ -52,8 +52,9 @@ class PostFeed private constructor(
             PostFeed(scope, nextMaxIdOfItems = { null }, mergeCached = null, fetchPage = fetchPage)
     }
 
-    /** 読み込み済みのポストを書き換える (投票結果の反映など)。 */
-    fun updatePosts(transform: (Post) -> Post) = updateList { it.mapPosts(transform) }
+    /** 読み込み済みのポストを書き換える (投票結果・ブースト等の反映)。件数は変えないので中身だけ差し替える。 */
+    fun updatePosts(transform: (Post) -> Post) =
+        updateItems { if (it is TimelineItem.PostItem) TimelineItem.PostItem(transform(it.post)) else it }
 
     /** [change] で見えなくなったポスト (ブロック・ミュートした相手のポスト等、[isHiddenBy]) を除く。 */
     fun hidePostsBy(change: RelationshipChange) =

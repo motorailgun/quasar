@@ -93,9 +93,10 @@ class TimelineSync(
         for ((type, feed) in timelines) {
             // 未読み込みのカラムには当てない (初回の読み込みで最新が取れる)
             if (!feed.state.value.loaded) continue
-            feed.updateList { applyStreamEvent(it, event, isTarget = type == target) }
+            feed.updateList(addsNewer = type == target) { applyStreamEvent(it, event, isTarget = type == target) }
         }
-        notifications?.takeIf { it.state.value.loaded }?.updateList { applyStreamEvent(it, event, toGroup) }
+        notifications?.takeIf { it.state.value.loaded }
+            ?.updateList(addsNewer = event is StreamEvent.NotificationReceived) { applyStreamEvent(it, event, toGroup) }
     }
 
     /**
@@ -110,7 +111,7 @@ class TimelineSync(
             val sinceId = newestPostId(state.items) ?: continue
             val page = fetchOrReport("backfill $type") { fetchPosts(type, null, sinceId) } ?: continue
             // 切断中の分はまとめて入るので、先頭にいても先頭に留まらず、読んでいたポストの位置を保って上に入れる
-            feed.updateList(stickToTop = false) { applyNewerPage(it, sinceId, page, pageLimit) }
+            feed.updateList(stickToTop = false, addsNewer = true) { applyNewerPage(it, sinceId, page, pageLimit) }
         }
         val feed = notifications ?: return
         val state = feed.state.value
@@ -118,7 +119,9 @@ class TimelineSync(
         val sinceId = newestNotificationId(state.items) ?: return
         val page = fetchOrReport("backfill notifications") { fetchNewerNotifications(sinceId) } ?: return
         var needsRefresh = false
-        feed.updateList { items -> applyNotificationBackfill(items, page, pageLimit) ?: items.also { needsRefresh = true } }
+        feed.updateList(addsNewer = true) { items ->
+            applyNotificationBackfill(items, page, pageLimit) ?: items.also { needsRefresh = true }
+        }
         if (needsRefresh) feed.refresh()
     }
 

@@ -35,8 +35,10 @@ data class FeedState<T>(
  * @param R API から取得する 1 件の型。
  * @param T 表示する 1 件の型 (グルーピング等で [R] と異なりうる)。
  * @param append 現在の一覧に、取得した (より古い) ページを足した一覧を返す純粋関数。refresh では空の一覧に足す。
- * @param trim [updateList] (ストリーム・補完による新しい側への追加) の後に一覧を最大件数に切り詰める純粋関数。
- *   読み進めて伸ばした分 (loadMore) には適用しない。
+ * @param trim 新しい側に足して伸びた ([updateList] の `addsNewer`。ストリームの新着・再接続時の補完) 一覧を、先頭を
+ *   表示している間 ([setAtTop]) だけ最大件数に切り詰める純粋関数。先頭にいなければ切り詰めず、先頭に戻った後の新着で
+ *   まとめて切り詰める (下を読んでいる最中に切ると、見ている位置が残った末尾まで引き戻される)。読み進めて伸ばした分
+ *   (loadMore)・削除・差し替えには適用しない。
  * @param nextMaxIdOfItems 切り詰めで末尾が変わったときに、残った一覧から次ページの `max_id` を求め直す。
  * @param mergeCached [showCached] で先に出した一覧に、最初の取得の結果を当てる純粋関数。
  *   `null` を返したら (または未指定なら) 取得の結果で置き換える。
@@ -71,6 +73,17 @@ open class PagedFeed<R, T>(
 
     private val _state = MutableStateFlow(FeedState<T>())
     val state: StateFlow<FeedState<T>> = _state.asStateFlow()
+
+    /** 一覧の先頭を表示しているか ([setAtTop])。画面が伝えるまでは先頭 (開いたときは先頭から出る)。 */
+    private var atTop = true
+
+    /**
+     * 画面が一覧の先頭を表示しているかを伝える。先頭にいる間だけ、新着で伸びた一覧を [trim] で切り詰める
+     * (先頭にいれば切り詰める末尾は見えていない)。
+     */
+    fun setAtTop(atTop: Boolean) {
+        this.atTop = atTop
+    }
 
     fun refresh() {
         if (_state.value.isRefreshing) return
@@ -122,15 +135,17 @@ open class PagedFeed<R, T>(
 
     /**
      * 一覧全体を書き換える (ストリーミングの新着・削除の反映など)。[transform] は純粋関数にする。
-     * その後 [trim] で最大件数に切り詰め、末尾が捨てられたら次ページの `max_id` を残った一覧から求め直す
-     * (捨てた分は下へスクロールすれば読み直せる)。
+     * 新しい側に足した ([addsNewer]) うえで先頭を表示していれば、[trim] で最大件数に切り詰め、末尾が捨てられたら
+     * 次ページの `max_id` を残った一覧から求め直す (捨てた分は下へスクロールすれば読み直せる)。
      *
      * @param stickToTop 先頭に新しい項目が入ったとき、先頭にいたら先頭に留まるか ([FeedState.stickToTop])。
+     * @param addsNewer 新しい側に項目を足す書き換え (ストリームの新着・再接続時の補完) か。削除・差し替え・gap の
+     *   読み込みは `false` (切り詰めない)。
      */
-    fun updateList(stickToTop: Boolean = true, transform: (List<T>) -> List<T>) {
+    fun updateList(stickToTop: Boolean = true, addsNewer: Boolean = false, transform: (List<T>) -> List<T>) {
         _state.update { s ->
             val items = transform(s.items)
-            val trimmed = trim(items)
+            val trimmed = if (addsNewer && atTop) trim(items) else items
             if (trimmed.size == items.size) {
                 s.copy(items = items, stickToTop = stickToTop)
             } else {

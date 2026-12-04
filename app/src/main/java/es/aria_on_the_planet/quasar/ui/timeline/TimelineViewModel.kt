@@ -85,7 +85,7 @@ class TimelineViewModel(
         scope = viewModelScope,
         nextMaxIdOf = ::nextNotificationMaxId,
         append = { current, page -> appendNotificationPage(current, page) },
-        // ストリーム・補完で伸びたら古い側を捨てる (gap は作らない)
+        // ストリーム・補完で伸びたら (先頭にいる間だけ) 古い側を捨てる (gap は作らない)
         trim = { it.take(MaxNotificationEntries) },
         nextMaxIdOfItems = { entries -> nextNotificationMaxId(entries.flatMap { it.groups }) },
     ) { maxId -> notificationRepository.fetch(notificationApi(), maxId).also(::onNotifications) }
@@ -172,6 +172,12 @@ class TimelineViewModel(
     fun refresh(column: ColumnType = selected.value) {
         val type = column.timeline
         if (type != null) feeds.getValue(type).refresh() else notifications.refresh()
+    }
+
+    /** [column] の一覧の先頭を表示しているか (先頭にいる間だけ、新着で伸びた一覧を最大件数に切り詰める)。 */
+    fun setAtTop(column: ColumnType, atTop: Boolean) {
+        val type = column.timeline
+        if (type != null) feeds.getValue(type).setAtTop(atTop) else notifications.setAtTop(atTop)
     }
 
     fun loadMore(column: ColumnType = selected.value) {

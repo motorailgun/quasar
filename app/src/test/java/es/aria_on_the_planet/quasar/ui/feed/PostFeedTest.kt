@@ -1,5 +1,6 @@
 package es.aria_on_the_planet.quasar.ui.feed
 
+import es.aria_on_the_planet.quasar.data.repository.PostChange
 import es.aria_on_the_planet.quasar.domain.model.Page
 import es.aria_on_the_planet.quasar.domain.model.Post
 import es.aria_on_the_planet.quasar.domain.model.User
@@ -143,6 +144,37 @@ class PostFeedTest {
         // 続きは残したキャッシュの末尾から
         feed.loadMore()
         assertEquals(listOf(null, "1"), requested)
+    }
+
+    @Test
+    fun updatePostsKeepsPostsBeyondMaxLoadedByLoadMore() {
+        // 読み進めて最大件数を超えた一覧でも、ブースト等の反映で下側を捨てない (見ている位置が末尾へ引き戻される)
+        val total = MaxTimelinePosts + 40
+        val all = (total downTo 1).map { post(it.toString()) }
+        val feed = PostFeed(scope) { maxId ->
+            val start = if (maxId == null) 0 else all.indexOfFirst { it.id == maxId } + 1
+            all.drop(start).take(40)
+        }
+        feed.refresh()
+        repeat(total / 40) { feed.loadMore() }
+        assertEquals(total, feed.state.value.items.size)
+
+        feed.updatePosts { if (it.id == "1") it.copy(repliesCount = 1) else it }
+        val state = feed.state.value
+        assertEquals(total, state.items.size)
+        assertEquals(1, state.items.posts.last().repliesCount)
+        assertEquals("1", state.nextMaxId)
+    }
+
+    @Test
+    fun ownPostChangesKeepPostsBeyondMax() {
+        // 自分のポストの削除・ブロック等の反映でも、読み進めて最大件数を超えた下側を捨てない
+        val total = MaxTimelinePosts + 10
+        val feed = PostFeed(scope) { maxId -> if (maxId == null) (total downTo 1).map { post(it.toString()) } else emptyList() }
+        feed.refresh()
+        feed.applyChange(PostChange.Deleted("5"))
+        assertEquals(total - 1, feed.state.value.items.size)
+        assertEquals("1", feed.state.value.items.posts.last().id)
     }
 
     @Test

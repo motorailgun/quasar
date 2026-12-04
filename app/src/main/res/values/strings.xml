@@ -397,6 +397,8 @@
     <string name="settings_scale_value" translatable="false">x%1$s</string>
     <string name="settings_posts">Posts</string>
     <string name="settings_long_post_max_lines">Collapse long posts</string>
+    <string name="settings_author_line_scale">Post author row size</string>
+    <string name="settings_action_row_scale">Post action button size</string>
     <string name="settings_off">Off</string>
     <plurals name="settings_lines">
         <item quantity="one">After %d line</item>

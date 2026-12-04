@@ -79,6 +79,12 @@ internal object GalleryExtras {
     const val UiScale = "ui_scale"
     const val FontScale = "font_scale"
 
+    /** ポストのアクション行の倍率 (`--ef action_row_scale 1.5`)。 */
+    const val ActionRowScale = "action_row_scale"
+
+    /** ポストの投稿者の行の倍率 (`--ef author_line_scale 1.2`)。 */
+    const val AuthorLineScale = "author_line_scale"
+
     /** 長文の折りたたみの行数 (`--ei long_post_max_lines 3`)。0 以下なら折りたたまない。 */
     const val LongPostMaxLines = "long_post_max_lines"
 
@@ -106,6 +112,16 @@ internal fun DisplaySettings.overriddenBy(extras: Bundle?): DisplaySettings {
         },
         uiScale = scale(GalleryExtras.UiScale, uiScale),
         fontScale = scale(GalleryExtras.FontScale, fontScale),
+        actionRowScale = if (extras.containsKey(GalleryExtras.ActionRowScale)) {
+            extras.getFloat(GalleryExtras.ActionRowScale).coerceIn(DisplaySettings.PostRowScaleRange)
+        } else {
+            actionRowScale
+        },
+        authorLineScale = if (extras.containsKey(GalleryExtras.AuthorLineScale)) {
+            extras.getFloat(GalleryExtras.AuthorLineScale).coerceIn(DisplaySettings.PostRowScaleRange)
+        } else {
+            authorLineScale
+        },
         longPostMaxLines = if (extras.containsKey(GalleryExtras.LongPostMaxLines)) {
             extras.getInt(GalleryExtras.LongPostMaxLines).takeIf { it > 0 }
         } else {

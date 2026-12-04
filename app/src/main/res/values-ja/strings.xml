@@ -371,6 +371,8 @@
     <string name="settings_font_scale">文字の大きさ</string>
     <string name="settings_posts">ポスト</string>
     <string name="settings_long_post_max_lines">長いポストを折りたたむ</string>
+    <string name="settings_author_line_scale">投稿者行のサイズ</string>
+    <string name="settings_action_row_scale">リアクションボタンのサイズ</string>
     <string name="settings_off">オフ</string>
     <plurals name="settings_lines">
         <item quantity="other">%d行を超えたら</item>

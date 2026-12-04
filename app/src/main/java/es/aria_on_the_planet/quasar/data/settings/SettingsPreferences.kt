@@ -191,6 +191,18 @@ private fun DeviceSettingFields(): List<SettingField<DeviceSettings, *, *>> = li
         { it.display.fontScale },
         { s, v -> s.copy(display = s.display.copy(fontScale = v)) },
     ),
+    float(
+        "action_row_scale",
+        DisplaySettings.PostRowScaleRange,
+        { it.display.actionRowScale },
+        { s, v -> s.copy(display = s.display.copy(actionRowScale = v)) },
+    ),
+    float(
+        "author_line_scale",
+        DisplaySettings.PostRowScaleRange,
+        { it.display.authorLineScale },
+        { s, v -> s.copy(display = s.display.copy(authorLineScale = v)) },
+    ),
     SettingField(
         stringPreferencesKey("theme_mode"),
         { it.display.themeMode },

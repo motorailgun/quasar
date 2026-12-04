@@ -38,6 +38,7 @@ import es.aria_on_the_planet.quasar.domain.model.Post
 import es.aria_on_the_planet.quasar.domain.model.localWebUrl
 import es.aria_on_the_planet.quasar.domain.model.remoteWebUrl
 import es.aria_on_the_planet.quasar.ui.component.account.AccountAction
+import es.aria_on_the_planet.quasar.ui.component.layout.UnscaledContent
 import es.aria_on_the_planet.quasar.ui.component.account.AccountActionConfirmDialog
 import es.aria_on_the_planet.quasar.ui.component.account.AccountActionMenuItems
 import es.aria_on_the_planet.quasar.ui.component.account.AccountMenuTarget
@@ -180,89 +181,94 @@ fun PostMenu(
                 }
             }
         }
-        ActionMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            header = if (preview) ({ PostMenuPreview(post) }) else null,
-        ) {
-            val dismiss = { expanded = false }
-            if (mine && ownActions != null) {
-                if (PostMenuItem.Edit in visible) DropdownMenuItem(
-                    text = { MenuItemText(stringResource(R.string.post_edit)) },
-                    leadingIcon = { Icon(Symbols.Outlined.Edit, contentDescription = null) },
-                    onClick = {
+        // 投稿者の行の倍率 (ScaledContent) をシートに持ち込まない
+        UnscaledContent {
+            ActionMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                header = if (preview) ({ PostMenuPreview(post) }) else null,
+            ) {
+                val dismiss = { expanded = false }
+                if (mine && ownActions != null) {
+                    if (PostMenuItem.Edit in visible) DropdownMenuItem(
+                        text = { MenuItemText(stringResource(R.string.post_edit)) },
+                        leadingIcon = { Icon(Symbols.Outlined.Edit, contentDescription = null) },
+                        onClick = {
+                            dismiss()
+                            ownActions.edit(post)
+                        },
+                    )
+                    val error = MaterialTheme.colorScheme.error
+                    if (PostMenuItem.Delete in visible) DropdownMenuItem(
+                        text = { MenuItemText(stringResource(R.string.post_delete)) },
+                        leadingIcon = { Icon(Symbols.Outlined.Delete, contentDescription = null) },
+                        onClick = {
+                            dismiss()
+                            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                if (confirmer.confirm(ConfirmTarget.DeletePost)) ownActions.delete(post)
+                            }
+                        },
+                        colors = MenuDefaults.itemColors(textColor = error, leadingIconColor = error),
+                    )
+                }
+                OpenInBrowserMenuItems(
+                    localUrl = post.localWebUrl(actions.serverUrl),
+                    remoteUrl = remoteUrl,
+                    onDismiss = dismiss,
+                    showLocal = PostMenuItem.OpenInBrowser in visible,
+                    showRemote = PostMenuItem.OpenOnServer in visible,
+                )
+                if (PostMenuItem.CopyText in visible) {
+                    DropdownMenuItem(
+                        text = { MenuItemText(stringResource(R.string.post_copy_text)) },
+                        leadingIcon = { Icon(Symbols.Outlined.ContentCopy, contentDescription = null) },
+                        onClick = {
+                            dismiss()
+                            // Android 13 以降は OS がコピーしたことを知らせるので、アプリからは出さない
+                            scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, plainText))) }
+                        },
+                    )
+                }
+                // 自分のポストにはアカウントへの操作を出さない。関係を読み込むまで (読めなかったときも) は仮の関係で出しておき、
+                // フォローしているか次第のブーストの非表示はグレーアウトしておく。自分の ID がまだ分からなければ全部グレーアウト
+                // (自分のポストにブロック等を押せる状態で出さないように)
+                if (mine) return@ActionMenu
+                val relationship = when (state) {
+                    is TargetState.Loaded -> (state.target as AccountMenuTarget.Other).relationship
+                    TargetState.Loading -> if (myId == null) null else ProvisionalRelationship
+                    TargetState.Failed -> if (myId == null) return@ActionMenu else ProvisionalRelationship
+                }
+                AccountActionMenuItems(
+                    user = author,
+                    relationship = relationship,
+                    followKnown = state is TargetState.Loaded,
+                    named = true,
+                    hidden = buildSet {
+                        if (PostMenuItem.Mute in hidden) add(AccountActionType.Mute)
+                        if (PostMenuItem.Block in hidden) add(AccountActionType.Block)
+                        if (PostMenuItem.HideBoosts in hidden) add(AccountActionType.HideBoosts)
+                    },
+                    onAction = { action ->
                         dismiss()
-                        ownActions.edit(post)
+                        if (action.needsConfirmation) confirming = action else perform(action)
                     },
                 )
-                val error = MaterialTheme.colorScheme.error
-                if (PostMenuItem.Delete in visible) DropdownMenuItem(
-                    text = { MenuItemText(stringResource(R.string.post_delete)) },
-                    leadingIcon = { Icon(Symbols.Outlined.Delete, contentDescription = null) },
-                    onClick = {
-                        dismiss()
-                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                            if (confirmer.confirm(ConfirmTarget.DeletePost)) ownActions.delete(post)
-                        }
-                    },
-                    colors = MenuDefaults.itemColors(textColor = error, leadingIconColor = error),
-                )
             }
-            OpenInBrowserMenuItems(
-                localUrl = post.localWebUrl(actions.serverUrl),
-                remoteUrl = remoteUrl,
-                onDismiss = dismiss,
-                showLocal = PostMenuItem.OpenInBrowser in visible,
-                showRemote = PostMenuItem.OpenOnServer in visible,
-            )
-            if (PostMenuItem.CopyText in visible) {
-                DropdownMenuItem(
-                    text = { MenuItemText(stringResource(R.string.post_copy_text)) },
-                    leadingIcon = { Icon(Symbols.Outlined.ContentCopy, contentDescription = null) },
-                    onClick = {
-                        dismiss()
-                        // Android 13 以降は OS がコピーしたことを知らせるので、アプリからは出さない
-                        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, plainText))) }
-                    },
-                )
-            }
-            // 自分のポストにはアカウントへの操作を出さない。関係を読み込むまで (読めなかったときも) は仮の関係で出しておき、
-            // フォローしているか次第のブーストの非表示はグレーアウトしておく。自分の ID がまだ分からなければ全部グレーアウト
-            // (自分のポストにブロック等を押せる状態で出さないように)
-            if (mine) return@ActionMenu
-            val relationship = when (state) {
-                is TargetState.Loaded -> (state.target as AccountMenuTarget.Other).relationship
-                TargetState.Loading -> if (myId == null) null else ProvisionalRelationship
-                TargetState.Failed -> if (myId == null) return@ActionMenu else ProvisionalRelationship
-            }
-            AccountActionMenuItems(
-                user = author,
-                relationship = relationship,
-                followKnown = state is TargetState.Loaded,
-                named = true,
-                hidden = buildSet {
-                    if (PostMenuItem.Mute in hidden) add(AccountActionType.Mute)
-                    if (PostMenuItem.Block in hidden) add(AccountActionType.Block)
-                    if (PostMenuItem.HideBoosts in hidden) add(AccountActionType.HideBoosts)
-                },
-                onAction = { action ->
-                    dismiss()
-                    if (action.needsConfirmation) confirming = action else perform(action)
-                },
-            )
         }
     }
 
     confirming?.let { action ->
-        AccountActionConfirmDialog(
-            user = author,
-            action = action,
-            onConfirm = {
-                confirming = null
-                perform(action)
-            },
-            onDismiss = { confirming = null },
-        )
+        UnscaledContent {
+            AccountActionConfirmDialog(
+                user = author,
+                action = action,
+                onConfirm = {
+                    confirming = null
+                    perform(action)
+                },
+                onDismiss = { confirming = null },
+            )
+        }
     }
 }
 

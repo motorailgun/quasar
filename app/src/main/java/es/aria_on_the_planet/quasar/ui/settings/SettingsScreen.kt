@@ -232,6 +232,20 @@ fun DisplaySettingsPage(
                 },
                 onSelect = { updateDisplay { copy(longPostMaxLines = it) } },
             )
+            ScaleSliderItem(
+                title = stringResource(R.string.settings_author_line_scale),
+                value = display.authorLineScale,
+                range = DisplaySettings.PostRowScaleRange,
+                step = DisplaySettings.PostRowScaleStep,
+                onValueChange = { value -> updateDisplay { copy(authorLineScale = value) } },
+            )
+            ScaleSliderItem(
+                title = stringResource(R.string.settings_action_row_scale),
+                value = display.actionRowScale,
+                range = DisplaySettings.PostRowScaleRange,
+                step = DisplaySettings.PostRowScaleStep,
+                onValueChange = { value -> updateDisplay { copy(actionRowScale = value) } },
+            )
         }
         SettingsGroup(title = stringResource(R.string.settings_avatars)) {
             SettingsChoiceItem(
@@ -308,18 +322,23 @@ fun DisplaySettingsPage(
     }
 }
 
-/** UI・文字の倍率 ([DisplaySettings.ScaleRange] を [DisplaySettings.ScaleStep] 刻み)。 */
+/** 倍率のスライダー (既定は UI・文字の倍率: [DisplaySettings.ScaleRange] を [DisplaySettings.ScaleStep] 刻み)。 */
 @Composable
-private fun ScaleSliderItem(title: String, value: Float, onValueChange: (Float) -> Unit) {
-    val range = DisplaySettings.ScaleRange
-    val stepsPerUnit = 1 / DisplaySettings.ScaleStep
+private fun ScaleSliderItem(
+    title: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    range: ClosedFloatingPointRange<Float> = DisplaySettings.ScaleRange,
+    step: Float = DisplaySettings.ScaleStep,
+) {
+    val stepsPerUnit = (1 / step).roundToInt()
     SettingsSliderItem(
         title = title,
         value = value,
         valueRange = range,
         steps = ((range.endInclusive - range.start) * stepsPerUnit).roundToInt() - 1,
         valueLabel = { stringResource(R.string.settings_scale_value, formatScale(it)) },
-        onValueChange = { onValueChange((it * stepsPerUnit).roundToInt() / stepsPerUnit) },
+        onValueChange = { onValueChange((it * stepsPerUnit).roundToInt() / stepsPerUnit.toFloat()) },
     )
 }
 

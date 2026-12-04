@@ -74,6 +74,7 @@ import es.aria_on_the_planet.quasar.domain.model.quotable
 import es.aria_on_the_planet.quasar.domain.model.User
 import es.aria_on_the_planet.quasar.ui.component.text.EmojiText
 import es.aria_on_the_planet.quasar.ui.settings.LocalDisplaySettings
+import es.aria_on_the_planet.quasar.ui.component.layout.ScaledContent
 import es.aria_on_the_planet.quasar.ui.theme.extendedColors
 import es.aria_on_the_planet.quasar.ui.component.user.UserIcon
 import es.aria_on_the_planet.quasar.ui.component.user.UserName
@@ -218,6 +219,20 @@ private fun AuthorLine(
     showMenu: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    // 行全体 (名前・時刻・公開範囲・︙) を設定の倍率で大きくする。︙のメニューのシートは PostMenu が元の大きさに戻す
+    ScaledContent(LocalDisplaySettings.current.authorLineScale) {
+        AuthorLineContent(post, onAuthorClick, showVisibility, showMenu, trailing)
+    }
+}
+
+@Composable
+private fun AuthorLineContent(
+    post: Post,
+    onAuthorClick: () -> Unit,
+    showVisibility: Boolean,
+    showMenu: Boolean,
+    trailing: (@Composable () -> Unit)?,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         // 表示名 + screenName + 時刻は左に詰め、公開範囲のアイコンとメニューは右端に寄せる
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -336,53 +351,72 @@ fun PostActionRow(
     reactionDetail: Boolean = false,
     onReactionCountClick: ((PostActionType) -> Unit)? = null,
 ) {
+    // 行全体 (アイコン・件数の文字・余白・粒) を設定の倍率で大きくする。行の中だけ density を差し替えるので、
+    // アイコンと文字の大きさの比は変わらない。詳細の表示は「N boosts」等の文字があり、大きくすると幅に収まらないので掛けない
+    val scale = if (reactionDetail) 1f else LocalDisplaySettings.current.actionRowScale
     Row(
         // 押せる範囲を広げた分 (左右の余白) だけ外にはみ出させ、アイコンの位置は余白なしのときと揃える
         modifier = modifier
             .fillMaxWidth()
             .layout { measurable, constraints ->
-                val extra = (ActionPaddingHorizontal * 2).roundToPx()
+                val padding = (ActionPaddingHorizontal * scale).roundToPx()
                 val placeable = measurable.measure(constraints.copy(
-                    minWidth = constraints.minWidth + extra,
-                    maxWidth = constraints.maxWidth + extra,
+                    minWidth = constraints.minWidth + padding * 2,
+                    maxWidth = constraints.maxWidth + padding * 2,
                 ))
                 layout(constraints.maxWidth, placeable.height) {
-                    placeable.place(-ActionPaddingHorizontal.roundToPx(), 0)
+                    placeable.place(-padding, 0)
                 }
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (reactionDetail) {
-            // リプライ / ブースト + 件数 / お気に入り + 件数 を左から詰めて並べ、ブックマークは右端
-            ReplyAction(post, onReply)
-            Spacer(Modifier.width(ReactionDetailGap))
-            BoostAction(post, onAction, onQuote, showCount = false)
-            ReactionCountLabel(
-                count = post.boostsCount,
-                text = { pluralStringResource(R.plurals.post_detail_boosts, it, it) },
-                onClick = onReactionCountClick?.let { { it(PostActionType.Boost) } },
-            )
-            Spacer(Modifier.width(ReactionDetailGap))
-            FavouriteAction(post, onAction, showCount = false)
-            ReactionCountLabel(
-                count = post.reactionsCount,
-                text = { pluralStringResource(R.plurals.post_detail_favourites, it, it) },
-                onClick = onReactionCountClick?.let { { it(PostActionType.Favourite) } },
-            )
-            Spacer(Modifier.weight(1f))
-            BookmarkAction(post, onAction)
-            return@Row
+        ScaledContent(scale) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                PostActionRowContent(post, onAction, onReply, onQuote, reactionDetail, onReactionCountClick)
+            }
         }
-        // 5 個分の等幅の枠があるとして、リプライ・ブースト・お気に入りを左の 3 つ (幅の 3/5) の左端に置き、
-        // ブックマークは右端。件数の桁が変わってもアイコンの位置は動かない
-        Row(Modifier.fillMaxWidth(ActionGroupFraction), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { ReplyAction(post, onReply) }
-            Box(Modifier.weight(1f)) { BoostAction(post, onAction, onQuote, showCount = true) }
-            Box(Modifier.weight(1f)) { FavouriteAction(post, onAction, showCount = true) }
-        }
+    }
+}
+
+@Composable
+private fun RowScope.PostActionRowContent(
+    post: Post,
+    onAction: OnPostAction?,
+    onReply: ((Post) -> Unit)?,
+    onQuote: ((Post) -> Unit)?,
+    reactionDetail: Boolean,
+    onReactionCountClick: ((PostActionType) -> Unit)?,
+) {
+    if (reactionDetail) {
+        // リプライ / ブースト + 件数 / お気に入り + 件数 を左から詰めて並べ、ブックマークは右端
+        ReplyAction(post, onReply)
+        Spacer(Modifier.width(ReactionDetailGap))
+        BoostAction(post, onAction, onQuote, showCount = false)
+        ReactionCountLabel(
+            count = post.boostsCount,
+            text = { pluralStringResource(R.plurals.post_detail_boosts, it, it) },
+            onClick = onReactionCountClick?.let { { it(PostActionType.Boost) } },
+        )
+        Spacer(Modifier.width(ReactionDetailGap))
+        FavouriteAction(post, onAction, showCount = false)
+        ReactionCountLabel(
+            count = post.reactionsCount,
+            text = { pluralStringResource(R.plurals.post_detail_favourites, it, it) },
+            onClick = onReactionCountClick?.let { { it(PostActionType.Favourite) } },
+        )
         Spacer(Modifier.weight(1f))
         BookmarkAction(post, onAction)
+        return
     }
+    // 5 個分の等幅の枠があるとして、リプライ・ブースト・お気に入りを左の 3 つ (幅の 3/5) の左端に置き、
+    // ブックマークは右端。件数の桁が変わってもアイコンの位置は動かない
+    Row(Modifier.fillMaxWidth(ActionGroupFraction), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { ReplyAction(post, onReply) }
+        Box(Modifier.weight(1f)) { BoostAction(post, onAction, onQuote, showCount = true) }
+        Box(Modifier.weight(1f)) { FavouriteAction(post, onAction, showCount = true) }
+    }
+    Spacer(Modifier.weight(1f))
+    BookmarkAction(post, onAction)
 }
 
 // アクション行の各ボタン (通常の表示と詳細の表示で共通)

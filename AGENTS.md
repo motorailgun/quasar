@@ -1421,6 +1421,12 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   0.025 刻み (`DisplaySettings.ScaleRange` / `ScaleStep`、表記は「x1.0」「x1.025」)。`QuasarAppContent` が `LocalDensity` を `Density(density * uiScale, fontScale * fontScale)` に
   差し替えて効かせるので、Activity の作り直しは要らない。Compose の外で描くもの (埋め込みの Photo Picker) には効かない。
   倍率ごとのレイアウトの崩れはまだ直していない (タブ・アクション行等)。
+  `actionRowScale` (ポストのアクション行 = リプライ・ブースト・お気に入り・ブックマークの行全体の倍率。1.0〜2.0 を 0.1 刻み、
+  `PostRowScaleRange` / `PostRowScaleStep`。設定画面は Display の「ポスト」。`PostActionRow` が行の中だけ `LocalDensity` を差し替えるので、
+  アイコン・件数の文字・余白・粒がまとめて大きくなる (アイコンと文字の比は変わらない)。`uiScale` に重ねて掛かる。公開範囲・︙のアイコン、ポスト詳細の行 (`reactionDetail`。「N boosts」等の文字で x2.0 では幅に収まらない) には掛けない)。
+  `authorLineScale` (`PostCard` の投稿者の行 = 表示名・@acct・時刻・公開範囲・︙の倍率。範囲・刻みは同じ。アイコン・本文・上のラベル・ポスト詳細の本体・引用には掛けない)。
+  どちらも `ScaledContent` (`ui/component/layout/`) で行の中だけ大きくする。**中から別のウィンドウ (シート・ダイアログ) を開くときは
+  `UnscaledContent` で包む** (CompositionLocal はウィンドウに引き継がれ、︙のメニューのシートまで大きくなる。`PostMenu` が包んでいる)。
 * **操作前の確認**: `LocalActionConfirmer.current.confirm(target)` (suspend) が、設定で確認する操作ならダイアログ
   (`ActionConfirmationHost` が描く `ConfirmDialog`) を出して答えを待ち、そうでなければすぐ `true`。新しい確認が来たら前のは
   取りやめ、呼び出し側のコルーチンがキャンセルされたらダイアログも消える。ブースト等は `rememberPostActionConfirmation`、
@@ -1568,7 +1574,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   translation-languages (翻訳の設定の言語ごとの扱い。設定は手元だけ) /
   account-switcher (ドロワーのアカウントの切り替え。`account-switcher.json` の保存しているアカウントで本物の `TimelineDrawerSheet`。
   チップで 1 / 2 / 全部のアカウント、切り替えは手元だけ。長い名前・絵文字・表示用の情報の無いアカウントを含む)。
-  表示設定の extra (`GalleryExtras`、`QuasarAppContent(display = ...)` に渡す) は指定した項目だけを上書きし (`--ei max_fps 0` で上限なし、`--ef ui_scale 1.2` / `--ef font_scale 1.1` で倍率、`--ei long_post_max_lines 3` で長文の折りたたみの行数、`--es avatar_shape RoundedSquare` でアイコンの形)、ビルドし直さずに比べられる。
+  表示設定の extra (`GalleryExtras`、`QuasarAppContent(display = ...)` に渡す) は指定した項目だけを上書きし (`--ei max_fps 0` で上限なし、`--ef ui_scale 1.2` / `--ef font_scale 1.1` で倍率、`--ef action_row_scale 1.5` / `--ef author_line_scale 1.2` でアクション行・投稿者の行の倍率、`--ei long_post_max_lines 3` で長文の折りたたみの行数、`--es avatar_shape RoundedSquare` でアイコンの形)、ビルドし直さずに比べられる。
 * 固定データ: `assets/gallery/*.json` は API と同じ形 (Status / Account / CustomEmoji) で、本番と同じ DTO と mapper で読む
   (`GalleryFixtures`)。画像の URL は `file:///android_asset/gallery/images/...` (Coil が assets から読む。`RemoteImage` と
   APNG のデコーダもそのまま通る)。手で編集せず `python3 scripts/gallery/generate.py` で作り直す (中身は毎回同じ)。

@@ -49,6 +49,16 @@ data class DisplaySettings(
     val uiScale: Float = 1f,
     /** 文字だけの倍率 ([uiScale] と端末の文字サイズの設定に重ねて掛かる)。 */
     val fontScale: Float = 1f,
+    /**
+     * ポストのアクション行 (リプライ・ブースト・お気に入り・ブックマーク) 全体の倍率 (アイコン・件数の文字・余白)。
+     * [uiScale] に重ねて掛かる。`PostActionRow` が行の中だけ `LocalDensity` を差し替えて効かせる。ポスト詳細の行には掛けない。
+     */
+    val actionRowScale: Float = 1f,
+    /**
+     * ポストの投稿者の行 (表示名・@acct・時刻・公開範囲・︙) の倍率。アイコン・本文・上のラベル (ブースト等) には掛けない。
+     * [actionRowScale] と同じく行の中だけ `LocalDensity` を差し替える (`ScaledContent`)。ポスト詳細の本体・引用には掛けない。
+     */
+    val authorLineScale: Float = 1f,
     /** ユーザーのアイコンの切り取りの形。 */
     val avatarShape: AvatarShape = AvatarShape.Circle,
     /** タイムラインのカラムを何列並べるか。[ColumnLayout.Auto] は幅で決める (`docs/tablet-layout.md`)。 */
@@ -65,6 +75,10 @@ data class DisplaySettings(
         val ScaleRange = 0.75f..1.25f
         /** 設定画面のスライダーの [uiScale] / [fontScale] の刻み。 */
         const val ScaleStep = 0.025f
+        /** [actionRowScale] / [authorLineScale] の範囲。 */
+        val PostRowScaleRange = 1f..2f
+        /** 設定画面のスライダーの [actionRowScale] / [authorLineScale] の刻み。 */
+        const val PostRowScaleStep = 0.1f
     }
 }
 

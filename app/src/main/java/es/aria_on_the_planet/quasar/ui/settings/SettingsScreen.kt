@@ -16,6 +16,7 @@ import es.aria_on_the_planet.quasar.domain.model.PostVisibility
 import es.aria_on_the_planet.quasar.domain.model.settings.AccountSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.AvatarShape
 import es.aria_on_the_planet.quasar.domain.model.settings.ColumnLayout
+import es.aria_on_the_planet.quasar.domain.model.settings.TimelineNavigation
 import es.aria_on_the_planet.quasar.domain.model.settings.ThemeMode
 import es.aria_on_the_planet.quasar.domain.model.settings.UnknownMediaSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.ConfirmTarget
@@ -163,6 +164,7 @@ private val LongPostMaxLinesChoices = listOf(null, 4, 6, 8, 12, 16)
 private val MaxFpsChoices = listOf(15, 30, 60, null)
 private val AvatarShapeChoices = AvatarShape.entries
 private val ColumnLayoutChoices = ColumnLayout.entries
+private val TimelineNavigationChoices = TimelineNavigation.entries
 private val ThemeModeChoices = ThemeMode.entries
 
 /** 表示: テーマ・UI・文字の倍率・カラムの並べ方・長文の折りたたみ・アイコンの形・ぼかし・アニメーション。 */
@@ -589,8 +591,9 @@ fun ConfirmationSettingsPage(confirmations: Set<ConfirmTarget>, update: UpdateDe
 
 /**
  * 実験的機能: 試作の機能の入口 + 末尾の注意書き。種類の分からないメディア、端末内の翻訳 (翻訳の入ったビルドだけ)、
- * 埋め込みのメディアのピッカー (使えない端末ではグレーアウト)、ローカルネットワークへのアクセス (Android 17 以上だけ。
- * Android の設定のこのアプリのページを開く)。
+ * 埋め込みのメディアのピッカー (使えない端末ではグレーアウト)、タイムラインのタブの位置 (上 / 下のナビゲーションバー。値は
+ * [DisplaySettings.timelineNavigation])、ローカルネットワークへのアクセス (Android 17 以上だけ。Android の設定のこのアプリの
+ * ページを開く)。
  */
 @Composable
 fun ExperimentalSettingsPage(
@@ -630,6 +633,28 @@ fun ExperimentalSettingsPage(
                 onCheckedChange = { checked -> update { it.copy(embeddedMediaPicker = checked) } },
                 enabled = embeddedPickerAvailable,
                 icon = Symbols.Outlined.AddPhotoAlternate,
+            )
+            SettingsChoiceItem(
+                title = stringResource(R.string.settings_timeline_navigation),
+                options = TimelineNavigationChoices,
+                selected = settings.display.timelineNavigation,
+                label = { navigation ->
+                    stringResource(
+                        when (navigation) {
+                            TimelineNavigation.Top -> R.string.settings_timeline_navigation_top
+                            TimelineNavigation.Bottom -> R.string.settings_timeline_navigation_bottom
+                        },
+                    )
+                },
+                description = { navigation ->
+                    if (navigation == TimelineNavigation.Bottom) {
+                        stringResource(R.string.settings_timeline_navigation_bottom_summary)
+                    } else {
+                        null
+                    }
+                },
+                onSelect = { navigation -> update { it.copy(display = it.display.copy(timelineNavigation = navigation)) } },
+                icon = Symbols.Outlined.BottomNavigation,
             )
             if (localNetworkPermissionExists()) LocalNetworkAccessItem()
         }

@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.annotation.StringRes
 import es.aria_on_the_planet.quasar.R
 import es.aria_on_the_planet.quasar.domain.model.settings.AvatarShape
+import es.aria_on_the_planet.quasar.domain.model.settings.TimelineNavigation
 import es.aria_on_the_planet.quasar.domain.model.settings.DisplaySettings
 
 /**
@@ -90,6 +91,9 @@ internal object GalleryExtras {
 
     /** アイコンの形 (`--es avatar_shape RoundedSquare`。`AvatarShape` の名前)。 */
     const val AvatarShape = "avatar_shape"
+
+    /** タイムラインのタブの位置 (`--es timeline_navigation Bottom`。`TimelineNavigation` の名前)。quick-post-bar に効く。 */
+    const val TimelineNavigation = "timeline_navigation"
 }
 
 /** [extras] で指定された項目だけ上書きする (指定の無い項目はアプリの設定のまま)。 */
@@ -130,5 +134,8 @@ internal fun DisplaySettings.overriddenBy(extras: Bundle?): DisplaySettings {
         avatarShape = extras.getString(GalleryExtras.AvatarShape)
             ?.let { name -> AvatarShape.entries.firstOrNull { it.name == name } }
             ?: avatarShape,
+        timelineNavigation = extras.getString(GalleryExtras.TimelineNavigation)
+            ?.let { name -> TimelineNavigation.entries.firstOrNull { it.name == name } }
+            ?: timelineNavigation,
     )
 }

@@ -12,6 +12,7 @@ import es.aria_on_the_planet.quasar.domain.model.postLanguageCodes
 import es.aria_on_the_planet.quasar.domain.model.settings.AccountSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.AvatarShape
 import es.aria_on_the_planet.quasar.domain.model.settings.ColumnLayout
+import es.aria_on_the_planet.quasar.domain.model.settings.TimelineNavigation
 import es.aria_on_the_planet.quasar.domain.model.settings.ThemeMode
 import es.aria_on_the_planet.quasar.domain.model.settings.ConfirmTarget
 import es.aria_on_the_planet.quasar.domain.model.settings.DefaultConfirmations
@@ -223,6 +224,13 @@ private fun DeviceSettingFields(): List<SettingField<DeviceSettings, *, *>> = li
         { s, v -> s.copy(display = s.display.copy(columnLayout = v)) },
         encode = { it.name },
         decode = { stored -> enumOrNull<ColumnLayout>(stored)?.let(::Decoded) },
+    ),
+    SettingField(
+        stringPreferencesKey("timeline_navigation"),
+        { it.display.timelineNavigation },
+        { s, v -> s.copy(display = s.display.copy(timelineNavigation = v)) },
+        encode = { it.name },
+        decode = { stored -> enumOrNull<TimelineNavigation>(stored)?.let(::Decoded) },
     ),
     // 確認する操作のうち、既定でオンのもの ([DefaultConfirmations]) は 1 つずつのキー、残りはまとめて 1 つのキー。
     // まとめたキーに入れると、追加より前に保存したユーザーにはオフで読めてしまうため

@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import es.aria_on_the_planet.quasar.R
 import es.aria_on_the_planet.quasar.ui.component.dialog.ChoiceDialog
@@ -24,6 +25,7 @@ import es.aria_on_the_planet.quasar.ui.component.dialog.ChoiceDialog
  *
  * @param label 選択肢の表示名。
  * @param description 選択肢の補足 (ダイアログの中だけ)。
+ * @param icon 左のアイコン (実験的機能のページ等、アイコンを並べるページで)。
  */
 @Composable
 fun <T> SettingsChoiceItem(
@@ -35,6 +37,7 @@ fun <T> SettingsChoiceItem(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     description: (@Composable (T) -> String?)? = null,
+    icon: ImageVector? = null,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     SettingsNavigationItem(
@@ -42,6 +45,7 @@ fun <T> SettingsChoiceItem(
         summary = label(selected),
         onClick = { open = true },
         modifier = modifier,
+        icon = icon,
         enabled = enabled,
         showChevron = false,
     )

@@ -1,5 +1,10 @@
 package es.aria_on_the_planet.quasar.ui.timeline
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +68,8 @@ import es.aria_on_the_planet.quasar.R
  *   決めてスワイプに追従する。選択中のボタンを押したときも [onSelect] を呼ぶ (画面側で一覧を先頭へスクロールする)。
  *   [visibleColumns] が 2 (タブレット表示) なら、見えている隣り合った 2 つを 1 つのまとまりとして塗る
  *   (`[[Home | Notifications] | Local | Global]`)。
+ *   [showTabs] が false (タブを画面下のナビゲーションバー [TimelineNavigationBar] に移したとき) なら出さず、≡ だけになる。
+ * * [menuVisible] が false なら ≡ も隠す (タブを下に置いて一覧の先頭にいる間。出入りは拡大縮小 + フェード)。
  *
  * ステータスバーの部分には読みやすさのための薄いグラデーションを敷く ([StatusBarScrim])。
  */
@@ -74,8 +81,11 @@ fun TimelineHeader(
     onSelect: (ColumnType) -> Unit,
     onOpenMenu: () -> Unit,
     modifier: Modifier = Modifier,
+    showTabs: Boolean = true,
+    menuVisible: Boolean = true,
 ) {
     val blurStyle = rememberSurfaceBlurStyle()
+    val motion = MaterialTheme.motionScheme
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -83,16 +93,24 @@ fun TimelineHeader(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MenuButton(hazeState = hazeState, blurStyle = blurStyle, onClick = onOpenMenu)
-        Spacer(Modifier.width(10.dp))
-        ColumnTabs(
-            pagerState = pagerState,
-            visibleColumns = visibleColumns,
-            hazeState = hazeState,
-            blurStyle = blurStyle,
-            onSelect = onSelect,
-            modifier = Modifier.weight(1f),
-        )
+        AnimatedVisibility(
+            visible = menuVisible,
+            enter = fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec()),
+            exit = fadeOut(motion.defaultEffectsSpec()) + scaleOut(motion.defaultSpatialSpec()),
+        ) {
+            MenuButton(hazeState = hazeState, blurStyle = blurStyle, onClick = onOpenMenu)
+        }
+        if (showTabs) {
+            Spacer(Modifier.width(10.dp))
+            ColumnTabs(
+                pagerState = pagerState,
+                visibleColumns = visibleColumns,
+                hazeState = hazeState,
+                blurStyle = blurStyle,
+                onSelect = onSelect,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 

@@ -118,7 +118,8 @@ es.aria_on_the_planet.quasar
     ├── navigation/                 画面遷移 (Route = 画面のキー / Navigator + LocalNavigator = 遷移の口 / QuasarNavHost = NavDisplay と
     │                               各画面の配線 / OverlaySceneStrategy = 重ねて出す画面 / Transitions = 横スライド / PredictiveBackDamping = 予測型「戻る」の動きを抑える)
     ├── settings/                   設定画面 (SettingsScreen = 各ページ) + LocalDisplaySettings
-    ├── timeline/                   タイムライン画面 + ViewModel + ドロワー (TimelineDrawer / DrawerAccounts = アカウントの切り替え)
+    ├── timeline/                   タイムライン画面 + ViewModel + ヘッダ (TimelineHeader) / 下のナビゲーションバー (TimelineNavigationBar) +
+    │                               ドロワー (TimelineDrawer / DrawerAccounts = アカウントの切り替え)
     ├── profile/                    プロフィール (Screen / Header / ActionButton / ViewModel) + 編集 (ProfileEditScreen / ProfileEditor / ProfileEditFields)
     ├── follows/                    フォロー / フォロワー一覧 (Screen / ViewModel)
     ├── mediaviewer/                メディアビューア (Entry / Screen / ViewModel / Args / ページ / DismissibleViewer)
@@ -966,6 +967,16 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     形の変わらないカプセルを 1 枚敷く (クイック投稿バーと同じ `hazeState`。`backgroundColor` 必須は同様)。
     未選択のボタンは透明 (カプセルが見える)、選択中は primary で塗る。表示中のカラムのボタンをもう一度押すと一覧の先頭へ
     スクロールする (`LazyListState.scrollToTop`、`ui/component/list/`。遠いときは 10 件目まで飛んでから動かす)。
+  * **タブを下に置く** (実験的機能。設定の「実験的機能」→「タイムラインのタブの位置」、`DisplaySettings.timelineNavigation`: `Top` (既定) / `Bottom`):
+    `Bottom` ならカラムの切り替えは画面下の `TimelineNavigationBar` (M3 Expressive の `ShortNavigationBar`。選択中は塗りの
+    アイコン、背景はヘッダと同じぼかし (色味は surfaceContainer)、システムのナビゲーションバーの裏まで描く) で、ヘッダは ≡ だけ
+    (`TimelineHeader(showTabs = false)`)。一覧の上端の余白はステータスバーの分だけで、表示中のカラムの一覧が先頭付近にいる間は ≡ も
+    出さない (`menuVisible`。先頭では ≡ が最初のポストに重なるため)。`MenuRevealScrollDistance` (80dp = 1 行だけのポストの
+    0.8 個分) スクロールすると拡大 + フェードで出る。一覧が出ていない (読み込み中・失敗・空) カラムでは出す (ドロワーを開く手段が
+    無くなるため)。押したときの動き (表示中なら先頭へ) はヘッダのタブと同じ `selectColumn`。選択の表示は `pagerState.targetPage`。
+    **2 カラムの間は設定に関わらず上のヘッダ** (見えている 2 つを示せず、詳細のパネルにも覆われるため)。
+    ナビゲーションバーは `QuickComposerHost(bottomBar = ...)` に渡し、クイック投稿バーはその上 (キーボードが出ていればキーボードの上。
+    ナビゲーションバーはキーボードの裏に隠れる) に乗る。ポスト画面にはナビゲーションバーは出さない。
   * 一覧は画面の最上端から描き (edge-to-edge)、上端の余白はヘッダの高さ (ステータスバー込み) を `contentPadding` で取る。
     スクロールするとステータスバー・ヘッダの裏に入る。ステータスバーの部分には読みやすさのため薄いグラデーション
     (`StatusBarScrim`)。PTR のインジケータはヘッダの下から出す。
@@ -1008,6 +1019,8 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
   * 入力していない間はバー全体がタップ領域 (どこを押しても本文にフォーカスしてキーボードを出す)。ボタンが受けたタップは
     ボタン優先、押せないもの (空の送信ボタン等)・アイコン・ピルのタップはバー全体に回る。ピルはドラッグのみ。
   * 一覧はバーの後ろまで描き (ぼかしの元)、下端の余白は `contentPadding` (ナビゲーションバー + バーの高さ + 余白) で取る。
+    `bottomBar` (タイムラインのタブを下に置いたときのナビゲーションバー) があれば、バーと覆いはその上に乗り、`content` に渡す
+    余白にもその高さ (システムのナビゲーションバーを除く) を足す。
     バーはキーボードの上に乗る (`WindowInsets.ime ∪ navigationBars`)。スナックバーはバーの上。
   * バーの下 (余白・ナビゲーションバー) と左右の余白は一覧が透けて見えるが、タップ・スクロールを受けて捨てる
     (`QuickComposerHost` の `blockPointerInput`。指が少しずれただけで後ろのポストが開くのを防ぐ)。バーより上は覆わない。
@@ -1414,6 +1427,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   `surfaceBlurTintAlpha` (同じぼかしの半径と色味の濃さ。既定 6dp / 0.9)、`menuBlur` (︙のメニューのシートの背景をぼかすか。既定オン。
   半径・濃さは上と共通で、設定画面のスライダーはどちらかがオンなら動かせる)、`emojiAvatarAnimationMaxFps`、
   `columnLayout` (タイムラインのカラムの並べ方: `Auto` (既定。幅 840dp 以上で 2 カラム) / `Single` / `Double`)、
+  `timelineNavigation` (タイムラインのタブの位置: `Top` (既定) / `Bottom`。上記「Timeline」。値は表示設定に持つが、設定画面は「実験的機能」のページ)、
   `avatarShape` (ユーザーのアイコンの切り取り: `AvatarShape.Circle` (既定) / `RoundedSquare` (角の半径は一辺の 20%))。
   アイコンの形は**必ず `avatarShape()` (`ui/component/user/AvatarShape.kt`) から取る** (`UserIcon` / `ComposerAccountIcon` の既定の
   `shape`)。例外としてクイック投稿バーのアイコンは設定に関わらず円 (`shape = CircleShape`)。背景色で縁取る枠は `avatarShape(ring = 縁の幅)` で角をアイコンと同心にする。
@@ -1441,7 +1455,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   (`appliedVisibility`) から変わっていたら (ユーザーが選び直した・返信で狭めた) 触らない。設定を変えたときも同様に追従する。
 * **設定画面** (`Route.Settings` ほか、`Navigator.openSettings()`。入口はタイムラインのドロワー): AOSP
   (Android 16) の設定画面の形。ページ (`Route.Settings` / `SettingsDisplay` / `SettingsAnimation` / `SettingsTimelines` / `SettingsPostMenu` /
-  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、埋め込みピッカーを利用する (スイッチ。使えない端末ではグレーアウト)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
+  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、埋め込みピッカーを利用する (スイッチ。使えない端末ではグレーアウト)、タイムラインのタブの位置 (`timelineNavigation`)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
   トップは「アカウントの設定 (@acct@host)」(Timelines = 自動更新・通知 API / Posting = 公開範囲・言語・画像の扱い・メンションの候補のアイコン。使っているアカウントの設定を
   読み書きする。ログアウト中は出さない) と「アプリの設定」(Display / Post menu / Confirmations / 実験的機能。端末共通) に分け、
   その下にライセンス・ログアウト。ページの中身はエントリの中で読む (`WithDeviceSettings` / `WithAccountSettings`)。
@@ -1574,7 +1588,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   translation-languages (翻訳の設定の言語ごとの扱い。設定は手元だけ) /
   account-switcher (ドロワーのアカウントの切り替え。`account-switcher.json` の保存しているアカウントで本物の `TimelineDrawerSheet`。
   チップで 1 / 2 / 全部のアカウント、切り替えは手元だけ。長い名前・絵文字・表示用の情報の無いアカウントを含む)。
-  表示設定の extra (`GalleryExtras`、`QuasarAppContent(display = ...)` に渡す) は指定した項目だけを上書きし (`--ei max_fps 0` で上限なし、`--ef ui_scale 1.2` / `--ef font_scale 1.1` で倍率、`--ef action_row_scale 1.5` / `--ef author_line_scale 1.2` でアクション行・投稿者の行の倍率、`--ei long_post_max_lines 3` で長文の折りたたみの行数、`--es avatar_shape RoundedSquare` でアイコンの形)、ビルドし直さずに比べられる。
+  表示設定の extra (`GalleryExtras`、`QuasarAppContent(display = ...)` に渡す) は指定した項目だけを上書きし (`--ei max_fps 0` で上限なし、`--ef ui_scale 1.2` / `--ef font_scale 1.1` で倍率、`--ef action_row_scale 1.5` / `--ef author_line_scale 1.2` でアクション行・投稿者の行の倍率、`--ei long_post_max_lines 3` で長文の折りたたみの行数、`--es avatar_shape RoundedSquare` でアイコンの形、`--es timeline_navigation Bottom` で quick-post-bar の下にタイムラインのナビゲーションバー)、ビルドし直さずに比べられる。
 * 固定データ: `assets/gallery/*.json` は API と同じ形 (Status / Account / CustomEmoji) で、本番と同じ DTO と mapper で読む
   (`GalleryFixtures`)。画像の URL は `file:///android_asset/gallery/images/...` (Coil が assets から読む。`RemoteImage` と
   APNG のデコーダもそのまま通る)。手で編集せず `python3 scripts/gallery/generate.py` で作り直す (中身は毎回同じ)。

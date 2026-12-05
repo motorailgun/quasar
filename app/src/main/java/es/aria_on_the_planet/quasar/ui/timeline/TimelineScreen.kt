@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -31,6 +32,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -60,6 +62,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import es.aria_on_the_planet.quasar.R
+import es.aria_on_the_planet.quasar.domain.model.settings.TimelineNavigation
 import es.aria_on_the_planet.quasar.ui.navigation.LocalNavigator
 import es.aria_on_the_planet.quasar.domain.model.Post
 import es.aria_on_the_planet.quasar.domain.model.User
@@ -114,6 +117,23 @@ fun TimelineScreen(
     val columnCount = ColumnType.entries.size
     // 見えているカラムの左端。2 カラムでは末尾のページは左端に来ない
     fun startOf(page: Int) = page.coerceAtMost(columnCount - visibleColumns)
+    // カラムの切り替えを画面下のナビゲーションバーに置くか (設定)。2 カラムの間は見えている 2 つを示せず、詳細のパネルにも
+    // 覆われるので上のヘッダのまま
+    val bottomNavigation = visibleColumns == 1 &&
+        LocalDisplaySettings.current.timelineNavigation == TimelineNavigation.Bottom
+
+    // タブ (ヘッダ / ナビゲーションバー) でカラムを選んだとき。見えているカラムならその一覧を先頭へ、そうでなければ
+    // ずらす量が最小の位置へ移る
+    val selectColumn: (ColumnType) -> Unit = { column ->
+        val current = startOf(pagerState.currentPage)
+        val start = startColumnFor(column.ordinal, current, visibleColumns, columnCount)
+        if (start == current && !pagerState.isScrollInProgress) {
+            scope.launch { listStates.getValue(column).scrollToTop() }
+        } else {
+            viewModel.select(ColumnType.entries[start])
+            scope.launch { pagerState.animateScrollToPage(start, animationSpec = pageSpring) }
+        }
+    }
 
     // スワイプで切り替わったら選択に反映する (ボタンで選んだときは先に select 済み)。1 ⇔ 2 カラムの切り替えでも追従する
     LaunchedEffect(pagerState, visibleColumns) {
@@ -140,6 +160,17 @@ fun TimelineScreen(
     val hazeState = rememberHazeState()
     val barState = rememberQuickPostBarState()
     var headerHeight by remember { mutableStateOf(0.dp) }
+    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // 表示中のカラムの一覧が先頭付近 ([MenuRevealScrollDistance] より上) にいるか。タブを下に置くとき、先頭付近では ≡ を
+    // 出さない。listStates の中身 (LazyListState) は作り直されないので、最初の Map を持っていてよい
+    val menuRevealPx = with(density) { MenuRevealScrollDistance.roundToPx() }
+    val currentListNearTop by remember(pagerState, menuRevealPx) {
+        derivedStateOf {
+            val listState = listStates.getValue(ColumnType.entries[pagerState.currentPage])
+            // 2 件目以降が先頭なら 1 件分 (最低でも 1 行のポストの高さ) は過ぎている
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < menuRevealPx
+        }
+    }
     val composer = drafts.current.collectAsStateWithLifecycle().value
     // ドロワーに出すログイン中のアカウント (投稿用に取得しているものを使う)
     val account: User? = composer?.state?.collectAsStateWithLifecycle()?.value?.account
@@ -213,10 +244,21 @@ fun TimelineScreen(
             snackbarHostState = snackbarHostState,
             barState = barState,
             onMediaClick = navigator::openMedia,
+            bottomBar = if (bottomNavigation) {
+                {
+                    TimelineNavigationBar(
+                        selected = ColumnType.entries[pagerState.targetPage],
+                        hazeState = hazeState,
+                        onSelect = selectColumn,
+                    )
+                }
+            } else {
+                null
+            },
         ) { barSpace ->
             // 一覧の上端はヘッダ (ステータスバーを含む) の分だけ空ける。一覧自体は画面の最上端から描き、スクロールすると
-            // ステータスバーやヘッダの裏に入る
-            val topPadding = headerHeight
+            // ステータスバーやヘッダの裏に入る。タブを下に置くときはステータスバーの分だけ (先頭ではヘッダ (≡) を出さない)
+            val topPadding = if (bottomNavigation) statusBarHeight else headerHeight
             // 一覧の下端はバー (と下の余白・ナビゲーションバー) の分だけ空け、最後の項目がバーに隠れないようにする
             val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + barSpace
             // トップバーは置かず、ヘッダ (アイコン + タブ) を一覧の上に浮かべる
@@ -269,18 +311,18 @@ fun TimelineScreen(
                         pagerState = pagerState,
                         visibleColumns = visibleColumns,
                         hazeState = hazeState,
-                        onSelect = { column ->
-                            val current = startOf(pagerState.currentPage)
-                            val start = startColumnFor(column.ordinal, current, visibleColumns, columnCount)
-                            if (start == current && !pagerState.isScrollInProgress) {
-                                // 表示中のカラムのボタンをもう一度押したら先頭へ
-                                scope.launch { listStates.getValue(column).scrollToTop() }
-                            } else {
-                                viewModel.select(ColumnType.entries[start])
-                                scope.launch { pagerState.animateScrollToPage(start, animationSpec = pageSpring) }
-                            }
-                        },
+                        onSelect = selectColumn,
                         onOpenMenu = { scope.launch { drawerState.open() } },
+                        // タブを下に置くときは ≡ だけで、それも表示中のカラムの一覧が先頭にいる間は出さない (一覧は
+                        // ステータスバーのすぐ下から描くので、先頭では ≡ が最初のポストに重なる)
+                        showTabs = !bottomNavigation,
+                        // 隠すのは、タブを下に置いていて、表示中のカラムの一覧が出ていて (読み込み中・失敗・空の表示では
+                        // ドロワーを開く手段が無くなるので出す)、その先頭付近にいるときだけ
+                        menuVisible = !(
+                            bottomNavigation &&
+                                state.feedOf(ColumnType.entries[pagerState.currentPage]).items.isNotEmpty() &&
+                                currentListNearTop
+                            ),
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
@@ -373,6 +415,12 @@ private fun ColumnPage(
         }
     }
 }
+
+/**
+ * タブを下に置くとき、一覧をこれだけスクロールしたら ≡ を出す。1 行だけのポスト (いちばん低いポスト、既定の倍率で約 100dp)
+ * の 0.8 個分。
+ */
+private val MenuRevealScrollDistance = 80.dp
 
 /** 表示幅を [columns] 等分したページ幅。 */
 private class ColumnsPageSize(private val columns: Int) : PageSize {

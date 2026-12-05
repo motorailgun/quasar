@@ -7,11 +7,18 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import dev.chrisbanes.haze.rememberHazeState
 import es.aria_on_the_planet.quasar.domain.model.Post
+import es.aria_on_the_planet.quasar.domain.model.settings.TimelineNavigation
+import es.aria_on_the_planet.quasar.ui.settings.LocalDisplaySettings
+import es.aria_on_the_planet.quasar.ui.timeline.ColumnType
+import es.aria_on_the_planet.quasar.ui.timeline.TimelineNavigationBar
 import es.aria_on_the_planet.quasar.ui.component.blur.LocalSurfaceBlurEnabled
 import es.aria_on_the_planet.quasar.ui.component.blur.surfaceBlurSource
 import es.aria_on_the_planet.quasar.ui.component.composer.MentionSearch
@@ -32,6 +39,9 @@ import kotlinx.coroutines.delay
  *
  * `@` のメンションの補完は、一覧のポストの投稿者・ブーストした人から引く (表示名か acct に含まれれば。少し待たせて
  * 通信の代わりにする)。
+ *
+ * 設定のタイムラインのタブの位置が下 (`--es timeline_navigation Bottom`) なら、タイムラインと同じナビゲーションバーを
+ * 下に置く (選択は手元だけ。バーとの重なり・キーボードとの位置の確認用)。
  */
 @Composable
 internal fun QuickPostBarGallery(posts: List<Post>, onBack: () -> Unit) {
@@ -49,12 +59,18 @@ internal fun QuickPostBarGallery(posts: List<Post>, onBack: () -> Unit) {
         }
         search
     }
+    var column by remember { mutableStateOf(ColumnType.Home) }
     QuickComposerHost(
         drafts = account.draftStore,
         hazeState = hazeState,
         snackbarHostState = snackbarHostState,
         onMediaClick = navigator::openMedia,
         mentionSearch = mentionSearch,
+        bottomBar = if (LocalDisplaySettings.current.timelineNavigation == TimelineNavigation.Bottom) {
+            { TimelineNavigationBar(selected = column, hazeState = hazeState, onSelect = { column = it }) }
+        } else {
+            null
+        },
     ) { barSpace ->
         DetailScaffold(
             onBack = onBack,

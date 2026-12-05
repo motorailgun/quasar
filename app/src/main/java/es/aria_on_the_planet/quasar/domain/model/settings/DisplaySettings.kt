@@ -63,6 +63,11 @@ data class DisplaySettings(
     val avatarShape: AvatarShape = AvatarShape.Circle,
     /** タイムラインのカラムを何列並べるか。[ColumnLayout.Auto] は幅で決める (`docs/tablet-layout.md`)。 */
     val columnLayout: ColumnLayout = ColumnLayout.Auto,
+    /**
+     * タイムラインのカラムの切り替えをどこに置くか。[TimelineNavigation.Bottom] でも 2 カラムの間は上のヘッダ
+     * (ナビゲーションバーでは見えている 2 つを示せず、詳細のパネルにも覆われるため)。
+     */
+    val timelineNavigation: TimelineNavigation = TimelineNavigation.Top,
 ) {
     companion object {
         const val DefaultLongPostMaxLines = 8
@@ -99,4 +104,12 @@ enum class ColumnLayout {
     Auto,
     Single,
     Double,
+}
+
+/** タイムラインのカラムの切り替えの置き場所。 */
+enum class TimelineNavigation {
+    /** 上端に浮かぶヘッダ (≡ + 連結ボタンのタブ)。 */
+    Top,
+    /** 画面下の Material 3 のナビゲーションバー。≡ だけが上に残る。 */
+    Bottom,
 }

@@ -393,6 +393,10 @@
     <string name="settings_column_layout_auto">自動 (画面の幅に合わせる)</string>
     <string name="settings_column_layout_single">1 カラム</string>
     <string name="settings_column_layout_double">2 カラム</string>
+    <string name="settings_timeline_navigation">タイムラインのタブの位置</string>
+    <string name="settings_timeline_navigation_top">上</string>
+    <string name="settings_timeline_navigation_bottom">下のナビゲーションバー</string>
+    <string name="settings_timeline_navigation_bottom_summary">2 カラムで表示している間は上に表示します</string>
     <string name="settings_blur">ぼかし</string>
     <string name="settings_blur_enabled">フローティングバーの背景をぼかす</string>
     <string name="settings_blur_enabled_summary">バッテリーセーバー中は常にオフ</string>

@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +38,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.HazeState
@@ -55,6 +57,10 @@ import es.aria_on_the_planet.quasar.ui.component.media.MediaClick
  * [snackbarHostState] (バーの上) に出す。
  *
  * [mentionSearch] は `@user` の補完の候補を引く口。`null` なら下書きのサーバに問い合わせる (ギャラリーが差し替える)。
+ *
+ * [bottomBar] は画面の下端に置くもの (タイムラインのナビゲーションバー)。システムのナビゲーションバーの分は自分で
+ * 取る (裏まで描く) 前提で、バーはその上 (キーボードが出ていればキーボードの上) に乗る。[content] の引数にはその高さ
+ * (システムのナビゲーションバーを除いた分) も足す。フル画面はこれも覆う。
  */
 @Composable
 fun QuickComposerHost(
@@ -65,11 +71,20 @@ fun QuickComposerHost(
     barState: QuickPostBarState = rememberQuickPostBarState(),
     onMediaClick: (MediaClick) -> Unit = {},
     mentionSearch: MentionSearch? = null,
+    bottomBar: (@Composable () -> Unit)? = null,
     content: @Composable (barSpace: Dp) -> Unit,
 ) {
     val session = drafts.current.collectAsStateWithLifecycle().value
     var expanded by rememberSaveable { mutableStateOf(false) }
     var barHeight by remember { mutableStateOf(0.dp) }
+    // 下端に置くもの (システムのナビゲーションバーの分を含む) の高さ。無ければ 0
+    var bottomBarHeight by remember { mutableStateOf(0.dp) }
+    val systemBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // バーを乗せる下端: キーボードと、下端に置くもの (無ければシステムのナビゲーションバー) の高い方
+    val bottomInsets = WindowInsets.ime.union(
+        if (bottomBar != null) WindowInsets(bottom = bottomBarHeight) else WindowInsets.navigationBars,
+    )
+    val bottomBarSpace = if (bottomBar != null) (bottomBarHeight - systemBottom).coerceAtLeast(0.dp) else 0.dp
     val density = LocalDensity.current
 
     LaunchedEffect(drafts) {
@@ -89,7 +104,7 @@ fun QuickComposerHost(
     }
 
     Box(modifier.fillMaxSize()) {
-        content(if (session != null) barHeight + BarMargin * 2 else 0.dp)
+        content((if (session != null) barHeight + BarMargin * 2 else 0.dp) + bottomBarSpace)
         if (session != null) {
             // バーの下 (余白・ナビゲーションバー) と左右の余白は一覧が見えていても押させない。指が少しずれただけで
             // 後ろのポストが開く・スクロールするのを防ぐ。バーより上 (スナックバー・その上の余白) は覆わない
@@ -102,7 +117,18 @@ fun QuickComposerHost(
                     .blockPointerInput(),
             ) {
                 Spacer(Modifier.height(barHeight + BarMargin))
-                Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime.union(WindowInsets.navigationBars)))
+                Spacer(Modifier.windowInsetsBottomHeight(bottomInsets))
+            }
+        }
+        // 覆い (上) より後に置いて、タップを受けられるようにする。キーボードが出ている間はその裏に隠れる
+        if (bottomBar != null) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .onSizeChanged { bottomBarHeight = with(density) { it.height.toDp() } },
+            ) {
+                bottomBar()
             }
         }
         Column(
@@ -114,7 +140,7 @@ fun QuickComposerHost(
                 .widthIn(max = BarMaxWidth)
                 .fillMaxWidth()
                 // キーボードが出ているときはその上に乗せる
-                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                .windowInsetsPadding(bottomInsets)
                 .padding(horizontal = BarMargin, vertical = BarMargin),
         ) {
             SnackbarHost(snackbarHostState)

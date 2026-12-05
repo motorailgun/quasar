@@ -1,6 +1,7 @@
 package es.aria_on_the_planet.quasar.ui.composer
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -33,10 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import es.aria_on_the_planet.quasar.ui.component.layout.LocalFloatingPanelInset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
@@ -61,6 +65,10 @@ import es.aria_on_the_planet.quasar.ui.component.media.MediaClick
  * [bottomBar] は画面の下端に置くもの (タイムラインのナビゲーションバー)。システムのナビゲーションバーの分は自分で
  * 取る (裏まで描く) 前提で、バーはその上 (キーボードが出ていればキーボードの上) に乗る。[content] の引数にはその高さ
  * (システムのナビゲーションバーを除いた分) も足す。フル画面はこれも覆う。
+ *
+ * [bottomBarHidden] なら [bottomBar] を下へ引っ込め (自分の高さ分ずらす。大きさは変えない)、バーもその分下がって
+ * システムのナビゲーションバーの上に乗る (キーボードが出ていればキーボードの上のまま)。[content] の引数は変えない
+ * (一覧の下端の余白が変わって一覧が動かないように)。
  */
 @Composable
 fun QuickComposerHost(
@@ -72,6 +80,7 @@ fun QuickComposerHost(
     onMediaClick: (MediaClick) -> Unit = {},
     mentionSearch: MentionSearch? = null,
     bottomBar: (@Composable () -> Unit)? = null,
+    bottomBarHidden: Boolean = false,
     content: @Composable (barSpace: Dp) -> Unit,
 ) {
     val session = drafts.current.collectAsStateWithLifecycle().value
@@ -86,6 +95,20 @@ fun QuickComposerHost(
     )
     val bottomBarSpace = if (bottomBar != null) (bottomBarHeight - systemBottom).coerceAtLeast(0.dp) else 0.dp
     val density = LocalDensity.current
+    // 下端に置くものを引っ込めた割合 (0 = 出ている、1 = 自分の高さ分下へずらして画面の外)。描くとき (graphicsLayer) に読む
+    val bottomBarHiddenFraction = animateFloatAsState(
+        if (bottomBar != null && bottomBarHidden) 1f else 0f,
+        MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "bottomBarHidden",
+    )
+    val ime = WindowInsets.ime
+    // 引っ込めたときにバー (と覆い) を下げる量 (px): 乗せる下端が「キーボードとナビゲーションバーの高い方」から
+    // 「キーボードとシステムのナビゲーションバーの高い方」に変わる分
+    val barShift: Density.() -> Float = {
+        val imeBottom = ime.getBottom(this).toFloat()
+        val shift = maxOf(imeBottom, bottomBarHeight.toPx()) - maxOf(imeBottom, systemBottom.toPx())
+        shift.coerceAtLeast(0f) * bottomBarHiddenFraction.value
+    }
 
     LaunchedEffect(drafts) {
         drafts.published.collect { expanded = false }
@@ -114,6 +137,7 @@ fun QuickComposerHost(
                     .padding(end = LocalFloatingPanelInset.current)
                     .widthIn(max = BarMaxWidth)
                     .fillMaxWidth()
+                    .graphicsLayer { translationY = barShift() }
                     .blockPointerInput(),
             ) {
                 Spacer(Modifier.height(barHeight + BarMargin))
@@ -126,7 +150,8 @@ fun QuickComposerHost(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .onSizeChanged { bottomBarHeight = with(density) { it.height.toDp() } },
+                    .onSizeChanged { bottomBarHeight = with(density) { it.height.toDp() } }
+                    .graphicsLayer { translationY = size.height * bottomBarHiddenFraction.value },
             ) {
                 bottomBar()
             }
@@ -139,6 +164,7 @@ fun QuickComposerHost(
                 // 幅の広い画面 (タブレット) では全幅に伸ばさず中央に置く
                 .widthIn(max = BarMaxWidth)
                 .fillMaxWidth()
+                .graphicsLayer { translationY = barShift() }
                 // キーボードが出ているときはその上に乗せる
                 .windowInsetsPadding(bottomInsets)
                 .padding(horizontal = BarMargin, vertical = BarMargin),

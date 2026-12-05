@@ -88,6 +88,7 @@ ICONS = [
     ("TaskAlt", "task_alt", False, [O]),
     ("Translate", "translate", False, [O]),
     ("Verified", "verified", False, [O]),
+    ("VerticalAlignTop", "vertical_align_top", False, [O]),
     ("Visibility", "visibility", False, [O]),
     ("VisibilityOff", "visibility_off", False, [O]),
     ("VolumeOff", "volume_off", True, [O]),

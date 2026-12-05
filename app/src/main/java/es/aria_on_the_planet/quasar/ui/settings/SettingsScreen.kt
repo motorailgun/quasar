@@ -592,7 +592,7 @@ fun ConfirmationSettingsPage(confirmations: Set<ConfirmTarget>, update: UpdateDe
 /**
  * 実験的機能: 試作の機能の入口 + 末尾の注意書き。種類の分からないメディア、端末内の翻訳 (翻訳の入ったビルドだけ)、
  * 埋め込みのメディアのピッカー (使えない端末ではグレーアウト)、タイムラインのタブの位置 (上 / 下のナビゲーションバー。値は
- * [DisplaySettings.timelineNavigation])、ローカルネットワークへのアクセス (Android 17 以上だけ。Android の設定のこのアプリの
+ * [DisplaySettings.timelineNavigation])、スクロールでタイムラインのタブを隠す、ローカルネットワークへのアクセス (Android 17 以上だけ。Android の設定のこのアプリの
  * ページを開く)。
  */
 @Composable
@@ -655,6 +655,15 @@ fun ExperimentalSettingsPage(
                 },
                 onSelect = { navigation -> update { it.copy(display = it.display.copy(timelineNavigation = navigation)) } },
                 icon = Symbols.Outlined.BottomNavigation,
+            )
+            SettingsSwitchItem(
+                title = stringResource(R.string.settings_hide_timeline_tabs),
+                summary = stringResource(R.string.settings_hide_timeline_tabs_summary),
+                checked = settings.display.hideTimelineTabsOnScroll,
+                onCheckedChange = { checked ->
+                    update { it.copy(display = it.display.copy(hideTimelineTabsOnScroll = checked)) }
+                },
+                icon = Symbols.Outlined.VerticalAlignTop,
             )
             if (localNetworkPermissionExists()) LocalNetworkAccessItem()
         }

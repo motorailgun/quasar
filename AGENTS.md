@@ -971,12 +971,24 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     `Bottom` ならカラムの切り替えは画面下の `TimelineNavigationBar` (M3 Expressive の `ShortNavigationBar`。選択中は塗りの
     アイコン、背景はヘッダと同じぼかし (色味は surfaceContainer)、システムのナビゲーションバーの裏まで描く) で、ヘッダは ≡ だけ
     (`TimelineHeader(showTabs = false)`)。一覧の上端の余白はステータスバーの分だけで、表示中のカラムの一覧が先頭付近にいる間は ≡ も
-    出さない (`menuVisible`。先頭では ≡ が最初のポストに重なるため)。`MenuRevealScrollDistance` (80dp = 1 行だけのポストの
+    出さない (`menuVisible`。先頭では ≡ が最初のポストに重なるため)。`HeaderScrollThreshold` (80dp = 1 行だけのポストの
     0.8 個分) スクロールすると拡大 + フェードで出る。一覧が出ていない (読み込み中・失敗・空) カラムでは出す (ドロワーを開く手段が
     無くなるため)。押したときの動き (表示中なら先頭へ) はヘッダのタブと同じ `selectColumn`。選択の表示は `pagerState.targetPage`。
     **2 カラムの間は設定に関わらず上のヘッダ** (見えている 2 つを示せず、詳細のパネルにも覆われるため)。
     ナビゲーションバーは `QuickComposerHost(bottomBar = ...)` に渡し、クイック投稿バーはその上 (キーボードが出ていればキーボードの上。
     ナビゲーションバーはキーボードの裏に隠れる) に乗る。ポスト画面にはナビゲーションバーは出さない。
+  * **スクロールでタブを隠す** (実験的機能。設定の「実験的機能」→「スクロールでタブを隠す」、
+    `DisplaySettings.hideTimelineTabsOnScroll`、既定オフ): タブ (上のヘッダ / 下のナビゲーションバー) を、下へスクロールしている間は
+    引っ込め、上へスクロールしたら出す (Chrome・Firefox のアプリのツールバーと同じ)。向きはページャに付けた `NestedScrollConnection`
+    の `onPostScroll` (一覧が実際に動いた量。指でも fling でも) の向き (`scrollingDown`)。指を置いたまま小さく上下させただけで
+    出入りしないよう、今と逆の向きへ続けてヘッダの高さの半分以上動いたら切り替える (途中で今の向きへ戻ったら数え直す)。
+    加えて、見えているカラムのどれかが `HeaderScrollThreshold` より上 (先頭付近) か、一覧が出ていない (読み込み中・失敗・空) なら
+    出す (≡ と同じ条件。`tabsScrolledAway`)。
+    * 上のヘッダ: `TimelineHeader(hidden)` が `graphicsLayer` で自分の高さ分だけ上へずらす。タブを下に置いているときの ≡ には効かない。
+    * 下のナビゲーションバー: `QuickComposerHost(bottomBarHidden)` が自分の高さ分だけ下へずらし、クイック投稿バー (と覆い) もその分
+      下げてシステムのナビゲーションバーの上に乗せる (キーボードが出ていればキーボードの上のまま)。
+    * どちらも motionScheme の spatial の spring で、大きさ・測った高さは変えないので一覧の余白は変わらず一覧も動かない。
+      隠れている間は押せない。
   * 一覧は画面の最上端から描き (edge-to-edge)、上端の余白はヘッダの高さ (ステータスバー込み) を `contentPadding` で取る。
     スクロールするとステータスバー・ヘッダの裏に入る。ステータスバーの部分には読みやすさのため薄いグラデーション
     (`StatusBarScrim`)。PTR のインジケータはヘッダの下から出す。
@@ -1428,6 +1440,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   半径・濃さは上と共通で、設定画面のスライダーはどちらかがオンなら動かせる)、`emojiAvatarAnimationMaxFps`、
   `columnLayout` (タイムラインのカラムの並べ方: `Auto` (既定。幅 840dp 以上で 2 カラム) / `Single` / `Double`)、
   `timelineNavigation` (タイムラインのタブの位置: `Top` (既定) / `Bottom`。上記「Timeline」。値は表示設定に持つが、設定画面は「実験的機能」のページ)、
+  `hideTimelineTabsOnScroll` (スクロールでタイムラインのタブ (上のヘッダ / 下のナビゲーションバー) を隠す。同じく「実験的機能」のページ)、
   `avatarShape` (ユーザーのアイコンの切り取り: `AvatarShape.Circle` (既定) / `RoundedSquare` (角の半径は一辺の 20%))。
   アイコンの形は**必ず `avatarShape()` (`ui/component/user/AvatarShape.kt`) から取る** (`UserIcon` / `ComposerAccountIcon` の既定の
   `shape`)。例外としてクイック投稿バーのアイコンは設定に関わらず円 (`shape = CircleShape`)。背景色で縁取る枠は `avatarShape(ring = 縁の幅)` で角をアイコンと同心にする。
@@ -1455,7 +1468,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   (`appliedVisibility`) から変わっていたら (ユーザーが選び直した・返信で狭めた) 触らない。設定を変えたときも同様に追従する。
 * **設定画面** (`Route.Settings` ほか、`Navigator.openSettings()`。入口はタイムラインのドロワー): AOSP
   (Android 16) の設定画面の形。ページ (`Route.Settings` / `SettingsDisplay` / `SettingsAnimation` / `SettingsTimelines` / `SettingsPostMenu` /
-  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、埋め込みピッカーを利用する (スイッチ。使えない端末ではグレーアウト)、タイムラインのタブの位置 (`timelineNavigation`)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
+  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、埋め込みピッカーを利用する (スイッチ。使えない端末ではグレーアウト)、タイムラインのタブの位置 (`timelineNavigation`)・スクロールでタブを隠す (`hideTimelineTabsOnScroll`)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
   トップは「アカウントの設定 (@acct@host)」(Timelines = 自動更新・通知 API / Posting = 公開範囲・言語・画像の扱い・メンションの候補のアイコン。使っているアカウントの設定を
   読み書きする。ログアウト中は出さない) と「アプリの設定」(Display / Post menu / Confirmations / 実験的機能。端末共通) に分け、
   その下にライセンス・ログアウト。ページの中身はエントリの中で読む (`WithDeviceSettings` / `WithAccountSettings`)。

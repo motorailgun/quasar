@@ -397,6 +397,8 @@
     <string name="settings_timeline_navigation_top">上</string>
     <string name="settings_timeline_navigation_bottom">下のナビゲーションバー</string>
     <string name="settings_timeline_navigation_bottom_summary">2 カラムで表示している間は上に表示します</string>
+    <string name="settings_hide_timeline_tabs">スクロールでタブを隠す</string>
+    <string name="settings_hide_timeline_tabs_summary">下にスクロールするとタイムラインのタブ (トップバー・下のナビゲーションバー) を隠し、上にスクロールすると表示します</string>
     <string name="settings_blur">ぼかし</string>
     <string name="settings_blur_enabled">フローティングバーの背景をぼかす</string>
     <string name="settings_blur_enabled_summary">バッテリーセーバー中は常にオフ</string>

@@ -23,6 +23,7 @@ import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
  * M3 Expressive の `ShortNavigationBar` (高さ 64dp、アイコンの下にラベル)。背景はヘッダ・クイック投稿バーと同じく
  * 後ろの一覧をぼかし ([hazeState])、システムのナビゲーションバーの裏まで描く。選択中は塗りのアイコン。
  * 選択中の項目を押したときも [onSelect] を呼ぶ (画面側で一覧を先頭へスクロールする)。
+ * 設定 `hideTimelineTabsOnScroll` で下へスクロールしている間は、置き場所の `QuickComposerHost(bottomBarHidden)` が下へ引っ込める。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

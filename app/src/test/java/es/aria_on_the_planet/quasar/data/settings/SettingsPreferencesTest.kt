@@ -52,6 +52,7 @@ class SettingsPreferencesTest {
             avatarShape = AvatarShape.RoundedSquare,
             columnLayout = ColumnLayout.Double,
             timelineNavigation = TimelineNavigation.Bottom,
+            hideTimelineTabsOnScroll = true,
         ),
         confirmations = setOf(ConfirmTarget.Post, ConfirmTarget.Unboost),
         hiddenPostMenuItems = setOf(PostMenuItem.OpenInBrowser, PostMenuItem.HideBoosts),

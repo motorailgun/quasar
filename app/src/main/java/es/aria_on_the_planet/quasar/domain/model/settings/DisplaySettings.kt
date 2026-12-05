@@ -68,6 +68,12 @@ data class DisplaySettings(
      * (ナビゲーションバーでは見えている 2 つを示せず、詳細のパネルにも覆われるため)。
      */
     val timelineNavigation: TimelineNavigation = TimelineNavigation.Top,
+    /**
+     * タイムラインのタブ (上のヘッダ / 下のナビゲーションバー) を、一覧を下へスクロールしている間は引っ込める (実験的機能)。
+     * 上へスクロールする (ヘッダの高さの半分以上) か、先頭付近に戻ると出る (Chrome のアプリのツールバーと同じ)。
+     * タブを下に置いているときの ≡ には効かない。
+     */
+    val hideTimelineTabsOnScroll: Boolean = false,
 ) {
     companion object {
         const val DefaultLongPostMaxLines = 8

@@ -17,6 +17,7 @@ import es.aria_on_the_planet.quasar.domain.model.settings.AccountSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.AvatarShape
 import es.aria_on_the_planet.quasar.domain.model.settings.ColumnLayout
 import es.aria_on_the_planet.quasar.domain.model.settings.TimelineNavigation
+import es.aria_on_the_planet.quasar.domain.model.settings.ComposerEntry
 import es.aria_on_the_planet.quasar.domain.model.settings.ThemeMode
 import es.aria_on_the_planet.quasar.domain.model.settings.UnknownMediaSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.ConfirmTarget
@@ -165,6 +166,7 @@ private val MaxFpsChoices = listOf(15, 30, 60, null)
 private val AvatarShapeChoices = AvatarShape.entries
 private val ColumnLayoutChoices = ColumnLayout.entries
 private val TimelineNavigationChoices = TimelineNavigation.entries
+private val ComposerEntryChoices = ComposerEntry.entries
 private val ThemeModeChoices = ThemeMode.entries
 
 /** 表示: テーマ・UI・文字の倍率・カラムの並べ方・長文の折りたたみ・アイコンの形・ぼかし・アニメーション。 */
@@ -592,7 +594,7 @@ fun ConfirmationSettingsPage(confirmations: Set<ConfirmTarget>, update: UpdateDe
 /**
  * 実験的機能: 試作の機能の入口 + 末尾の注意書き。種類の分からないメディア、端末内の翻訳 (翻訳の入ったビルドだけ)、
  * 埋め込みのメディアのピッカー (使えない端末ではグレーアウト)、タイムラインのタブの位置 (上 / 下のナビゲーションバー。値は
- * [DisplaySettings.timelineNavigation])、スクロールでタイムラインのタブを隠す、ローカルネットワークへのアクセス (Android 17 以上だけ。Android の設定のこのアプリの
+ * [DisplaySettings.timelineNavigation])、スクロールでタイムラインのタブを隠す、投稿ボタンとバー (クイック投稿バー / 右下の投稿ボタン)、ローカルネットワークへのアクセス (Android 17 以上だけ。Android の設定のこのアプリの
  * ページを開く)。
  */
 @Composable
@@ -664,6 +666,25 @@ fun ExperimentalSettingsPage(
                     update { it.copy(display = it.display.copy(hideTimelineTabsOnScroll = checked)) }
                 },
                 icon = Symbols.Outlined.VerticalAlignTop,
+            )
+            SettingsChoiceItem(
+                title = stringResource(R.string.settings_composer_entry),
+                options = ComposerEntryChoices,
+                selected = settings.display.composerEntry,
+                label = { entry ->
+                    stringResource(
+                        when (entry) {
+                            ComposerEntry.Bar -> R.string.settings_composer_entry_bar
+                            ComposerEntry.ButtonOpensBar -> R.string.settings_composer_entry_button_bar
+                            ComposerEntry.ButtonOpensFullScreen -> R.string.settings_composer_entry_button_full_screen
+                        },
+                    )
+                },
+                description = { entry ->
+                    if (entry == ComposerEntry.ButtonOpensBar) stringResource(R.string.settings_composer_entry_button_bar_summary) else null
+                },
+                onSelect = { entry -> update { it.copy(display = it.display.copy(composerEntry = entry)) } },
+                icon = Symbols.Outlined.Edit,
             )
             if (localNetworkPermissionExists()) LocalNetworkAccessItem()
         }

@@ -74,6 +74,8 @@ data class DisplaySettings(
      * タブを下に置いているときの ≡ には効かない。
      */
     val hideTimelineTabsOnScroll: Boolean = false,
+    /** タイムライン・ポスト画面の下の投稿の入口 (実験的機能): クイック投稿バーか、右下の投稿ボタン (FAB) か。 */
+    val composerEntry: ComposerEntry = ComposerEntry.Bar,
 ) {
     companion object {
         const val DefaultLongPostMaxLines = 8
@@ -110,6 +112,16 @@ enum class ColumnLayout {
     Auto,
     Single,
     Double,
+}
+
+/** タイムライン・ポスト画面の下の投稿の入口。 */
+enum class ComposerEntry {
+    /** クイック投稿バー (下に浮かぶ入力欄)。 */
+    Bar,
+    /** 右下の投稿ボタン。押すとクイック投稿バーが開き、下書きが空でフォーカスが外れたらボタンに戻る。 */
+    ButtonOpensBar,
+    /** 右下の投稿ボタン。押すとフル画面の投稿画面が開く。 */
+    ButtonOpensFullScreen,
 }
 
 /** タイムラインのカラムの切り替えの置き場所。 */

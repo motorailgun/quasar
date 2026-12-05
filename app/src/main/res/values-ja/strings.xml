@@ -399,6 +399,11 @@
     <string name="settings_timeline_navigation_bottom_summary">2 カラムで表示している間は上に表示します</string>
     <string name="settings_hide_timeline_tabs">スクロールでタブを隠す</string>
     <string name="settings_hide_timeline_tabs_summary">下にスクロールするとタイムラインのタブ (トップバー・下のナビゲーションバー) を隠し、上にスクロールすると表示します</string>
+    <string name="settings_composer_entry">投稿ボタンとバー</string>
+    <string name="settings_composer_entry_bar">クイック投稿バー</string>
+    <string name="settings_composer_entry_button_bar">ボタン (クイック投稿バーを開く)</string>
+    <string name="settings_composer_entry_button_full_screen">ボタン (投稿画面を開く)</string>
+    <string name="settings_composer_entry_button_bar_summary">下書きが空で入力をやめるとボタンに戻ります</string>
     <string name="settings_blur">ぼかし</string>
     <string name="settings_blur_enabled">フローティングバーの背景をぼかす</string>
     <string name="settings_blur_enabled_summary">バッテリーセーバー中は常にオフ</string>

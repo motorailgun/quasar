@@ -1010,6 +1010,16 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
   バー + フル画面 + 送信エラーのスナックバーは `QuickComposerHost` にまとめてあり、両画面はそれで一覧を包む
   (一覧は `hazeSource` を付け、下端の余白に引数の `barSpace` を足す)。
   単独の投稿画面 (`Route.Composer`、`Navigator.openComposer()`) はバーの無い画面 (プロフィール・ハッシュタグからの返信) 用。閉じても下書きは残す。
+  * **投稿ボタン (FAB) にする** (実験的機能。設定の「実験的機能」→「投稿ボタンとバー」、`DisplaySettings.composerEntry`: `Bar` (既定) /
+    `ButtonOpensBar` / `ButtonOpensFullScreen`): バーの代わりに右下に M3 Expressive の `FloatingActionButton` (通常の 56dp・鉛筆。画面の端から
+    16dp、`animateFloatingActionButton` で出入り) を出す。`QuickComposerHost` が設定を読むので、タイムラインとポスト画面で同じ。
+    * `ButtonOpensBar`: 押すとバーが開いてフォーカス。下書きが空 (バーと同じ判定。自動で入れた宛先だけも空) でフォーカスが外れたら
+      ボタンに戻る (開いた直後はフォーカスが来るのを 1 秒まで待つ)。下書きが残っている間はバーのまま。開いた空のバーは「戻る」でも
+      ボタンに戻る (フォーカスが来る前の「戻る」で画面が閉じないように)。
+    * `ButtonOpensFullScreen`: 押すとフル画面 (`ComposerScreen`)。下書きが残っていればボタンに印 (`Badge`)。
+    * 返信・引用 (`QuickPostBarState.requestInput`) の行き先も合わせる (`inputHandler` を host が差し替える: バーを開いてから
+      フォーカス / フル画面)。フォーカスの依頼は `Channel` (CONFLATED) なので、バーが出る前に来た分も出たときに受け取る。
+    * バーを出していない間は下の覆い (`blockPointerInput`) を置かない。一覧の下端の余白は出しているもの (ボタン) の高さ。
 * **下書きの共有**: 書きかけの投稿は `ComposerSession` (入力 `ComposerState`・添付のアップロード・送信・上限・アカウント・絵文字)。
   `DraftStore` (`AccountUiContext.draftStore`) がアカウントごとに 1 つ持ち、バー・フル画面・単独の投稿画面が同じものを使う。
   例外として、詳細のパネル (タブレット表示) の中の画面は別の `AccountUiContext.panelDraftStore` を使う (`LocalInDetailPanel` で
@@ -1441,6 +1451,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   `columnLayout` (タイムラインのカラムの並べ方: `Auto` (既定。幅 840dp 以上で 2 カラム) / `Single` / `Double`)、
   `timelineNavigation` (タイムラインのタブの位置: `Top` (既定) / `Bottom`。上記「Timeline」。値は表示設定に持つが、設定画面は「実験的機能」のページ)、
   `hideTimelineTabsOnScroll` (スクロールでタイムラインのタブ (上のヘッダ / 下のナビゲーションバー) を隠す。同じく「実験的機能」のページ)、
+  `composerEntry` (投稿の入口: クイック投稿バー / 投稿ボタン。下記「投稿」。同じく「実験的機能」のページ)、
   `avatarShape` (ユーザーのアイコンの切り取り: `AvatarShape.Circle` (既定) / `RoundedSquare` (角の半径は一辺の 20%))。
   アイコンの形は**必ず `avatarShape()` (`ui/component/user/AvatarShape.kt`) から取る** (`UserIcon` / `ComposerAccountIcon` の既定の
   `shape`)。例外としてクイック投稿バーのアイコンは設定に関わらず円 (`shape = CircleShape`)。背景色で縁取る枠は `avatarShape(ring = 縁の幅)` で角をアイコンと同心にする。
@@ -1468,7 +1479,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   (`appliedVisibility`) から変わっていたら (ユーザーが選び直した・返信で狭めた) 触らない。設定を変えたときも同様に追従する。
 * **設定画面** (`Route.Settings` ほか、`Navigator.openSettings()`。入口はタイムラインのドロワー): AOSP
   (Android 16) の設定画面の形。ページ (`Route.Settings` / `SettingsDisplay` / `SettingsAnimation` / `SettingsTimelines` / `SettingsPostMenu` /
-  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、埋め込みピッカーを利用する (スイッチ。使えない端末ではグレーアウト)、タイムラインのタブの位置 (`timelineNavigation`)・スクロールでタブを隠す (`hideTimelineTabsOnScroll`)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
+  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、埋め込みピッカーを利用する (スイッチ。使えない端末ではグレーアウト)、タイムラインのタブの位置 (`timelineNavigation`)・スクロールでタブを隠す (`hideTimelineTabsOnScroll`)・投稿ボタンとバー (`composerEntry`)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
   トップは「アカウントの設定 (@acct@host)」(Timelines = 自動更新・通知 API / Posting = 公開範囲・言語・画像の扱い・メンションの候補のアイコン。使っているアカウントの設定を
   読み書きする。ログアウト中は出さない) と「アプリの設定」(Display / Post menu / Confirmations / 実験的機能。端末共通) に分け、
   その下にライセンス・ログアウト。ページの中身はエントリの中で読む (`WithDeviceSettings` / `WithAccountSettings`)。
@@ -1601,7 +1612,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   translation-languages (翻訳の設定の言語ごとの扱い。設定は手元だけ) /
   account-switcher (ドロワーのアカウントの切り替え。`account-switcher.json` の保存しているアカウントで本物の `TimelineDrawerSheet`。
   チップで 1 / 2 / 全部のアカウント、切り替えは手元だけ。長い名前・絵文字・表示用の情報の無いアカウントを含む)。
-  表示設定の extra (`GalleryExtras`、`QuasarAppContent(display = ...)` に渡す) は指定した項目だけを上書きし (`--ei max_fps 0` で上限なし、`--ef ui_scale 1.2` / `--ef font_scale 1.1` で倍率、`--ef action_row_scale 1.5` / `--ef author_line_scale 1.2` でアクション行・投稿者の行の倍率、`--ei long_post_max_lines 3` で長文の折りたたみの行数、`--es avatar_shape RoundedSquare` でアイコンの形、`--es timeline_navigation Bottom` で quick-post-bar の下にタイムラインのナビゲーションバー)、ビルドし直さずに比べられる。
+  表示設定の extra (`GalleryExtras`、`QuasarAppContent(display = ...)` に渡す) は指定した項目だけを上書きし (`--ei max_fps 0` で上限なし、`--ef ui_scale 1.2` / `--ef font_scale 1.1` で倍率、`--ef action_row_scale 1.5` / `--ef author_line_scale 1.2` でアクション行・投稿者の行の倍率、`--ei long_post_max_lines 3` で長文の折りたたみの行数、`--es avatar_shape RoundedSquare` でアイコンの形、`--es timeline_navigation Bottom` で quick-post-bar の下にタイムラインのナビゲーションバー、`--es composer_entry ButtonOpensBar` で投稿ボタン)、ビルドし直さずに比べられる。
 * 固定データ: `assets/gallery/*.json` は API と同じ形 (Status / Account / CustomEmoji) で、本番と同じ DTO と mapper で読む
   (`GalleryFixtures`)。画像の URL は `file:///android_asset/gallery/images/...` (Coil が assets から読む。`RemoteImage` と
   APNG のデコーダもそのまま通る)。手で編集せず `python3 scripts/gallery/generate.py` で作り直す (中身は毎回同じ)。

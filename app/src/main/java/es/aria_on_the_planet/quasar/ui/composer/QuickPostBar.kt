@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -94,7 +95,7 @@ import es.aria_on_the_planet.quasar.ui.component.composer.MentionSearch
 import es.aria_on_the_planet.quasar.ui.component.composer.MentionSuggestionMenu
 import es.aria_on_the_planet.quasar.ui.component.composer.rememberMentionSuggestions
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 /**
@@ -152,11 +153,13 @@ fun QuickPostBar(
     val replyTarget = composer.inReplyTo
     val quoteTarget = composer.quote
     LaunchedEffect(barState) {
-        barState.requests.collect {
+        for (request in barState.requests) {
             focusRequester.requestFocus()
             keyboard?.show()
         }
     }
+    LaunchedEffect(barState, focused) { barState.focused = focused }
+    DisposableEffect(barState) { onDispose { barState.focused = false } }
     val canAddMedia = composer.poll == null &&
         attachments.size < limits.maxMediaAttachments &&
         attachments.none { it.isVideoLike }
@@ -320,11 +323,25 @@ fun QuickPostBar(
 /** [QuickPostBar] を外から操作する。[rememberQuickPostBarState] で作る。 */
 @Stable
 class QuickPostBarState {
-    internal val requests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** 本文欄へのフォーカスの依頼。バーがまだ出ていない (投稿ボタンから開く途中) 間に来た分も、出たときに受け取る。 */
+    internal val requests = Channel<Unit>(Channel.CONFLATED)
 
-    /** 本文欄にフォーカスしてキーボードを出す (返信ボタンを押したとき等)。 */
+    /** 本文欄にフォーカスがあるか ([QuickPostBar] が書く)。 */
+    internal var focused by mutableStateOf(false)
+
+    /**
+     * [requestInput] の行き先を差し替える ([QuickComposerHost] が投稿ボタンのときに使う: バーを開いてから / フル画面を開く)。
+     * `null` ならバーにフォーカスする。
+     */
+    internal var inputHandler: (() -> Unit)? = null
+
+    /** 書き始める (返信ボタンを押したとき等)。ふつうは本文欄にフォーカスしてキーボードを出す。 */
     fun requestInput() {
-        requests.tryEmit(Unit)
+        inputHandler?.invoke() ?: focusText()
+    }
+
+    internal fun focusText() {
+        requests.trySend(Unit)
     }
 }
 

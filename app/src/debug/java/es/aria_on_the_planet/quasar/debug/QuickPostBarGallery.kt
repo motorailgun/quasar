@@ -27,6 +27,8 @@ import es.aria_on_the_planet.quasar.ui.component.post.PostList
 import es.aria_on_the_planet.quasar.ui.component.scaffold.DetailScaffold
 import es.aria_on_the_planet.quasar.ui.composer.ComposerScreen
 import es.aria_on_the_planet.quasar.ui.composer.QuickComposerHost
+import es.aria_on_the_planet.quasar.ui.composer.rememberQuickPostBarState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.aria_on_the_planet.quasar.ui.feed.TimelineItem
 import es.aria_on_the_planet.quasar.ui.navigation.LocalNavigator
 import kotlinx.coroutines.delay
@@ -42,6 +44,8 @@ import kotlinx.coroutines.delay
  *
  * 設定のタイムラインのタブの位置が下 (`--es timeline_navigation Bottom`) なら、タイムラインと同じナビゲーションバーを
  * 下に置く (選択は手元だけ。バーとの重なり・キーボードとの位置の確認用)。
+ *
+ * 返信ボタンは本物と同じく下書きの返信先にして書き始める (投稿の入口の設定ごとの行き先の確認用)。
  */
 @Composable
 internal fun QuickPostBarGallery(posts: List<Post>, onBack: () -> Unit) {
@@ -60,10 +64,19 @@ internal fun QuickPostBarGallery(posts: List<Post>, onBack: () -> Unit) {
         search
     }
     var column by remember { mutableStateOf(ColumnType.Home) }
+    val barState = rememberQuickPostBarState()
+    val session = account.draftStore.current.collectAsStateWithLifecycle().value
+    val onReply: ((Post) -> Unit)? = session?.let {
+        { post ->
+            it.startReply(post)
+            barState.requestInput()
+        }
+    }
     QuickComposerHost(
         drafts = account.draftStore,
         hazeState = hazeState,
         snackbarHostState = snackbarHostState,
+        barState = barState,
         onMediaClick = navigator::openMedia,
         mentionSearch = mentionSearch,
         bottomBar = if (LocalDisplaySettings.current.timelineNavigation == TimelineNavigation.Bottom) {
@@ -83,7 +96,7 @@ internal fun QuickPostBarGallery(posts: List<Post>, onBack: () -> Unit) {
                 items = posts.map(TimelineItem::PostItem),
                 state = listState,
                 contentPadding = PaddingValues(bottom = barSpace),
-                callbacks = PostCallbacks(onMediaClick = navigator::openMedia),
+                callbacks = PostCallbacks(onMediaClick = navigator::openMedia, onReply = onReply),
                 modifier = Modifier.fillMaxSize().surfaceBlurSource(hazeState, LocalSurfaceBlurEnabled.current),
             )
         }

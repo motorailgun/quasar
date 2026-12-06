@@ -129,7 +129,7 @@ es.aria_on_the_planet.quasar
     │                               フォローリクエスト (FollowRequestsScreen / ViewModel)
     ├── post/                       ポスト詳細 (Screen / ViewModel / ReplyList) / 編集履歴の版 (PostHistoryScreen / ViewModel)
     ├── composer/                   投稿 (ComposerSession / DraftStore / ComposerScreen / QuickPostBar /
-    │                               QuickComposerHost / AttachmentUploads / MediaPickerHost)
+    │                               QuickComposerHost / ComposerEntry = バー / 投稿ボタンの状態 / AttachmentUploads / MediaPickerHost)
     ├── translation/                ポストの訳の状態 (PostTranslationStore。アプリ全体で 1 つ、LocalPostTranslations) / 言語の表示名
     ├── reactions/                  通知のユーザー単位のまとめの中身 (AccountReactionsScreen / ViewModel) /
     │                               ポストをブースト・お気に入りにしたユーザーの一覧 (PostReactionsScreen / ViewModel)
@@ -1020,8 +1020,11 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
       ボタンに戻る (開いた直後はフォーカスが来るのを 1 秒まで待つ)。下書きが残っている間はバーのまま。開いた空のバーは「戻る」でも
       ボタンに戻る (フォーカスが来る前の「戻る」で画面が閉じないように)。
     * `ButtonOpensFullScreen`: 押すとフル画面 (`ComposerScreen`)。下書きが残っていればボタンに印 (`Badge`)。
-    * 返信・引用 (`QuickPostBarState.requestInput`) の行き先も合わせる (`inputHandler` を host が差し替える: バーを開いてから
-      フォーカス / フル画面)。フォーカスの依頼は `Channel` (CONFLATED) なので、バーが出る前に来た分も出たときに受け取る。
+    * 返信・引用 (`QuickPostBarState.requestInput`) の行き先も合わせる (バーを開いてからフォーカス / フル画面)。`requestInput` は依頼を
+      `Channel` に流すだけで、host (`ComposerEntryState`) が受けてモードに合わせて振り分ける。本文欄へのフォーカスの依頼は別の `Channel`
+      (どちらも CONFLATED) なので、バーが出る前に来た分も出たときに受け取る。
+    * モードの状態と段取り (バーを出すか・ボタンを出すか・書き始めの行き先・開いたバーを閉じる・「戻る」) は `ComposerEntryState`
+      (`ComposerEntry.kt`、`rememberComposerEntryState`) にまとめ、`QuickComposerHost` はレイアウトだけを持つ。
     * バーを出していない間は下の覆い (`blockPointerInput`) を置かない。一覧の下端の余白は出しているもの (ボタン) の高さ。
 * **下書きの共有**: 書きかけの投稿は `ComposerSession` (入力 `ComposerState`・添付のアップロード・送信・上限・アカウント・絵文字)。
   `DraftStore` (`AccountUiContext.draftStore`) がアカウントごとに 1 つ持ち、バー・フル画面・単独の投稿画面が同じものを使う。
@@ -1626,7 +1629,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   ```
   `scenario` 無しなら一覧。シナリオ: animated-emoji / animated-avatars / emoji-stress / emoji-picker /
   picker-sheets (投稿欄の絵文字ピッカー・埋め込みの Photo Picker のシートをボタンで開く。選んだ数を出すだけ) / profile / post-variety (︙でポストのメニューも開ける。長文 + 添付・CW + 閲覧注意の添付も入っている) /
-  reply (返信先の 2 つの表示。データは post-variety を使い回す) / quick-post-bar (クイック投稿バーを一覧の上に浮かべる。本物と同じ `QuickComposerHost` で組む。ピルを引き上げるとフルの投稿画面。`@al` 等でメンションの補完が一覧のポストの投稿者から出る (0.3 秒待たせる)。下書きは本物の `ComposerSession` (ギャラリーのアカウント `rememberGalleryAccount`) だがサーバは `.invalid` で、アイコンは取得前のプレースホルダ・送信は失敗する) / follow-request (フォローリクエストのカード。押すと 2 秒送信中になって消える) / account-reactions (通知のまとめの中身。データは profile を
+  reply (返信先の 2 つの表示。データは post-variety を使い回す) / quick-post-bar (クイック投稿バーを一覧の上に浮かべる。本物と同じ `QuickComposerHost` で組む。ピルを引き上げるとフルの投稿画面。返信ボタンで返信を書き始められる (投稿の入口の設定ごとの行き先の確認用)。`@al` 等でメンションの補完が一覧のポストの投稿者から出る (0.3 秒待たせる)。下書きは本物の `ComposerSession` (ギャラリーのアカウント `rememberGalleryAccount`) だがサーバは `.invalid` で、アイコンは取得前のプレースホルダ・送信は失敗する) / follow-request (フォローリクエストのカード。押すと 2 秒送信中になって消える) / account-reactions (通知のまとめの中身。データは profile を
   使い回し、`AccountReactionsContent` を骨組みごと出す) / my-profile・other-profile (タブ付きのプロフィールを `ProfileContent` で骨組みごと出す。自分なら Favourites・Bookmarks のタブが出る。そのデータは post-variety。my-profile は Edit profile で編集もでき、原文の読み込みは 0.6 秒・保存は 2 秒待ってから表示に当てるだけ)。 / timeline-settings (設定のトップと、そこから開く Timelines / Posting / Post menu のページ。Post menu は本物の端末共通の設定に書くので、ポストのメニューの項目を変えて post-variety の︙で確かめられる。Timelines・Posting はギャラリーのアカウント (`rememberGalleryAccount`、`AccountKey("gallery")`・`.invalid`。ファイルは次の起動で消える) の設定。Posting の既定の言語は同じプロセスの quick-post-bar の投稿画面に効く) /
   post-detail (ポスト詳細の本体を
   `reactionDetail` で並べる。アイコンでの操作は手元だけで反映、件数のタップで `PostReactionsContent` に切り替わる。データは post-variety。

@@ -153,7 +153,7 @@ fun QuickPostBar(
     val replyTarget = composer.inReplyTo
     val quoteTarget = composer.quote
     LaunchedEffect(barState) {
-        for (request in barState.requests) {
+        for (request in barState.focusRequests) {
             focusRequester.requestFocus()
             keyboard?.show()
         }
@@ -323,25 +323,25 @@ fun QuickPostBar(
 /** [QuickPostBar] を外から操作する。[rememberQuickPostBarState] で作る。 */
 @Stable
 class QuickPostBarState {
+    /**
+     * 書き始めの依頼 ([requestInput])。[QuickComposerHost] が受けて、投稿の入口の設定に合わせてバーへのフォーカス / バーを
+     * 開く / フル画面へ送る ([ComposerEntryState.startInput])。
+     */
+    internal val inputRequests = Channel<Unit>(Channel.CONFLATED)
+
     /** 本文欄へのフォーカスの依頼。バーがまだ出ていない (投稿ボタンから開く途中) 間に来た分も、出たときに受け取る。 */
-    internal val requests = Channel<Unit>(Channel.CONFLATED)
+    internal val focusRequests = Channel<Unit>(Channel.CONFLATED)
 
     /** 本文欄にフォーカスがあるか ([QuickPostBar] が書く)。 */
     internal var focused by mutableStateOf(false)
 
-    /**
-     * [requestInput] の行き先を差し替える ([QuickComposerHost] が投稿ボタンのときに使う: バーを開いてから / フル画面を開く)。
-     * `null` ならバーにフォーカスする。
-     */
-    internal var inputHandler: (() -> Unit)? = null
-
     /** 書き始める (返信ボタンを押したとき等)。ふつうは本文欄にフォーカスしてキーボードを出す。 */
     fun requestInput() {
-        inputHandler?.invoke() ?: focusText()
+        inputRequests.trySend(Unit)
     }
 
     internal fun focusText() {
-        requests.trySend(Unit)
+        focusRequests.trySend(Unit)
     }
 }
 

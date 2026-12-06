@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.LocalTextStyle
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import es.aria_on_the_planet.quasar.R
 import es.aria_on_the_planet.quasar.domain.model.ComposeLimits
 import es.aria_on_the_planet.quasar.domain.model.PollDraft
+import es.aria_on_the_planet.quasar.ui.component.text.withContentDirection
 import es.aria_on_the_planet.quasar.ui.theme.QuasarTheme
 import kotlin.time.Duration
 
@@ -112,6 +114,7 @@ private fun PollOptionField(
     OutlinedTextField(
         state = state,
         modifier = Modifier.fillMaxWidth(),
+        textStyle = LocalTextStyle.current.withContentDirection(),
         placeholder = { Text(stringResource(R.string.composer_poll_option, index + 1)) },
         lineLimits = TextFieldLineLimits.SingleLine,
         shape = RoundedCornerShape(12.dp),

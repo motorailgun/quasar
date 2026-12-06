@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import es.aria_on_the_planet.quasar.R
 import es.aria_on_the_planet.quasar.domain.model.User
+import es.aria_on_the_planet.quasar.ui.component.text.bidiIsolated
 import es.aria_on_the_planet.quasar.ui.component.user.UserIcon
 import es.aria_on_the_planet.quasar.ui.component.text.EmojiText
 import es.aria_on_the_planet.quasar.ui.component.user.avatarShape
@@ -56,13 +57,14 @@ fun FollowersYouFollow(users: List<User>, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            contentDirection = false,
         )
     }
 }
 
 @Composable
 private fun followedByText(users: List<User>): String {
-    val names = users.take(MaxNames).map { it.nameOrAcct }
+    val names = users.take(MaxNames).map { it.nameOrAcct.bidiIsolated() }
     val others = users.size - names.size
     return when {
         others > 0 -> pluralStringResource(R.plurals.profile_followed_by_others, others, names[0], names[1], others)

@@ -60,6 +60,7 @@ import es.aria_on_the_planet.quasar.ui.component.scaffold.backIcon
 import es.aria_on_the_planet.quasar.ui.component.scaffold.backLabel
 import es.aria_on_the_planet.quasar.ui.component.tabs.ConnectedTab
 import es.aria_on_the_planet.quasar.ui.component.tabs.ConnectedTabRow
+import es.aria_on_the_planet.quasar.ui.component.text.withContentDirection
 import es.aria_on_the_planet.quasar.ui.component.user.UserFeedList
 import es.aria_on_the_planet.quasar.ui.feed.FeedState
 import es.aria_on_the_planet.quasar.ui.feed.PostFeedState
@@ -119,7 +120,7 @@ fun SearchScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(focusRequester),
-                        textStyle = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        textStyle = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface).withContentDirection(),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         lineLimits = TextFieldLineLimits.SingleLine,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),

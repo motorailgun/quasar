@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import es.aria_on_the_planet.quasar.R
 import es.aria_on_the_planet.quasar.domain.model.DraftAttachment
 import es.aria_on_the_planet.quasar.ui.component.image.LocalImage
+import es.aria_on_the_planet.quasar.ui.component.text.withContentDirection
 
 /**
  * 添付メディアの代替テキストを編集するダイアログ。上にメディア全体 (クロップせず縦横比のまま)、下に入力欄 (残り文字数付き)。
@@ -64,6 +66,7 @@ fun AttachmentDescriptionDialog(
                 OutlinedTextField(
                     state = text,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp).focusRequester(focusRequester),
+                    textStyle = LocalTextStyle.current.withContentDirection(),
                     placeholder = { Text(stringResource(R.string.composer_media_description_hint)) },
                     lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
                     isError = length > maxLength,

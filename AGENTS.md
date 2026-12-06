@@ -409,6 +409,13 @@ loaded / nextMaxId) と `refresh()` / `loadMore()` / `updateItems()` をまと�
     で渡すポストの言語)。文字のロケール (`TextStyle.localeList`、`withContentLanguage`、`ContentLanguageTest`) にして、漢字を
     その言語の字形で出す (端末の言語に日本語が無いと、言語の無い日本語のポストは中国語の簡体字の字形になる)。ポストの中身を
     出す所 (`PostBody` / `QuotedPost` / `PostExcerpt` / `PollView` / 編集履歴) は必ず渡す。ギャラリーの post-variety の末尾で見比べられる。
+  * 段落の向き (右から左 / 左から右) は中身から決める (`contentDirection = true` が既定 → `withContentDirection`、
+    `TextDirection.Content`)。Compose の文字は `textDirection` が未指定だと画面のレイアウトの向きで組むので、指定しないと
+    アラビア語等のポストが左寄せになり、文末の句読点が逆側に付く。**UI の文に名前を差し込んだもの** (通知の文・「〇〇 boosted」・
+    followers you follow・フォローリクエストのカード) は `contentDirection = false` (名前が右から左の文字だと文全体が右から左になる)。
+    そのうえで差し込む名前は `bidiIsolated()` (FSI … PDI、UAX #9 の分離。Android の `BidiFormatter.unicodeWrap` と同じ考え方) で囲む
+    (段落は UI の言語の向きのまま、名前の中は名前の向き。名前の直後の記号・数字が名前の側に並び替わらない)。HTML ならエスケープの後・`<b>` の内側。
+    ユーザーが打つ入力欄 (投稿欄・CW・投票の選択肢・代替テキスト・プロフィール・検索) も `textStyle` に `withContentDirection()`。
   * 絵文字の高さは文字スタイルの行の高さ (`lineHeight`、未指定なら 1.2em) に合わせ、幅は画像の縦横比から決める
     (横長の絵文字は横長に表示)。API はサイズを返さないため、画像読み込み時に `EmojiAspectRatios` (URL ごとの
     アプリ全体キャッシュ) へ記録し、記録されると再レイアウトする。未読み込みの間は正方形。比率は 1/4〜8 に丸める。

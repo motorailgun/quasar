@@ -41,6 +41,8 @@ import es.aria_on_the_planet.quasar.ui.component.image.RemoteImage
  * @param diffFrom 前の版の文字列 ([text] と同じ形式)。渡すと前の版との差分 (単語単位) を [diffStyles] で書き込む
  *   (足された所・消された所の両方を出す。[withDiffFrom])。編集履歴用。[emojis] には両方の版の絵文字を渡す。
  * @param language 中身の言語 (ポストの `language` 等)。文字のロケールにして、漢字をその言語の字形で出す ([withContentLanguage])。
+ * @param contentDirection `true` (既定) なら段落の向きを中身から決める ([withContentDirection]。アラビア語等は右から左で右寄せ)。
+ *   UI の文に名前を差し込んだもの (通知の文・「〇〇 boosted」等) は `false` にして画面の向きで組む。
  */
 @Composable
 fun EmojiText(
@@ -58,8 +60,11 @@ fun EmojiText(
     diffFrom: String? = null,
     diffStyles: TextDiffStyles? = if (diffFrom != null) textDiffStyles() else null,
     language: String? = null,
+    contentDirection: Boolean = true,
 ) {
-    val textStyle = remember(style, language) { style.withContentLanguage(language) }
+    val textStyle = remember(style, language, contentDirection) {
+        style.withContentLanguage(language).let { if (contentDirection) it.withContentDirection() else it }
+    }
     val linkColor = MaterialTheme.colorScheme.primary
     // ラムダは毎回変わりうるので、変換をやり直さないよう最新の値を参照する固定のリスナーにする
     val currentOnLinkClick by rememberUpdatedState(onLinkClick)

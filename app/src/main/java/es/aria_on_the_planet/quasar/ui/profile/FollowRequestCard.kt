@@ -32,6 +32,7 @@ import es.aria_on_the_planet.quasar.R
 import es.aria_on_the_planet.quasar.domain.model.User
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import es.aria_on_the_planet.quasar.ui.component.text.EmojiText
+import es.aria_on_the_planet.quasar.ui.component.text.bidiIsolated
 
 /**
  * 相手から自分へのフォローリクエスト (Discord のプロフィールの「〇〇 sent you a friend request」と同じ形)。
@@ -55,12 +56,13 @@ fun FollowRequestCard(
             Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val name = "<b>${TextUtils.htmlEncode(user.nameOrAcct)}</b>"
+            val name = "<b>${TextUtils.htmlEncode(user.nameOrAcct).bidiIsolated()}</b>"
             EmojiText(
                 text = stringResource(R.string.profile_follow_request_message, name),
                 emojis = user.emojis,
                 isHtml = true,
                 style = MaterialTheme.typography.bodyMedium,
+                contentDirection = false,
             )
             val idle = answering == null
             val acceptInteraction = remember { MutableInteractionSource() }

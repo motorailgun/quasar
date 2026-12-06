@@ -1,5 +1,6 @@
 package es.aria_on_the_planet.quasar.ui.component.post
 
+import es.aria_on_the_planet.quasar.ui.component.text.bidiIsolated
 import es.aria_on_the_planet.quasar.ui.theme.DisabledContentAlpha
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedContent
@@ -290,7 +291,7 @@ private fun RowScope.AuthorNameAndTime(post: Post, onAuthorClick: () -> Unit) {
 
 @Composable
 internal fun BoostedByLabel(booster: User, modifier: Modifier = Modifier) {
-    PostLabel(Symbols.Outlined.Repeat, stringResource(R.string.post_boosted_by, booster.nameOrAcct), modifier, booster.emojis)
+    PostLabel(Symbols.Outlined.Repeat, stringResource(R.string.post_boosted_by, booster.nameOrAcct.bidiIsolated()), modifier, booster.emojis)
 }
 
 @Composable
@@ -309,7 +310,15 @@ private fun PostLabel(icon: ImageVector, text: String, modifier: Modifier = Modi
         if (emojis.isEmpty()) {
             Text(text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
         } else {
-            EmojiText(text, emojis, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            EmojiText(
+                text,
+                emojis,
+                style = style,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                contentDirection = false,
+            )
         }
     }
 }

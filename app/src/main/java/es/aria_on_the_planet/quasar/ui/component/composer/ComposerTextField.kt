@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import es.aria_on_the_planet.quasar.R
+import es.aria_on_the_planet.quasar.ui.component.text.withContentDirection
 import es.aria_on_the_planet.quasar.ui.theme.QuasarTheme
 
 /**
@@ -53,7 +54,8 @@ fun ComposerTextField(
         state = state,
         modifier = modifier.fillMaxWidth().heightIn(min = minHeight),
         enabled = enabled,
-        textStyle = textStyle.copy(color = color),
+        // アラビア語等は右から左で打てるよう、段落の向きは中身から決める (プレースホルダは UI の文なので画面の向き)
+        textStyle = textStyle.copy(color = color).withContentDirection(),
         lineLimits = lineLimits,
         outputTransformation = outputTransformation,
         onTextLayout = onTextLayout,

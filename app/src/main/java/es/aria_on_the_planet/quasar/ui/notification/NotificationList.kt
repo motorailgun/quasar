@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import es.aria_on_the_planet.quasar.ui.component.text.bidiIsolated
 import es.aria_on_the_planet.quasar.ui.component.user.UserName
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -170,8 +171,8 @@ private fun CompactNotification(
 ) {
     val post = group.post
     val first = group.accounts.firstOrNull()
-    // 名前だけ太字にするため HTML で組む (名前はエスケープ済み)
-    val boldName = first?.let { "<b>${TextUtils.htmlEncode(it.nameOrAcct)}</b>" }.orEmpty()
+    // 名前だけ太字にするため HTML で組む (名前はエスケープ済み。右から左の名前でも文の並びが崩れないよう分離する)
+    val boldName = first?.let { "<b>${TextUtils.htmlEncode(it.nameOrAcct).bidiIsolated()}</b>" }.orEmpty()
     CompactRow(
         type = group.type,
         message = group.type.groupMessage(boldName, others = group.count - 1),
@@ -208,7 +209,10 @@ private fun AccountReactionsItem(
     val account = entry.account
     CompactRow(
         type = entry.type,
-        message = entry.type.multiplePostsMessage("<b>${TextUtils.htmlEncode(account.nameOrAcct)}</b>", entry.members.size),
+        message = entry.type.multiplePostsMessage(
+            "<b>${TextUtils.htmlEncode(account.nameOrAcct).bidiIsolated()}</b>",
+            entry.members.size,
+        ),
         latestAt = entry.latestAt,
         emojis = account.emojis,
         post = entry.latestPost,
@@ -262,6 +266,7 @@ private fun CompactRow(
                 emojis = emojis,
                 isHtml = true,
                 style = MaterialTheme.typography.bodyMedium,
+                contentDirection = false,
             )
             if (post != null) {
                 // 対象ポストは補足情報なので控えめに
@@ -311,7 +316,7 @@ private fun MediaThumbnail(media: MediaAttachment, sensitive: Boolean) {
 @Composable
 private fun NotificationHeader(group: NotificationGroup, onUserClick: (User) -> Unit) {
     val account = group.accounts.firstOrNull()
-    val name = account?.nameOrAcct.orEmpty()
+    val name = account?.nameOrAcct?.bidiIsolated().orEmpty()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -335,6 +340,7 @@ private fun NotificationHeader(group: NotificationGroup, onUserClick: (User) -> 
             color = MaterialTheme.colorScheme.tertiary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            contentDirection = false,
             modifier = Modifier
                 .weight(1f)
                 .clickable(enabled = account != null) { account?.let(onUserClick) },

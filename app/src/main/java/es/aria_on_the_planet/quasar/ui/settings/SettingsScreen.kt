@@ -57,8 +57,8 @@ typealias UpdateDeviceSettings = ((DeviceSettings) -> DeviceSettings) -> Unit
 typealias UpdateAccountSettings = ((AccountSettings) -> AccountSettings) -> Unit
 
 /**
- * トップ: 「アカウントの設定」(使っているアカウントのもの) と「アプリの設定」(端末共通) の各ページへの入口 + ログインし直す・
- * ログアウト。
+ * トップ: 「アカウントの設定」(使っているアカウントのもの。末尾にログインし直す・ログアウト) と「アプリの設定」(端末共通) の
+ * 各ページへの入口 + ライセンス。
  * ログアウトは設定に関わらず必ず確認する。
  *
  * @param account 使っているアカウント (`@acct@host`、まだ分からなければサーバのホスト)。見出しとログアウトの補足に出す。
@@ -89,6 +89,20 @@ fun SettingsTopPage(
                     summary = stringResource(R.string.settings_posting_summary),
                     icon = Symbols.Outlined.Edit,
                     onClick = { onNavigate(Route.SettingsPosting) },
+                )
+                // 設定・キャッシュはそのままでトークンだけ取り直す (無効になったとき等。下書きは依存の作り直しで消える)。除くのはログアウトだけ
+                SettingsActionItem(
+                    title = stringResource(R.string.relogin),
+                    summary = stringResource(R.string.relogin_summary),
+                    icon = Symbols.Outlined.Refresh,
+                    onClick = onRelogin,
+                )
+                SettingsActionItem(
+                    title = stringResource(R.string.logout),
+                    summary = account,
+                    icon = Symbols.Outlined.Logout,
+                    destructive = true,
+                    onClick = { confirmLogout = true },
                 )
             }
         }
@@ -126,24 +140,6 @@ fun SettingsTopPage(
                 onClick = { onNavigate(Route.SettingsLicenses) },
             )
         }
-        if (account != null) {
-            SettingsGroup(title = null) {
-                // 設定・キャッシュはそのままでトークンだけ取り直す (無効になったとき等。下書きは依存の作り直しで消える)。除くのはログアウトだけ
-                SettingsActionItem(
-                    title = stringResource(R.string.relogin),
-                    summary = stringResource(R.string.relogin_summary),
-                    icon = Symbols.Outlined.Refresh,
-                    onClick = onRelogin,
-                )
-                SettingsActionItem(
-                    title = stringResource(R.string.logout),
-                    summary = account,
-                    icon = Symbols.Outlined.Logout,
-                    destructive = true,
-                    onClick = { confirmLogout = true },
-                )
-            }
-        }
     }
     if (confirmLogout) {
         ConfirmDialog(
@@ -169,7 +165,7 @@ private val TimelineNavigationChoices = TimelineNavigation.entries
 private val ComposerEntryChoices = ComposerEntry.entries
 private val ThemeModeChoices = ThemeMode.entries
 
-/** 表示: テーマ・UI・文字の倍率・カラムの並べ方・長文の折りたたみ・アイコンの形・ぼかし・アニメーション。 */
+/** 表示: テーマ・UI・文字の倍率・カラムの並べ方・スクロールでタブを隠す・長文の折りたたみ・アイコンの形・ぼかし・アニメーション。 */
 @Composable
 fun DisplaySettingsPage(
     display: DisplaySettings,
@@ -223,6 +219,12 @@ fun DisplaySettingsPage(
                     )
                 },
                 onSelect = { updateDisplay { copy(columnLayout = it) } },
+            )
+            SettingsSwitchItem(
+                title = stringResource(R.string.settings_hide_timeline_tabs),
+                summary = stringResource(R.string.settings_hide_timeline_tabs_summary),
+                checked = display.hideTimelineTabsOnScroll,
+                onCheckedChange = { checked -> updateDisplay { copy(hideTimelineTabsOnScroll = checked) } },
             )
         }
         SettingsGroup(title = stringResource(R.string.settings_posts)) {
@@ -594,7 +596,7 @@ fun ConfirmationSettingsPage(confirmations: Set<ConfirmTarget>, update: UpdateDe
 /**
  * 実験的機能: 試作の機能の入口 + 末尾の注意書き。種類の分からないメディア、端末内の翻訳 (翻訳の入ったビルドだけ)、
  * 埋め込みのメディアのピッカー (使えない端末ではグレーアウト)、タイムラインのタブの位置 (上 / 下のナビゲーションバー。値は
- * [DisplaySettings.timelineNavigation])、スクロールでタイムラインのタブを隠す、投稿ボタンとバー (クイック投稿バー / 右下の投稿ボタン)、ローカルネットワークへのアクセス (Android 17 以上だけ。Android の設定のこのアプリの
+ * [DisplaySettings.timelineNavigation])、投稿ボタンとバー (クイック投稿バー / 右下の投稿ボタン)、ローカルネットワークへのアクセス (Android 17 以上だけ。Android の設定のこのアプリの
  * ページを開く)。
  */
 @Composable
@@ -657,15 +659,6 @@ fun ExperimentalSettingsPage(
                 },
                 onSelect = { navigation -> update { it.copy(display = it.display.copy(timelineNavigation = navigation)) } },
                 icon = Symbols.Outlined.BottomNavigation,
-            )
-            SettingsSwitchItem(
-                title = stringResource(R.string.settings_hide_timeline_tabs),
-                summary = stringResource(R.string.settings_hide_timeline_tabs_summary),
-                checked = settings.display.hideTimelineTabsOnScroll,
-                onCheckedChange = { checked ->
-                    update { it.copy(display = it.display.copy(hideTimelineTabsOnScroll = checked)) }
-                },
-                icon = Symbols.Outlined.VerticalAlignTop,
             )
             SettingsChoiceItem(
                 title = stringResource(R.string.settings_composer_entry),

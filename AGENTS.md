@@ -883,7 +883,7 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
   * アカウントの追加・ログインし直しでは認可の URL に `force_login=true` を付ける (最初のログインでは付けない)。ドキュメントの説明と
     違い、サーバ (3.5 / 4.x) はログインの画面を出さず、同じクライアントのトークンがあるときの自動承認を止めるだけ (Quasar は毎回
     クライアントを登録するので今は効いていない)。別のユーザーで認可するには、認可画面のブラウザ側のログアウトを使ってもらう。
-  * **ログインし直す** (`Route.Relogin`、設定のトップのログアウトの上): 使っているアカウントのサーバで OAuth をやり直し
+  * **ログインし直す** (`Route.Relogin`、設定のトップの「アカウントの設定」のまとまりの末尾、ログアウトの上): 使っているアカウントのサーバで OAuth をやり直し
     (`PendingAuthorization.reloginKey`)、同じキーのままトークン・クライアントを差し替える (設定・キャッシュは残る。古い
     トークンは無効化)。依存 (`AccountUiContext`) は作り直すので、**書きかけの投稿・編集中の投稿・アップロード中の添付は消える**
     (下書きの永続化は TODO。下記「投稿」の「未実装」)。別のアカウント (サーバ・ID が違う) でログインしたら失敗にして保存しているものは触らない。ID の無い (移した)
@@ -908,7 +908,7 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     以前の 1 つのセッションの保存 (`secure` の `session`、さらに前の平文の SharedPreferences `session`) は、最初の起動で使っている
     1 つ目のアカウントに移して消す (`AccountStore.load`。トークンの無い保存 = 最初期の未ログインでの利用の名残はログアウト状態。
     平文の頃のトークンはクライアント情報が無いのでログアウト時に無効化できない)。
-  * ログアウト: 設定画面のトップの末尾 (error 色、補足に `@acct@host`)。対象はその画面のアカウント (= 使っているアカウント)。**設定に関わらず必ず**
+  * ログアウト: 設定画面のトップの「アカウントの設定」のまとまりの末尾 (error 色、補足に `@acct@host`)。対象はその画面のアカウント (= 使っているアカウント)。**設定に関わらず必ず**
     `ConfirmDialog` で確認してから `AccountManager.logout(key)` → `OAuthLogin.logout(key)` (一覧から除いてから `POST /oauth/revoke`。
     失敗はログのみ)。残りのアカウントがあればその先頭に切り替わり、無ければログインの画面。そのアカウントのキャッシュ・
     アカウントごとの設定のファイルは `AccountManager` が閉じてから消す。端末共通の設定は残る。
@@ -980,7 +980,7 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     **2 カラムの間は設定に関わらず上のヘッダ** (見えている 2 つを示せず、詳細のパネルにも覆われるため)。
     ナビゲーションバーは `QuickComposerHost(bottomBar = ...)` に渡し、クイック投稿バーはその上 (キーボードが出ていればキーボードの上。
     ナビゲーションバーはキーボードの裏に隠れる) に乗る。ポスト画面にはナビゲーションバーは出さない。
-  * **スクロールでタブを隠す** (実験的機能。設定の「実験的機能」→「スクロールでタブを隠す」、
+  * **スクロールでタブを隠す** (設定の Display →「レイアウト」→「スクロールでタブを隠す」、
     `DisplaySettings.hideTimelineTabsOnScroll`、既定オフ): タブ (上のヘッダ / 下のナビゲーションバー) を、下へスクロールしている間は
     引っ込め、上へスクロールしたら出す (Chrome・Firefox のアプリのツールバーと同じ)。向きはページャに付けた `NestedScrollConnection`
     の `onPostScroll` (一覧が実際に動いた量。指でも fling でも) の向き (`scrollingDown`)。指を置いたまま小さく上下させただけで
@@ -1476,8 +1476,8 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   半径・濃さは上と共通で、設定画面のスライダーはどちらかがオンなら動かせる)、`emojiAvatarAnimationMaxFps`、
   `columnLayout` (タイムラインのカラムの並べ方: `Auto` (既定。幅 840dp 以上で 2 カラム) / `Single` / `Double`)、
   `timelineNavigation` (タイムラインのタブの位置: `Top` (既定) / `Bottom`。上記「Timeline」。値は表示設定に持つが、設定画面は「実験的機能」のページ)、
-  `hideTimelineTabsOnScroll` (スクロールでタイムラインのタブ (上のヘッダ / 下のナビゲーションバー) を隠す。同じく「実験的機能」のページ)、
-  `composerEntry` (投稿の入口: クイック投稿バー / 投稿ボタン。下記「投稿」。同じく「実験的機能」のページ)、
+  `hideTimelineTabsOnScroll` (スクロールでタイムラインのタブ (上のヘッダ / 下のナビゲーションバー) を隠す。設定画面は Display の「レイアウト」)、
+  `composerEntry` (投稿の入口: クイック投稿バー / 投稿ボタン。下記「投稿」。設定画面は「実験的機能」のページ)、
   `avatarShape` (ユーザーのアイコンの切り取り: `AvatarShape.Circle` (既定) / `RoundedSquare` (角の半径は一辺の 20%))。
   アイコンの形は**必ず `avatarShape()` (`ui/component/user/AvatarShape.kt`) から取る** (`UserIcon` / `ComposerAccountIcon` の既定の
   `shape`)。例外としてクイック投稿バーのアイコンは設定に関わらず円 (`shape = CircleShape`)。背景色で縁取る枠は `avatarShape(ring = 縁の幅)` で角をアイコンと同心にする。
@@ -1505,10 +1505,10 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   (`appliedVisibility`) から変わっていたら (ユーザーが選び直した・返信で狭めた) 触らない。設定を変えたときも同様に追従する。
 * **設定画面** (`Route.Settings` ほか、`Navigator.openSettings()`。入口はタイムラインのドロワー): AOSP
   (Android 16) の設定画面の形。ページ (`Route.Settings` / `SettingsDisplay` / `SettingsAnimation` / `SettingsTimelines` / `SettingsPostMenu` /
-  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、埋め込みピッカーを利用する (スイッチ。使えない端末ではグレーアウト)、タイムラインのタブの位置 (`timelineNavigation`)・スクロールでタブを隠す (`hideTimelineTabsOnScroll`)・投稿ボタンとバー (`composerEntry`)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
+  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、埋め込みピッカーを利用する (スイッチ。使えない端末ではグレーアウト)、タイムラインのタブの位置 (`timelineNavigation`)・投稿ボタンとバー (`composerEntry`)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
   トップは「アカウントの設定 (@acct@host)」(Timelines = 自動更新・通知 API / Posting = 公開範囲・言語・画像の扱い・メンションの候補のアイコン。使っているアカウントの設定を
-  読み書きする。ログアウト中は出さない) と「アプリの設定」(Display / Post menu / Confirmations / 実験的機能。端末共通) に分け、
-  その下にライセンス・ログアウト。ページの中身はエントリの中で読む (`WithDeviceSettings` / `WithAccountSettings`)。
+  読み書きする。末尾にログインし直す・ログアウト。ログアウト中は出さない) と「アプリの設定」(Display / Post menu / Confirmations / 実験的機能。端末共通) に分け、
+  その下にライセンス。ページの中身はエントリの中で読む (`WithDeviceSettings` / `WithAccountSettings`)。
   変更は `SettingsStore.launchUpdate` (ストアのスコープで書くので画面を閉じても止まらない)。
   * 部品 (`ui/component/settings/`): `SettingsScaffold` (`LargeFlexibleTopAppBar` が縮む + 丸い戻るボタン)、`SettingsGroup`
     (見出し + `SegmentedListItem` を 2dp の隙間で並べ、まとまり全体を 24dp の角丸で切る。項目は 4dp の角丸)、

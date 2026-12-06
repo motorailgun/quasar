@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -31,6 +32,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -41,6 +43,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Density
 import es.aria_on_the_planet.quasar.ui.settings.LocalDisplaySettings
 import androidx.compose.ui.layout.onSizeChanged
@@ -60,6 +65,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import es.aria_on_the_planet.quasar.R
+import es.aria_on_the_planet.quasar.domain.model.settings.TimelineNavigation
 import es.aria_on_the_planet.quasar.ui.navigation.LocalNavigator
 import es.aria_on_the_planet.quasar.domain.model.Post
 import es.aria_on_the_planet.quasar.domain.model.User
@@ -71,7 +77,10 @@ import es.aria_on_the_planet.quasar.ui.composer.QuickComposerHost
 import es.aria_on_the_planet.quasar.ui.composer.rememberQuickPostBarState
 import es.aria_on_the_planet.quasar.ui.component.post.PostCallbacks
 import es.aria_on_the_planet.quasar.ui.component.post.rememberPostActionHandler
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import es.aria_on_the_planet.quasar.ui.component.list.LoadErrorMessage
@@ -82,6 +91,7 @@ fun TimelineScreen(
     viewModel: TimelineViewModel,
     drafts: DraftStore,
     accounts: DrawerAccounts? = null,
+    showHomeRequests: Flow<Unit> = emptyFlow(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -114,6 +124,23 @@ fun TimelineScreen(
     val columnCount = ColumnType.entries.size
     // 見えているカラムの左端。2 カラムでは末尾のページは左端に来ない
     fun startOf(page: Int) = page.coerceAtMost(columnCount - visibleColumns)
+    // カラムの切り替えを画面下のナビゲーションバーに置くか (設定)。2 カラムの間は見えている 2 つを示せず、詳細のパネルにも
+    // 覆われるので上のヘッダのまま
+    val bottomNavigation = visibleColumns == 1 &&
+        LocalDisplaySettings.current.timelineNavigation == TimelineNavigation.Bottom
+
+    // タブ (ヘッダ / ナビゲーションバー) でカラムを選んだとき。見えているカラムならその一覧を先頭へ、そうでなければ
+    // ずらす量が最小の位置へ移る
+    val selectColumn: (ColumnType) -> Unit = { column ->
+        val current = startOf(pagerState.currentPage)
+        val start = startColumnFor(column.ordinal, current, visibleColumns, columnCount)
+        if (start == current && !pagerState.isScrollInProgress) {
+            scope.launch { listStates.getValue(column).scrollToTop() }
+        } else {
+            viewModel.select(ColumnType.entries[start])
+            scope.launch { pagerState.animateScrollToPage(start, animationSpec = pageSpring) }
+        }
+    }
 
     // スワイプで切り替わったら選択に反映する (ボタンで選んだときは先に select 済み)。1 ⇔ 2 カラムの切り替えでも追従する
     LaunchedEffect(pagerState, visibleColumns) {
@@ -140,6 +167,51 @@ fun TimelineScreen(
     val hazeState = rememberHazeState()
     val barState = rememberQuickPostBarState()
     var headerHeight by remember { mutableStateOf(0.dp) }
+    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // 各カラムの一覧が先頭付近 ([HeaderScrollThreshold] より上) にいるか。タブを下に置くときの ≡・スクロールで隠すヘッダの
+    // 出し入れに使う。閾値をまたいだときだけ変わる (スクロールのたびに組み立て直さない)
+    val headerThresholdPx = with(density) { HeaderScrollThreshold.roundToPx() }
+    val nearTop = ColumnType.entries.associateWith { column ->
+        val listState = listStates.getValue(column)
+        remember(listState, headerThresholdPx) {
+            derivedStateOf {
+                // 2 件目以降が先頭なら 1 件分 (最低でも 1 行のポストの高さ) は過ぎている
+                listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < headerThresholdPx
+            }
+        }
+    }
+    // 一覧が出ていて (読み込み中・失敗・空の表示ではない)、先頭付近にいる / 過ぎているか
+    fun listNearTop(column: ColumnType) = state.feedOf(column).items.isNotEmpty() && nearTop.getValue(column).value
+    fun listScrolledDown(column: ColumnType) = state.feedOf(column).items.isNotEmpty() && !nearTop.getValue(column).value
+    // 一覧を下 (先へ読む向き) へ動かしているか。スクロールで隠すヘッダは、下へ動かしている間は引っ込め、上へ戻したら出す
+    // (Chrome・Firefox のアプリのツールバーと同じ)。ページャの中の一覧の nested scroll (指でも fling でも、実際に動いた量) で拾う。
+    // 指を置いたまま小さく上下させただけで出入りしないよう、今と逆の向きへ続けてヘッダの高さの半分以上動いたら切り替える
+    // (途中で今の向きへ戻ったら数え直す)
+    var scrollingDown by remember { mutableStateOf(false) }
+    // タブ (上のヘッダ / 下のナビゲーションバー) をスクロールで隠しているか (設定)。下へスクロールしている間は隠し、上へ戻したら
+    // 出す (遊びは scrollDirection)。先頭付近 (≡ と同じ閾値) と、一覧が出ていないカラムが見えているときも出す
+    val tabsScrolledAway = LocalDisplaySettings.current.hideTimelineTabsOnScroll && scrollingDown &&
+        (startOf(pagerState.currentPage) until startOf(pagerState.currentPage) + visibleColumns)
+            .all { listScrolledDown(ColumnType.entries[it]) }
+    val scrollDirection = remember(density) {
+        object : NestedScrollConnection {
+            // 今と逆の向きへ続けて動いた量 (px)
+            private var travel = 0f
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                val dy = consumed.y
+                if (dy == 0f) return Offset.Zero
+                // dy < 0 は一覧が下へ動いた (先へ読んだ)
+                val reversing = if (scrollingDown) dy > 0f else dy < 0f
+                travel = if (reversing) travel + abs(dy) else 0f
+                if (travel >= with(density) { headerHeight.toPx() } / 2) {
+                    scrollingDown = !scrollingDown
+                    travel = 0f
+                }
+                return Offset.Zero
+            }
+        }
+    }
     val composer = drafts.current.collectAsStateWithLifecycle().value
     // ドロワーに出すログイン中のアカウント (投稿用に取得しているものを使う)
     val account: User? = composer?.state?.collectAsStateWithLifecycle()?.value?.account
@@ -167,6 +239,14 @@ fun TimelineScreen(
         isBackEnabled = drawerState.targetValue == DrawerValue.Open,
         onBackCompleted = { scope.launch { drawerState.close() } },
     )
+    // ホームの画面のショートカットで開かれた: ドロワーを閉じてホームのカラムへ (一覧の位置はそのまま)
+    LaunchedEffect(showHomeRequests) {
+        showHomeRequests.collect {
+            drawerState.snapTo(DrawerValue.Closed)
+            viewModel.select(ColumnType.Home)
+            pagerState.scrollToPage(startOf(ColumnType.Home.ordinal))
+        }
+    }
     // 開くのはボタンだけ (左右のスワイプはカラムの切り替え)。開いている間はスワイプでも閉じられる
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -213,10 +293,22 @@ fun TimelineScreen(
             snackbarHostState = snackbarHostState,
             barState = barState,
             onMediaClick = navigator::openMedia,
+            bottomBar = if (bottomNavigation) {
+                {
+                    TimelineNavigationBar(
+                        selected = ColumnType.entries[pagerState.targetPage],
+                        hazeState = hazeState,
+                        onSelect = selectColumn,
+                    )
+                }
+            } else {
+                null
+            },
+            bottomBarHidden = bottomNavigation && tabsScrolledAway,
         ) { barSpace ->
             // 一覧の上端はヘッダ (ステータスバーを含む) の分だけ空ける。一覧自体は画面の最上端から描き、スクロールすると
-            // ステータスバーやヘッダの裏に入る
-            val topPadding = headerHeight
+            // ステータスバーやヘッダの裏に入る。タブを下に置くときはステータスバーの分だけ (先頭ではヘッダ (≡) を出さない)
+            val topPadding = if (bottomNavigation) statusBarHeight else headerHeight
             // 一覧の下端はバー (と下の余白・ナビゲーションバー) の分だけ空け、最後の項目がバーに隠れないようにする
             val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + barSpace
             // トップバーは置かず、ヘッダ (アイコン + タブ) を一覧の上に浮かべる
@@ -231,6 +323,7 @@ fun TimelineScreen(
                         // 上下ともヘッダ・バーの後ろまで描き (ぼかしの元)、余白は一覧の contentPadding で取る
                         modifier = Modifier
                             .fillMaxSize()
+                            .nestedScroll(scrollDirection)
                             .surfaceBlurSource(hazeState, LocalSurfaceBlurEnabled.current),
                         key = { ColumnType.entries[it] },
                         // 2 カラムでは 1 ページを幅の半分にして 2 ページを同時に見せる (スワイプでは 1 カラムずつずれる)
@@ -269,18 +362,15 @@ fun TimelineScreen(
                         pagerState = pagerState,
                         visibleColumns = visibleColumns,
                         hazeState = hazeState,
-                        onSelect = { column ->
-                            val current = startOf(pagerState.currentPage)
-                            val start = startColumnFor(column.ordinal, current, visibleColumns, columnCount)
-                            if (start == current && !pagerState.isScrollInProgress) {
-                                // 表示中のカラムのボタンをもう一度押したら先頭へ
-                                scope.launch { listStates.getValue(column).scrollToTop() }
-                            } else {
-                                viewModel.select(ColumnType.entries[start])
-                                scope.launch { pagerState.animateScrollToPage(start, animationSpec = pageSpring) }
-                            }
-                        },
+                        onSelect = selectColumn,
                         onOpenMenu = { scope.launch { drawerState.open() } },
+                        // タブを下に置くときは ≡ だけで、それも表示中のカラムの一覧が先頭にいる間は出さない (一覧は
+                        // ステータスバーのすぐ下から描くので、先頭では ≡ が最初のポストに重なる)
+                        showTabs = !bottomNavigation,
+                        // 隠すのは、タブを下に置いていて、表示中のカラムの一覧が出ていて (読み込み中・失敗・空の表示では
+                        // ドロワーを開く手段が無くなるので出す)、その先頭付近にいるときだけ
+                        menuVisible = !(bottomNavigation && listNearTop(ColumnType.entries[pagerState.currentPage])),
+                        hidden = !bottomNavigation && tabsScrolledAway,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
@@ -373,6 +463,12 @@ private fun ColumnPage(
         }
     }
 }
+
+/**
+ * 一覧をこれだけスクロールしたら、タブを下に置くときは ≡ を出し、スクロールで隠す設定ならヘッダを引っ込める。1 行だけのポスト
+ * (いちばん低いポスト、既定の倍率で約 100dp) の 0.8 個分。
+ */
+private val HeaderScrollThreshold = 80.dp
 
 /** 表示幅を [columns] 等分したページ幅。 */
 private class ColumnsPageSize(private val columns: Int) : PageSize {

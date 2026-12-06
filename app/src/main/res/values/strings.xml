@@ -420,11 +420,21 @@
     <string name="settings_column_layout_auto">Automatic (by screen width)</string>
     <string name="settings_column_layout_single">Single column</string>
     <string name="settings_column_layout_double">Double column</string>
+    <string name="settings_timeline_navigation">Timeline navigation</string>
+    <string name="settings_timeline_navigation_top">Header</string>
+    <string name="settings_timeline_navigation_bottom">Bottom navigation bar</string>
+    <string name="settings_timeline_navigation_bottom_summary">Ignored in tablet mode</string>
+    <string name="settings_hide_timeline_tabs">Hide tabs on scroll</string>
+    <string name="settings_hide_timeline_tabs_summary">Slide the timeline navigation away while scrolling down</string>
+    <string name="settings_composer_entry">Post button and bar</string>
+    <string name="settings_composer_entry_bar">Quick post bar</string>
+    <string name="settings_composer_entry_button_bar">Button (opens the quick post bar)</string>
+    <string name="settings_composer_entry_button_full_screen">Button (opens the full composer)</string>
     <string name="settings_blur">Blur</string>
     <string name="settings_blur_enabled">Blur behind floating bars</string>
     <string name="settings_blur_enabled_summary">Always off while Battery Saver is on</string>
     <string name="settings_menu_blur">Blur behind menus</string>
-    <string name="settings_menu_blur_summary">The ⋮ menu sheets. Always off while Battery Saver is on</string>
+    <string name="settings_menu_blur_summary">The ⋮ menu sheets</string>
     <string name="settings_blur_radius">Blur strength</string>
     <string name="settings_blur_radius_value" translatable="false">%d dp</string>
     <string name="settings_blur_tint">Tint</string>
@@ -498,6 +508,8 @@
     <string name="open_link_retry">Retry</string>
     <string name="open_link_open_in_browser">Open in browser</string>
     <string name="open_link_no_link">There\'s no link to open.</string>
+    <!-- ホームの画面のアカウントのショートカット (ui/shortcut/AccountShortcuts.kt)。ログアウトしたアカウントのものを押したとき -->
+    <string name="shortcut_account_logged_out">This account is logged out.</string>
     <string name="open_link_not_logged_in">Log in to open links in Quasar.</string>
     <!-- ポストの翻訳 (端末内のモデル) -->
     <string name="settings_experimental">Experimental features</string>

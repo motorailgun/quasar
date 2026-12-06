@@ -13,6 +13,8 @@ import es.aria_on_the_planet.quasar.domain.model.settings.AccountSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.AvatarShape
 import es.aria_on_the_planet.quasar.domain.model.settings.ThemeMode
 import es.aria_on_the_planet.quasar.domain.model.settings.ColumnLayout
+import es.aria_on_the_planet.quasar.domain.model.settings.ComposerEntry
+import es.aria_on_the_planet.quasar.domain.model.settings.TimelineNavigation
 import es.aria_on_the_planet.quasar.domain.model.settings.ConfirmTarget
 import es.aria_on_the_planet.quasar.domain.model.settings.DefaultConfirmations
 import es.aria_on_the_planet.quasar.domain.model.settings.DeviceSettings
@@ -50,6 +52,9 @@ class SettingsPreferencesTest {
             authorLineScale = 1.2f,
             avatarShape = AvatarShape.RoundedSquare,
             columnLayout = ColumnLayout.Double,
+            timelineNavigation = TimelineNavigation.Bottom,
+            hideTimelineTabsOnScroll = true,
+            composerEntry = ComposerEntry.ButtonOpensFullScreen,
         ),
         confirmations = setOf(ConfirmTarget.Post, ConfirmTarget.Unboost),
         hiddenPostMenuItems = setOf(PostMenuItem.OpenInBrowser, PostMenuItem.HideBoosts),
@@ -221,6 +226,8 @@ class SettingsPreferencesTest {
             stringPreferencesKey("notification_api") to "Something",
             stringPreferencesKey("avatar_shape") to "Hexagon",
             stringPreferencesKey("theme_mode") to "Sepia",
+            stringPreferencesKey("timeline_navigation") to "Left",
+            stringPreferencesKey("composer_entry") to "Fab",
             stringPreferencesKey("default_visibility") to "Direct",
             stringPreferencesKey("default_language") to "xx-unknown",
             intPreferencesKey("long_post_max_lines") to -3,

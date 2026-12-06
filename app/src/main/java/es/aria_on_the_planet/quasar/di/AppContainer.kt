@@ -42,6 +42,7 @@ import es.aria_on_the_planet.quasar.ui.account.AccountManager
 import es.aria_on_the_planet.quasar.ui.account.AccountUiContext
 import es.aria_on_the_planet.quasar.ui.composer.ComposerSession
 import es.aria_on_the_planet.quasar.ui.composer.EditTarget
+import es.aria_on_the_planet.quasar.ui.shortcut.AccountShortcuts
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -209,6 +210,10 @@ class AppContainer(context: Context) {
         logoutAccount = oauthLogin::logout,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     )
+
+    /** ホームの画面のショートカット (アカウントごとにそのアカウントのホームを開く。最後に使った順の 4 つ)。 */
+    @Suppress("unused")
+    private val accountShortcuts = AccountShortcuts(appContext, accountStore.state, appScope)
 
     /** [account] の投稿欄 1 つ分 ([AccountUiContext.composerSession])。 */
     private fun composerSession(

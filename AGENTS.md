@@ -118,7 +118,8 @@ es.aria_on_the_planet.quasar
     ├── navigation/                 画面遷移 (Route = 画面のキー / Navigator + LocalNavigator = 遷移の口 / QuasarNavHost = NavDisplay と
     │                               各画面の配線 / OverlaySceneStrategy = 重ねて出す画面 / Transitions = 横スライド / PredictiveBackDamping = 予測型「戻る」の動きを抑える)
     ├── settings/                   設定画面 (SettingsScreen = 各ページ) + LocalDisplaySettings
-    ├── timeline/                   タイムライン画面 + ViewModel + ドロワー (TimelineDrawer / DrawerAccounts = アカウントの切り替え)
+    ├── timeline/                   タイムライン画面 + ViewModel + ヘッダ (TimelineHeader) / 下のナビゲーションバー (TimelineNavigationBar) +
+    │                               ドロワー (TimelineDrawer / DrawerAccounts = アカウントの切り替え)
     ├── profile/                    プロフィール (Screen / Header / ActionButton / ViewModel) + 編集 (ProfileEditScreen / ProfileEditor / ProfileEditFields)
     ├── follows/                    フォロー / フォロワー一覧 (Screen / ViewModel)
     ├── mediaviewer/                メディアビューア (Entry / Screen / ViewModel / Args / ページ / DismissibleViewer)
@@ -128,12 +129,14 @@ es.aria_on_the_planet.quasar
     │                               フォローリクエスト (FollowRequestsScreen / ViewModel)
     ├── post/                       ポスト詳細 (Screen / ViewModel / ReplyList) / 編集履歴の版 (PostHistoryScreen / ViewModel)
     ├── composer/                   投稿 (ComposerSession / DraftStore / ComposerScreen / QuickPostBar /
-    │                               QuickComposerHost / AttachmentUploads / MediaPickerHost)
+    │                               QuickComposerHost / ComposerEntry = バー / 投稿ボタンの状態 / AttachmentUploads / MediaPickerHost)
     ├── translation/                ポストの訳の状態 (PostTranslationStore。アプリ全体で 1 つ、LocalPostTranslations) / 言語の表示名
     ├── reactions/                  通知のユーザー単位のまとめの中身 (AccountReactionsScreen / ViewModel) /
     │                               ポストをブースト・お気に入りにしたユーザーの一覧 (PostReactionsScreen / ViewModel)
     ├── share/                      他アプリからの共有 (ShareActivity / ShareViewModel / SharedContent = intent の解釈)
-    └── openlink/                   共有された URL を開く (OpenLink = intent・文字列の解釈 / OpenLinkScreen / ViewModel)
+    ├── openlink/                   共有された URL を開く (OpenLink = intent・文字列の解釈 / OpenLinkScreen / ViewModel)
+    └── shortcut/                   ホームの画面のショートカット (AccountShortcuts = アカウントごとにそのホームを開く動的ショートカット /
+                                    ShortcutIcons = アイコンを Compose の外で描く)
 ```
 
 レイヤ依存は `ui → domain ← data` の一方向。UI は DTO を直接触らない。
@@ -166,7 +169,8 @@ assets/gallery/                     固定データ (API と同じ形の JSON + 
 * アカウントの保存は `AccountStore` (`data/account/`): SecureStorage の 1 項目 (`accounts`) に `StoredAccount` の一覧 (キー・サーバ・
   トークン・クライアント・`accountId`・表示用の情報 `StoredProfile`) と使っているアカウントのキー。`AccountKey` は端末で振る UUID
   (String の value class。`hashCode` がプロセスをまたいで変わらない) で、アカウントごとのファイルの名前にも使う。変更は純粋関数
-  (`StoredAccounts.withLogin` / `without` / `withActive` / `withProfile`、`AccountStoreTest`)。ログインで足して使うアカウントにする・
+  (`StoredAccounts.withLogin` / `without` / `withActive` / `withProfile`、`AccountStoreTest`)。最後に使った順のキー (`recentKeys`、
+  最大 4 つ。使うアカウントになるたびに先頭へ) も同じ項目に持つ (下記「ホームの画面のショートカット」)。ログインで足して使うアカウントにする・
   切り替え (`setActive`)・ログアウトで除く (使っていたら残りの先頭に切り替わる)。表示用の情報・`accountId` は `fetchMe` (`myAccount`)
   の結果で埋める (開いたら必ず `fetchMe` を呼ぶ)。**同じアカウント (サーバ + ID) を 2 つ保存しない** (下記「Login」。ID の無い
   アカウントは以前の保存から移したものだけ)。
@@ -879,7 +883,7 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
   * アカウントの追加・ログインし直しでは認可の URL に `force_login=true` を付ける (最初のログインでは付けない)。ドキュメントの説明と
     違い、サーバ (3.5 / 4.x) はログインの画面を出さず、同じクライアントのトークンがあるときの自動承認を止めるだけ (Quasar は毎回
     クライアントを登録するので今は効いていない)。別のユーザーで認可するには、認可画面のブラウザ側のログアウトを使ってもらう。
-  * **ログインし直す** (`Route.Relogin`、設定のトップのログアウトの上): 使っているアカウントのサーバで OAuth をやり直し
+  * **ログインし直す** (`Route.Relogin`、設定のトップの「アカウントの設定」のまとまりの末尾、ログアウトの上): 使っているアカウントのサーバで OAuth をやり直し
     (`PendingAuthorization.reloginKey`)、同じキーのままトークン・クライアントを差し替える (設定・キャッシュは残る。古い
     トークンは無効化)。依存 (`AccountUiContext`) は作り直すので、**書きかけの投稿・編集中の投稿・アップロード中の添付は消える**
     (下書きの永続化は TODO。下記「投稿」の「未実装」)。別のアカウント (サーバ・ID が違う) でログインしたら失敗にして保存しているものは触らない。ID の無い (移した)
@@ -904,7 +908,7 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     以前の 1 つのセッションの保存 (`secure` の `session`、さらに前の平文の SharedPreferences `session`) は、最初の起動で使っている
     1 つ目のアカウントに移して消す (`AccountStore.load`。トークンの無い保存 = 最初期の未ログインでの利用の名残はログアウト状態。
     平文の頃のトークンはクライアント情報が無いのでログアウト時に無効化できない)。
-  * ログアウト: 設定画面のトップの末尾 (error 色、補足に `@acct@host`)。対象はその画面のアカウント (= 使っているアカウント)。**設定に関わらず必ず**
+  * ログアウト: 設定画面のトップの「アカウントの設定」のまとまりの末尾 (error 色、補足に `@acct@host`)。対象はその画面のアカウント (= 使っているアカウント)。**設定に関わらず必ず**
     `ConfirmDialog` で確認してから `AccountManager.logout(key)` → `OAuthLogin.logout(key)` (一覧から除いてから `POST /oauth/revoke`。
     失敗はログのみ)。残りのアカウントがあればその先頭に切り替わり、無ければログインの画面。そのアカウントのキャッシュ・
     アカウントごとの設定のファイルは `AccountManager` が閉じてから消す。端末共通の設定は残る。
@@ -966,6 +970,28 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     形の変わらないカプセルを 1 枚敷く (クイック投稿バーと同じ `hazeState`。`backgroundColor` 必須は同様)。
     未選択のボタンは透明 (カプセルが見える)、選択中は primary で塗る。表示中のカラムのボタンをもう一度押すと一覧の先頭へ
     スクロールする (`LazyListState.scrollToTop`、`ui/component/list/`。遠いときは 10 件目まで飛んでから動かす)。
+  * **タブを下に置く** (実験的機能。設定の「実験的機能」→「タイムラインのタブの位置」、`DisplaySettings.timelineNavigation`: `Top` (既定) / `Bottom`):
+    `Bottom` ならカラムの切り替えは画面下の `TimelineNavigationBar` (M3 Expressive の `ShortNavigationBar`。選択中は塗りの
+    アイコン、背景はヘッダと同じぼかし (色味は surfaceContainer)、システムのナビゲーションバーの裏まで描く) で、ヘッダは ≡ だけ
+    (`TimelineHeader(showTabs = false)`)。一覧の上端の余白はステータスバーの分だけで、表示中のカラムの一覧が先頭付近にいる間は ≡ も
+    出さない (`menuVisible`。先頭では ≡ が最初のポストに重なるため)。`HeaderScrollThreshold` (80dp = 1 行だけのポストの
+    0.8 個分) スクロールすると拡大 + フェードで出る。一覧が出ていない (読み込み中・失敗・空) カラムでは出す (ドロワーを開く手段が
+    無くなるため)。押したときの動き (表示中なら先頭へ) はヘッダのタブと同じ `selectColumn`。選択の表示は `pagerState.targetPage`。
+    **2 カラムの間は設定に関わらず上のヘッダ** (見えている 2 つを示せず、詳細のパネルにも覆われるため)。
+    ナビゲーションバーは `QuickComposerHost(bottomBar = ...)` に渡し、クイック投稿バーはその上 (キーボードが出ていればキーボードの上。
+    ナビゲーションバーはキーボードの裏に隠れる) に乗る。ポスト画面にはナビゲーションバーは出さない。
+  * **スクロールでタブを隠す** (設定の Display →「レイアウト」→「スクロールでタブを隠す」、
+    `DisplaySettings.hideTimelineTabsOnScroll`、既定オフ): タブ (上のヘッダ / 下のナビゲーションバー) を、下へスクロールしている間は
+    引っ込め、上へスクロールしたら出す (Chrome・Firefox のアプリのツールバーと同じ)。向きはページャに付けた `NestedScrollConnection`
+    の `onPostScroll` (一覧が実際に動いた量。指でも fling でも) の向き (`scrollingDown`)。指を置いたまま小さく上下させただけで
+    出入りしないよう、今と逆の向きへ続けてヘッダの高さの半分以上動いたら切り替える (途中で今の向きへ戻ったら数え直す)。
+    加えて、見えているカラムのどれかが `HeaderScrollThreshold` より上 (先頭付近) か、一覧が出ていない (読み込み中・失敗・空) なら
+    出す (≡ と同じ条件。`tabsScrolledAway`)。
+    * 上のヘッダ: `TimelineHeader(hidden)` が `graphicsLayer` で自分の高さ分だけ上へずらす。タブを下に置いているときの ≡ には効かない。
+    * 下のナビゲーションバー: `QuickComposerHost(bottomBarHidden)` が自分の高さ分だけ下へずらし、クイック投稿バー (と覆い) もその分
+      下げてシステムのナビゲーションバーの上に乗せる (キーボードが出ていればキーボードの上のまま)。
+    * どちらも motionScheme の spatial の spring で、大きさ・測った高さは変えないので一覧の余白は変わらず一覧も動かない。
+      隠れている間は押せない。
   * 一覧は画面の最上端から描き (edge-to-edge)、上端の余白はヘッダの高さ (ステータスバー込み) を `contentPadding` で取る。
     スクロールするとステータスバー・ヘッダの裏に入る。ステータスバーの部分には読みやすさのため薄いグラデーション
     (`StatusBarScrim`)。PTR のインジケータはヘッダの下から出す。
@@ -987,6 +1013,19 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
   バー + フル画面 + 送信エラーのスナックバーは `QuickComposerHost` にまとめてあり、両画面はそれで一覧を包む
   (一覧は `hazeSource` を付け、下端の余白に引数の `barSpace` を足す)。
   単独の投稿画面 (`Route.Composer`、`Navigator.openComposer()`) はバーの無い画面 (プロフィール・ハッシュタグからの返信) 用。閉じても下書きは残す。
+  * **投稿ボタン (FAB) にする** (実験的機能。設定の「実験的機能」→「投稿ボタンとバー」、`DisplaySettings.composerEntry`: `Bar` (既定) /
+    `ButtonOpensBar` / `ButtonOpensFullScreen`): バーの代わりに右下に M3 Expressive の `FloatingActionButton` (通常の 56dp・鉛筆。画面の端から
+    16dp、`animateFloatingActionButton` で出入り) を出す。`QuickComposerHost` が設定を読むので、タイムラインとポスト画面で同じ。
+    * `ButtonOpensBar`: 押すとバーが開いてフォーカス。下書きが空 (バーと同じ判定。自動で入れた宛先だけも空) でフォーカスが外れたら
+      ボタンに戻る (開いた直後はフォーカスが来るのを 1 秒まで待つ)。下書きが残っている間はバーのまま。開いた空のバーは「戻る」でも
+      ボタンに戻る (フォーカスが来る前の「戻る」で画面が閉じないように)。
+    * `ButtonOpensFullScreen`: 押すとフル画面 (`ComposerScreen`)。下書きが残っていればボタンに印 (`Badge`)。
+    * 返信・引用 (`QuickPostBarState.requestInput`) の行き先も合わせる (バーを開いてからフォーカス / フル画面)。`requestInput` は依頼を
+      `Channel` に流すだけで、host (`ComposerEntryState`) が受けてモードに合わせて振り分ける。本文欄へのフォーカスの依頼は別の `Channel`
+      (どちらも CONFLATED) なので、バーが出る前に来た分も出たときに受け取る。
+    * モードの状態と段取り (バーを出すか・ボタンを出すか・書き始めの行き先・開いたバーを閉じる・「戻る」) は `ComposerEntryState`
+      (`ComposerEntry.kt`、`rememberComposerEntryState`) にまとめ、`QuickComposerHost` はレイアウトだけを持つ。
+    * バーを出していない間は下の覆い (`blockPointerInput`) を置かない。一覧の下端の余白は出しているもの (ボタン) の高さ。
 * **下書きの共有**: 書きかけの投稿は `ComposerSession` (入力 `ComposerState`・添付のアップロード・送信・上限・アカウント・絵文字)。
   `DraftStore` (`AccountUiContext.draftStore`) がアカウントごとに 1 つ持ち、バー・フル画面・単独の投稿画面が同じものを使う。
   例外として、詳細のパネル (タブレット表示) の中の画面は別の `AccountUiContext.panelDraftStore` を使う (`LocalInDetailPanel` で
@@ -1008,6 +1047,8 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
   * 入力していない間はバー全体がタップ領域 (どこを押しても本文にフォーカスしてキーボードを出す)。ボタンが受けたタップは
     ボタン優先、押せないもの (空の送信ボタン等)・アイコン・ピルのタップはバー全体に回る。ピルはドラッグのみ。
   * 一覧はバーの後ろまで描き (ぼかしの元)、下端の余白は `contentPadding` (ナビゲーションバー + バーの高さ + 余白) で取る。
+    `bottomBar` (タイムラインのタブを下に置いたときのナビゲーションバー) があれば、バーと覆いはその上に乗り、`content` に渡す
+    余白にもその高さ (システムのナビゲーションバーを除く) を足す。
     バーはキーボードの上に乗る (`WindowInsets.ime ∪ navigationBars`)。スナックバーはバーの上。
   * バーの下 (余白・ナビゲーションバー) と左右の余白は一覧が透けて見えるが、タップ・スクロールを受けて捨てる
     (`QuickComposerHost` の `blockPointerInput`。指が少しずれただけで後ろのポストが開くのを防ぐ)。バーより上は覆わない。
@@ -1229,6 +1270,26 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     `Route.Hashtag` に置き換える (すぐ下が同じ画面なら外すだけ)。見つからない・失敗はその画面で理由 + ブラウザで開く (+ 再試行。401 / 403 なら「ログインし直す」も)。
   * MainActivity → `QuasarNavHost(externalLinks)` は Channel (画面ができる前に受けた分も溜まる)。未ログインなら Toast。
   * 確認: `adb shell "am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://...' -n <pkg>/es.aria_on_the_planet.quasar.OpenLink"`。
+* **ホームの画面のショートカット** (`ui/shortcut/`): アプリのアイコンの長押しに、ログインしているアカウントごとに「そのアカウントで
+  ホームを開く」を出す (動的ショートカット。`ShortcutManagerCompat`、依存は core-ktx のみ)。
+  * 出すのは `StoredAccounts.shortcutAccounts()`: 最後に使った順 (`recentKeys`) の最大 4 つ (足りなければ使っているアカウント → 一覧の順)。
+    名前は短い方が表示名 (`:shortcode:` を除く。`shortcutName`、`AccountShortcutsTest`)、長い方が `@user@host` (同じ人の複数の
+    アカウントは表示名が同じことが多い)。ID は `account-home:<AccountKey>`。
+  * アイコンはアカウントのアイコン (`avatar_static`) を adaptive icon の見える範囲 (108dp の中央 72dp) いっぱいに、端末の dynamic color
+    (`dynamicLightColorScheme`) の primaryContainer の面に載せたもの。読めなければ `Symbols.Filled.Person` を onPrimaryContainer で描く
+    (`ImageVector` を `toPath()` で `android.graphics.Canvas` に描く `drawImageVector`。Compose の外で動く)。画像は `loadImageBitmap`
+    (`ui/component/image/`。Coil はここだけ)。システムは渡した Bitmap を持ち続けるので、壁紙の色の変化に追従するよう**前面に来るたび**
+    (`ProcessLifecycleOwner` の onStart) と一覧・表示用の情報が変わったときに `setDynamicShortcuts` で出し直す (前面ではレート制限に掛からない)。
+  * `setActivity(MainActivity)` を明示する (debug ではギャラリーもランチャーに出るので、付けないとギャラリーのアイコンに付く)。
+  * ホームの画面に置いた (pin した) もの: ログインしたままなら名前・アイコンを `updateShortcuts` で合わせ、ログアウトしたら
+    `disableShortcuts` (押すと「このアカウントはログアウトしています。」)。キーは使い回さないので戻すことは無い。
+  * 押すと MainActivity (singleTask) の `onNewIntent` に `ActionOpenAccountHome` + キーが届く: `AccountManager.switchTo` で切り替え
+    (画面はタイムラインのホームから作り直される)、使っているアカウントなら `QuasarNavHost(homeRequests)` がバックスタックを `[Timeline]`
+    に戻し、`TimelineScreen(showHomeRequests)` がドロワーを閉じてホームのカラムへ (一覧の位置はそのまま)。無いキーなら Toast。
+    MainActivity は exported なので他のアプリも同じ intent を投げられるが、できるのは切り替えとホームを開くことだけ (キーは端末内の UUID)。
+  * 確認: `adb shell cmd shortcut get-shortcuts --flags 15 <pkg>` (出ている内容・pin・無効化)、押したときの動きは
+    `adb shell am start -f 0x10000000 -a es.aria_on_the_planet.quasar.action.OPEN_ACCOUNT_HOME -n <pkg>/es.aria_on_the_planet.quasar.MainActivity --es es.aria_on_the_planet.quasar.extra.ACCOUNT_KEY <キー>`。
+  * 未実装: 投稿・検索等の操作のショートカット、ランチャーのテーマのアイコン (モノクロ) への対応の確認。
 * **未実装**: 下書き保存 (TODO: 永続化して、ログインし直し・プロセスの終了をまたいで残す。今はどちらでも消える)、
   ハッシュタグの補完、
   最後に選んだ言語を覚えること (今は下書きごとに設定の既定の言語から)、予約投稿。
@@ -1414,6 +1475,9 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   `surfaceBlurTintAlpha` (同じぼかしの半径と色味の濃さ。既定 6dp / 0.9)、`menuBlur` (︙のメニューのシートの背景をぼかすか。既定オン。
   半径・濃さは上と共通で、設定画面のスライダーはどちらかがオンなら動かせる)、`emojiAvatarAnimationMaxFps`、
   `columnLayout` (タイムラインのカラムの並べ方: `Auto` (既定。幅 840dp 以上で 2 カラム) / `Single` / `Double`)、
+  `timelineNavigation` (タイムラインのタブの位置: `Top` (既定) / `Bottom`。上記「Timeline」。値は表示設定に持つが、設定画面は「実験的機能」のページ)、
+  `hideTimelineTabsOnScroll` (スクロールでタイムラインのタブ (上のヘッダ / 下のナビゲーションバー) を隠す。設定画面は Display の「レイアウト」)、
+  `composerEntry` (投稿の入口: クイック投稿バー / 投稿ボタン。下記「投稿」。設定画面は「実験的機能」のページ)、
   `avatarShape` (ユーザーのアイコンの切り取り: `AvatarShape.Circle` (既定) / `RoundedSquare` (角の半径は一辺の 20%))。
   アイコンの形は**必ず `avatarShape()` (`ui/component/user/AvatarShape.kt`) から取る** (`UserIcon` / `ComposerAccountIcon` の既定の
   `shape`)。例外としてクイック投稿バーのアイコンは設定に関わらず円 (`shape = CircleShape`)。背景色で縁取る枠は `avatarShape(ring = 縁の幅)` で角をアイコンと同心にする。
@@ -1441,10 +1505,10 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   (`appliedVisibility`) から変わっていたら (ユーザーが選び直した・返信で狭めた) 触らない。設定を変えたときも同様に追従する。
 * **設定画面** (`Route.Settings` ほか、`Navigator.openSettings()`。入口はタイムラインのドロワー): AOSP
   (Android 16) の設定画面の形。ページ (`Route.Settings` / `SettingsDisplay` / `SettingsAnimation` / `SettingsTimelines` / `SettingsPostMenu` /
-  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、埋め込みピッカーを利用する (スイッチ。使えない端末ではグレーアウト)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
+  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、埋め込みピッカーを利用する (スイッチ。使えない端末ではグレーアウト)、タイムラインのタブの位置 (`timelineNavigation`)・投稿ボタンとバー (`composerEntry`)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
   トップは「アカウントの設定 (@acct@host)」(Timelines = 自動更新・通知 API / Posting = 公開範囲・言語・画像の扱い・メンションの候補のアイコン。使っているアカウントの設定を
-  読み書きする。ログアウト中は出さない) と「アプリの設定」(Display / Post menu / Confirmations / 実験的機能。端末共通) に分け、
-  その下にライセンス・ログアウト。ページの中身はエントリの中で読む (`WithDeviceSettings` / `WithAccountSettings`)。
+  読み書きする。末尾にログインし直す・ログアウト。ログアウト中は出さない) と「アプリの設定」(Display / Post menu / Confirmations / 実験的機能。端末共通) に分け、
+  その下にライセンス。ページの中身はエントリの中で読む (`WithDeviceSettings` / `WithAccountSettings`)。
   変更は `SettingsStore.launchUpdate` (ストアのスコープで書くので画面を閉じても止まらない)。
   * 部品 (`ui/component/settings/`): `SettingsScaffold` (`LargeFlexibleTopAppBar` が縮む + 丸い戻るボタン)、`SettingsGroup`
     (見出し + `SegmentedListItem` を 2dp の隙間で並べ、まとまり全体を 24dp の角丸で切る。項目は 4dp の角丸)、
@@ -1565,7 +1629,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   ```
   `scenario` 無しなら一覧。シナリオ: animated-emoji / animated-avatars / emoji-stress / emoji-picker /
   picker-sheets (投稿欄の絵文字ピッカー・埋め込みの Photo Picker のシートをボタンで開く。選んだ数を出すだけ) / profile / post-variety (︙でポストのメニューも開ける。長文 + 添付・CW + 閲覧注意の添付も入っている) /
-  reply (返信先の 2 つの表示。データは post-variety を使い回す) / quick-post-bar (クイック投稿バーを一覧の上に浮かべる。本物と同じ `QuickComposerHost` で組む。ピルを引き上げるとフルの投稿画面。`@al` 等でメンションの補完が一覧のポストの投稿者から出る (0.3 秒待たせる)。下書きは本物の `ComposerSession` (ギャラリーのアカウント `rememberGalleryAccount`) だがサーバは `.invalid` で、アイコンは取得前のプレースホルダ・送信は失敗する) / follow-request (フォローリクエストのカード。押すと 2 秒送信中になって消える) / account-reactions (通知のまとめの中身。データは profile を
+  reply (返信先の 2 つの表示。データは post-variety を使い回す) / quick-post-bar (クイック投稿バーを一覧の上に浮かべる。本物と同じ `QuickComposerHost` で組む。ピルを引き上げるとフルの投稿画面。返信ボタンで返信を書き始められる (投稿の入口の設定ごとの行き先の確認用)。`@al` 等でメンションの補完が一覧のポストの投稿者から出る (0.3 秒待たせる)。下書きは本物の `ComposerSession` (ギャラリーのアカウント `rememberGalleryAccount`) だがサーバは `.invalid` で、アイコンは取得前のプレースホルダ・送信は失敗する) / follow-request (フォローリクエストのカード。押すと 2 秒送信中になって消える) / account-reactions (通知のまとめの中身。データは profile を
   使い回し、`AccountReactionsContent` を骨組みごと出す) / my-profile・other-profile (タブ付きのプロフィールを `ProfileContent` で骨組みごと出す。自分なら Favourites・Bookmarks のタブが出る。そのデータは post-variety。my-profile は Edit profile で編集もでき、原文の読み込みは 0.6 秒・保存は 2 秒待ってから表示に当てるだけ)。 / timeline-settings (設定のトップと、そこから開く Timelines / Posting / Post menu のページ。Post menu は本物の端末共通の設定に書くので、ポストのメニューの項目を変えて post-variety の︙で確かめられる。Timelines・Posting はギャラリーのアカウント (`rememberGalleryAccount`、`AccountKey("gallery")`・`.invalid`。ファイルは次の起動で消える) の設定。Posting の既定の言語は同じプロセスの quick-post-bar の投稿画面に効く) /
   post-detail (ポスト詳細の本体を
   `reactionDetail` で並べる。アイコンでの操作は手元だけで反映、件数のタップで `PostReactionsContent` に切り替わる。データは post-variety。
@@ -1574,7 +1638,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   translation-languages (翻訳の設定の言語ごとの扱い。設定は手元だけ) /
   account-switcher (ドロワーのアカウントの切り替え。`account-switcher.json` の保存しているアカウントで本物の `TimelineDrawerSheet`。
   チップで 1 / 2 / 全部のアカウント、切り替えは手元だけ。長い名前・絵文字・表示用の情報の無いアカウントを含む)。
-  表示設定の extra (`GalleryExtras`、`QuasarAppContent(display = ...)` に渡す) は指定した項目だけを上書きし (`--ei max_fps 0` で上限なし、`--ef ui_scale 1.2` / `--ef font_scale 1.1` で倍率、`--ef action_row_scale 1.5` / `--ef author_line_scale 1.2` でアクション行・投稿者の行の倍率、`--ei long_post_max_lines 3` で長文の折りたたみの行数、`--es avatar_shape RoundedSquare` でアイコンの形)、ビルドし直さずに比べられる。
+  表示設定の extra (`GalleryExtras`、`QuasarAppContent(display = ...)` に渡す) は指定した項目だけを上書きし (`--ei max_fps 0` で上限なし、`--ef ui_scale 1.2` / `--ef font_scale 1.1` で倍率、`--ef action_row_scale 1.5` / `--ef author_line_scale 1.2` でアクション行・投稿者の行の倍率、`--ei long_post_max_lines 3` で長文の折りたたみの行数、`--es avatar_shape RoundedSquare` でアイコンの形、`--es timeline_navigation Bottom` で quick-post-bar の下にタイムラインのナビゲーションバー、`--es composer_entry ButtonOpensBar` で投稿ボタン)、ビルドし直さずに比べられる。
 * 固定データ: `assets/gallery/*.json` は API と同じ形 (Status / Account / CustomEmoji) で、本番と同じ DTO と mapper で読む
   (`GalleryFixtures`)。画像の URL は `file:///android_asset/gallery/images/...` (Coil が assets から読む。`RemoteImage` と
   APNG のデコーダもそのまま通る)。手で編集せず `python3 scripts/gallery/generate.py` で作り直す (中身は毎回同じ)。

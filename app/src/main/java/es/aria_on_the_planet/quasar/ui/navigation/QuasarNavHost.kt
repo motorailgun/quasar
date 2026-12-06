@@ -94,8 +94,11 @@ import es.aria_on_the_planet.quasar.ui.settings.PostMenuSettingsPage
 import es.aria_on_the_planet.quasar.ui.timeline.toDrawerAccounts
 import es.aria_on_the_planet.quasar.ui.timeline.TimelineScreen
 import es.aria_on_the_planet.quasar.ui.timeline.TimelineViewModel
+import es.aria_on_the_planet.quasar.data.account.AccountKey
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
  * アプリの全画面。画面の行き来は Navigation 3 のバックスタック ([Route]) で、Activity は MainActivity 1 つ。
@@ -112,6 +115,9 @@ import kotlinx.coroutines.flow.emptyFlow
  * @param account 使っているアカウントの依存 (ログアウト中は `null`)。作り直されるまで変わらない。
  * @param externalLinks 他のアプリから「Quasar で開く」に共有された URL・`@user@domain` (`linkQueryOf`)。
  *   今の画面の上に開く (ログアウト中なら Toast)。
+ * @param homeRequests ホームの画面のショートカットで開くアカウント (MainActivity が切り替え済み)。[account] のものなら
+ *   タイムラインだけに戻してホームのカラムを出す。別のアカウントのもの (切り替えで作り直される前の画面に届いた) は無視する
+ *   (作り直した画面はタイムラインのホームから始まる)。
  * @param onExit 一番下の画面で「戻る」(Activity を閉じる)。
  */
 @Composable
@@ -119,6 +125,7 @@ fun QuasarNavHost(
     container: AppContainer,
     account: AccountUiContext?,
     externalLinks: Flow<String> = emptyFlow(),
+    homeRequests: Flow<AccountKey> = emptyFlow(),
     onExit: () -> Unit,
 ) {
     val backStack = rememberNavBackStack(if (account == null) Route.Login else Route.Timeline)
@@ -144,6 +151,16 @@ fun QuasarNavHost(
                 val route = hashtagOfUrl(query)?.let(Route::Hashtag) ?: Route.OpenLink(query)
                 if (backStack.lastOrNull() != route) backStack.add(route)
             }
+        }
+    }
+    // タイムラインにホームのカラムを出させる。タイムラインを作り直す前に届いても受け取れるよう溜めておく
+    val showHome = remember { Channel<Unit>(Channel.CONFLATED) }
+    val showHomeFlow = remember(showHome) { showHome.receiveAsFlow() }
+    LaunchedEffect(homeRequests) {
+        homeRequests.collect { key ->
+            if (account == null || account.account.key != key) return@collect
+            if (backStack.toList() != listOf(Route.Timeline)) backStack.resetTo(Route.Timeline)
+            showHome.trySend(Unit)
         }
     }
     // 幅の広い画面では、ポスト・プロフィール等をタイムラインの上に浮かぶパネルで開く (docs/tablet-layout.md)
@@ -208,7 +225,9 @@ fun QuasarNavHost(
                         }
                     }
                     entry<Route.Timeline> {
-                        WithSession(account) { TimelineEntry(container, it, onAddAccount = { backStack.add(Route.Login) }) }
+                        WithSession(account) {
+                            TimelineEntry(container, it, showHomeFlow, onAddAccount = { backStack.add(Route.Login) })
+                        }
                     }
                     entry<Route.Profile>(metadata = DetailPanelSceneStrategy.panel()) { key -> WithSession(account) { ProfileEntry(container, it, key, navigator) } }
                     entry<Route.FollowList>(metadata = DetailPanelSceneStrategy.panel()) { key -> WithSession(account) { FollowListEntry(it, key, navigator) } }
@@ -345,7 +364,12 @@ private class BackStackNavigator(
 }
 
 @Composable
-private fun TimelineEntry(container: AppContainer, account: AccountUiContext, onAddAccount: () -> Unit) {
+private fun TimelineEntry(
+    container: AppContainer,
+    account: AccountUiContext,
+    showHomeRequests: Flow<Unit>,
+    onAddAccount: () -> Unit,
+) {
     val viewModel: TimelineViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
@@ -370,6 +394,7 @@ private fun TimelineEntry(container: AppContainer, account: AccountUiContext, on
         viewModel = viewModel,
         drafts = account.draftStore,
         accounts = switcher,
+        showHomeRequests = showHomeRequests,
     )
 }
 

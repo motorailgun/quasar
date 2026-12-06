@@ -332,8 +332,8 @@ debug ビルドだけの実験の画面 (ブランチ `spike/nav3-account-switch
 
 ### 設定画面
 
-* トップ: 「アカウントの設定 (@acct@host)」= Timelines (自動更新・通知 API) / Posting (公開範囲・大きな画像の圧縮・メタデータの削除)、
-  「アプリの設定」= Display / Post menu / Confirmations / 実験的機能。その下にライセンス・ログアウト (補足に `@acct@host`)。
+* トップ: 「アカウントの設定 (@acct@host)」= Timelines (自動更新・通知 API) / Posting (公開範囲・大きな画像の圧縮・メタデータの削除) /
+  ログインし直す / ログアウト (補足に `@acct@host`)、「アプリの設定」= Display / Post menu / Confirmations / 実験的機能。その下にライセンス。
   ログアウト中は「アカウントの設定」とログアウトを出さない (今は設定画面にはログイン中しか来ない)。
 * 両方が混ざっていたページは最小限に振り分けた: Timelines にあった「ポストのメニュー」への入口はトップ (アプリの設定) へ。
   Posting にあった「投稿前に確認」は Confirmations の先頭 (Posting の見出しで「Post」) へ。
@@ -438,7 +438,7 @@ debug ビルドだけの実験の画面 (ブランチ `spike/nav3-account-switch
 
 ### ログインし直す
 
-* 設定のトップのアカウントの部分 (ログアウトの上) に「ログインし直す」(`Route.Relogin`)。使っているアカウントのサーバで
+* 設定のトップの「アカウントの設定」のまとまり (ログアウトの上) に「ログインし直す」(`Route.Relogin`)。使っているアカウントのサーバで
   `LoginScreen(relogin = ReloginTarget)` を開く (サーバは変えられない。戻るボタン付き)。トークンが無効になったとき等に使う。
 * 途中の状態 (`PendingAuthorization`) に対象のキー (`reloginKey`) を持たせる (1 つだけなのは今と同じ)。トークンを得たら
   `verify_credentials` (失敗ならログインを失敗にする) → `AccountStore.relogin` (純粋関数 `StoredAccounts.withRelogin`、`AccountStoreTest`):

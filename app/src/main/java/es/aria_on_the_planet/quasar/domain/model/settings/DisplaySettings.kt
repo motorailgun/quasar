@@ -63,6 +63,19 @@ data class DisplaySettings(
     val avatarShape: AvatarShape = AvatarShape.Circle,
     /** タイムラインのカラムを何列並べるか。[ColumnLayout.Auto] は幅で決める (`docs/tablet-layout.md`)。 */
     val columnLayout: ColumnLayout = ColumnLayout.Auto,
+    /**
+     * タイムラインのカラムの切り替えをどこに置くか。[TimelineNavigation.Bottom] でも 2 カラムの間は上のヘッダ
+     * (ナビゲーションバーでは見えている 2 つを示せず、詳細のパネルにも覆われるため)。
+     */
+    val timelineNavigation: TimelineNavigation = TimelineNavigation.Top,
+    /**
+     * タイムラインのタブ (上のヘッダ / 下のナビゲーションバー) を、一覧を下へスクロールしている間は引っ込める (実験的機能)。
+     * 上へスクロールする (ヘッダの高さの半分以上) か、先頭付近に戻ると出る (Chrome のアプリのツールバーと同じ)。
+     * タブを下に置いているときの ≡ には効かない。
+     */
+    val hideTimelineTabsOnScroll: Boolean = false,
+    /** タイムライン・ポスト画面の下の投稿の入口 (実験的機能): クイック投稿バーか、右下の投稿ボタン (FAB) か。 */
+    val composerEntry: ComposerEntry = ComposerEntry.Bar,
 ) {
     companion object {
         const val DefaultLongPostMaxLines = 8
@@ -99,4 +112,22 @@ enum class ColumnLayout {
     Auto,
     Single,
     Double,
+}
+
+/** タイムライン・ポスト画面の下の投稿の入口。 */
+enum class ComposerEntry {
+    /** クイック投稿バー (下に浮かぶ入力欄)。 */
+    Bar,
+    /** 右下の投稿ボタン。押すとクイック投稿バーが開き、下書きが空でフォーカスが外れたらボタンに戻る。 */
+    ButtonOpensBar,
+    /** 右下の投稿ボタン。押すとフル画面の投稿画面が開く。 */
+    ButtonOpensFullScreen,
+}
+
+/** タイムラインのカラムの切り替えの置き場所。 */
+enum class TimelineNavigation {
+    /** 上端に浮かぶヘッダ (≡ + 連結ボタンのタブ)。 */
+    Top,
+    /** 画面下の Material 3 のナビゲーションバー。≡ だけが上に残る。 */
+    Bottom,
 }

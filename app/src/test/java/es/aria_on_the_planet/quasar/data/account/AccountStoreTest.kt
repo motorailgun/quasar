@@ -286,6 +286,73 @@ class AccountStoreTest {
     }
 
     @Test
+    fun recentAccountsFollowLoginsAndSwitches() {
+        val storage = MemoryStore()
+        val store = store(storage)
+        store.addLogin("https://a.example", "t1", client, "1", null)
+        store.addLogin("https://b.example", "t2", client, "2", null)
+        store.addLogin("https://c.example", "t3", client, "3", null)
+        assertEquals(keysOf("c", "b", "a"), store.state.value.recentKeys)
+        store.setActive(AccountKey("a"))
+        assertEquals(keysOf("a", "c", "b"), store.state.value.recentKeys)
+        // ログインし直しも使ったことになる
+        store.relogin(AccountKey("b"), "https://b.example", "t4", client, "2", null)
+        assertEquals(keysOf("b", "a", "c"), store.state.value.recentKeys)
+        // 同じアカウントへのログイン (差し替え) も
+        store.addLogin("https://c.example", "t5", client, "3", null)
+        assertEquals(keysOf("c", "b", "a"), store.state.value.recentKeys)
+        // 保存される
+        assertEquals(store.state.value.recentKeys, store(storage).state.value.recentKeys)
+    }
+
+    @Test
+    fun recentAccountsKeepOnlyTheLatestFour() {
+        val store = store()
+        listOf("1", "2", "3", "4", "5").forEach { store.addLogin("https://a.example", "t$it", client, it, null) }
+        assertEquals(keysOf("e", "d", "c", "b"), store.state.value.recentKeys)
+        store.setActive(AccountKey("a"))
+        assertEquals(keysOf("a", "e", "d", "c"), store.state.value.recentKeys)
+        assertEquals(keysOf("a", "e", "d", "c"), store.state.value.shortcutAccounts().map { it.key })
+    }
+
+    @Test
+    fun removingAnAccountDropsItFromTheRecentOnes() {
+        val store = store()
+        store.addLogin("https://a.example", "t1", client, "1", null)
+        store.addLogin("https://b.example", "t2", client, "2", null)
+        store.addLogin("https://c.example", "t3", client, "3", null)
+        // 使っていたものを除くと残りの先頭に切り替わり、それが使ったものとして先頭に来る
+        store.remove(AccountKey("c"))
+        assertEquals(keysOf("a", "b"), store.state.value.recentKeys)
+        store.remove(AccountKey("b"))
+        assertEquals(keysOf("a"), store.state.value.recentKeys)
+        store.remove(AccountKey("a"))
+        assertTrue(store.state.value.recentKeys.isEmpty())
+    }
+
+    @Test
+    fun shortcutAccountsFillFromTheActiveThenTheListOrder() {
+        val accounts = (1..6).map { StoredAccount(AccountKey("k$it"), "https://a.example", "t$it", accountId = "$it") }
+        // 足す前の保存 (使った順が無い): 使っているアカウント → 一覧の順
+        val legacy = StoredAccounts(accounts, activeKey = AccountKey("k5"))
+        assertEquals(listOf("k5", "k1", "k2", "k3"), legacy.shortcutAccounts().map { it.key.value })
+        // 使った順が足りない・一覧に無いキーが混ざっている
+        val partial = legacy.copy(recentKeys = listOf(AccountKey("k6"), AccountKey("gone")))
+        assertEquals(listOf("k6", "k5", "k1", "k2"), partial.shortcutAccounts().map { it.key.value })
+        assertTrue(StoredAccounts().shortcutAccounts().isEmpty())
+    }
+
+    @Test
+    fun savedAccountsWithoutRecentKeysAreReadable() {
+        val stored = """{"accounts":[{"key":"a","serverUrl":"https://a.example","accessToken":"t1"}],"activeKey":"a"}"""
+        val state = store(MemoryStore(mapOf("accounts" to stored))).state.value
+        assertTrue(state.recentKeys.isEmpty())
+        assertEquals(keysOf("a"), state.shortcutAccounts().map { it.key })
+    }
+
+    private fun keysOf(vararg keys: String) = keys.map(::AccountKey)
+
+    @Test
     fun tokensAreNotInToString() {
         val account = StoredAccount(AccountKey("a"), "https://a.example", "secret-token", client)
         assertFalse("secret-token" in account.toString())

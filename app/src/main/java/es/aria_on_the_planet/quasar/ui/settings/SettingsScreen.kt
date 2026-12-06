@@ -673,9 +673,6 @@ fun ExperimentalSettingsPage(
                         },
                     )
                 },
-                description = { entry ->
-                    if (entry == ComposerEntry.ButtonOpensBar) stringResource(R.string.settings_composer_entry_button_bar_summary) else null
-                },
                 onSelect = { entry -> update { it.copy(display = it.display.copy(composerEntry = entry)) } },
                 icon = Symbols.Outlined.Edit,
             )

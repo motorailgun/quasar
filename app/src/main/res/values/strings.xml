@@ -420,22 +420,21 @@
     <string name="settings_column_layout_auto">Automatic (by screen width)</string>
     <string name="settings_column_layout_single">Single column</string>
     <string name="settings_column_layout_double">Double column</string>
-    <string name="settings_timeline_navigation">Timeline tabs</string>
-    <string name="settings_timeline_navigation_top">Top</string>
+    <string name="settings_timeline_navigation">Timeline navigation</string>
+    <string name="settings_timeline_navigation_top">Header</string>
     <string name="settings_timeline_navigation_bottom">Bottom navigation bar</string>
-    <string name="settings_timeline_navigation_bottom_summary">Shown at the top while two columns are displayed</string>
+    <string name="settings_timeline_navigation_bottom_summary">Ignored in tablet mode</string>
     <string name="settings_hide_timeline_tabs">Hide tabs on scroll</string>
-    <string name="settings_hide_timeline_tabs_summary">Slide the timeline tabs (top bar or bottom navigation bar) away while scrolling down. They come back when you scroll up</string>
+    <string name="settings_hide_timeline_tabs_summary">Slide the timeline navigation away while scrolling down</string>
     <string name="settings_composer_entry">Post button and bar</string>
     <string name="settings_composer_entry_bar">Quick post bar</string>
     <string name="settings_composer_entry_button_bar">Button (opens the quick post bar)</string>
     <string name="settings_composer_entry_button_full_screen">Button (opens the full composer)</string>
-    <string name="settings_composer_entry_button_bar_summary">Turns back into the button when the draft is empty and you stop typing</string>
     <string name="settings_blur">Blur</string>
     <string name="settings_blur_enabled">Blur behind floating bars</string>
     <string name="settings_blur_enabled_summary">Always off while Battery Saver is on</string>
     <string name="settings_menu_blur">Blur behind menus</string>
-    <string name="settings_menu_blur_summary">The ⋮ menu sheets. Always off while Battery Saver is on</string>
+    <string name="settings_menu_blur_summary">The ⋮ menu sheets</string>
     <string name="settings_blur_radius">Blur strength</string>
     <string name="settings_blur_radius_value" translatable="false">%d dp</string>
     <string name="settings_blur_tint">Tint</string>

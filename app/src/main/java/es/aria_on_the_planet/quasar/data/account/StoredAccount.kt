@@ -75,6 +75,12 @@ val StoredEmoji.customEmoji: CustomEmoji get() = CustomEmoji(shortcode, url, sta
 data class StoredAccounts(
     val accounts: List<StoredAccount> = emptyList(),
     val activeKey: AccountKey? = null,
+    /**
+     * 最後に使った順 (新しい順) のアカウントのキー。最大 [MaxRecentAccounts] 件で、使うアカウントになったとき (ログイン・
+     * ログインし直し・切り替え・ログアウトで残りに切り替わったとき) に先頭へ動く。ホームの画面のショートカット
+     * ([shortcutAccounts]) に使う。足す前の保存では空 (使っているアカウント → 一覧の順で埋める)。
+     */
+    val recentKeys: List<AccountKey> = emptyList(),
 ) {
     /** 使っているアカウント。無い (ログアウト中) なら `null`。 */
     val active: StoredAccount? get() = activeKey?.let(::find)
@@ -104,13 +110,13 @@ data class StoredAccounts(
                 profile = profile ?: existing.profile,
             )
             return LoginResult(
-                copy(accounts = accounts.map { if (it.key == existing.key) updated else it }, activeKey = existing.key),
+                copy(accounts = accounts.map { if (it.key == existing.key) updated else it }).activated(existing.key),
                 account = updated,
                 replaced = existing,
             )
         }
         val added = StoredAccount(newKey, serverUrl, accessToken, client, accountId, profile)
-        return LoginResult(copy(accounts = accounts + added, activeKey = newKey), account = added, replaced = null)
+        return LoginResult(copy(accounts = accounts + added).activated(newKey), account = added, replaced = null)
     }
 
     /**
@@ -142,20 +148,37 @@ data class StoredAccounts(
             profile = profile ?: target.profile,
         )
         return ReloginResult.Replaced(
-            copy(accounts = accounts.map { if (it.key == key) updated else it }, activeKey = key),
+            copy(accounts = accounts.map { if (it.key == key) updated else it }).activated(key),
             replaced = target,
         )
     }
 
     /** [key] を除く。使っていたアカウントなら、残りの先頭を使う (無ければログアウト状態)。 */
     fun without(key: AccountKey): StoredAccounts {
-        val remaining = accounts.filterNot { it.key == key }
-        val active = if (activeKey == key) remaining.firstOrNull()?.key else activeKey
-        return StoredAccounts(remaining, active)
+        val remaining = copy(accounts = accounts.filterNot { it.key == key }, recentKeys = recentKeys - key)
+        return if (activeKey == key) {
+            remaining.accounts.firstOrNull()?.key?.let(remaining::activated) ?: remaining.copy(activeKey = null)
+        } else {
+            remaining
+        }
     }
 
     /** [key] に切り替える。一覧に無いキーなら何もしない。 */
-    fun withActive(key: AccountKey): StoredAccounts = if (find(key) == null) this else copy(activeKey = key)
+    fun withActive(key: AccountKey): StoredAccounts = if (find(key) == null) this else activated(key)
+
+    /**
+     * ホームの画面のショートカットに出すアカウント (最大 [max] 件): 最後に使った順 ([recentKeys])、足りなければ使っている
+     * アカウント → 一覧の順で埋める。
+     */
+    fun shortcutAccounts(max: Int = MaxRecentAccounts): List<StoredAccount> =
+        (recentKeys + listOfNotNull(activeKey) + accounts.map { it.key })
+            .distinct()
+            .mapNotNull(::find)
+            .take(max)
+
+    /** [key] を使うアカウントにして、最後に使った順の先頭に置く。 */
+    private fun activated(key: AccountKey): StoredAccounts =
+        copy(activeKey = key, recentKeys = (listOf(key) + (recentKeys - key)).take(MaxRecentAccounts))
 
     /** [key] の ID と表示用の情報を `fetchMe` の結果で置き換える。無いキーなら何もしない。 */
     fun withProfile(key: AccountKey, accountId: String, profile: StoredProfile): StoredAccounts =
@@ -169,6 +192,9 @@ data class StoredAccounts(
     fun withoutIdOn(serverUrl: String): List<StoredAccount> =
         accounts.filter { it.accountId == null && sameServer(it.serverUrl, serverUrl) }
 }
+
+/** 最後に使った順に覚えておくアカウントの数 ([StoredAccounts.recentKeys])。ランチャーが出すショートカットの数に合わせる。 */
+const val MaxRecentAccounts = 4
 
 /**
  * [StoredAccounts.withLogin] の結果。[replaced] は差し替えた前の値 (古いトークンの無効化用。新しく足したなら `null`)。

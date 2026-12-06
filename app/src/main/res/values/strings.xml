@@ -509,6 +509,8 @@
     <string name="open_link_retry">Retry</string>
     <string name="open_link_open_in_browser">Open in browser</string>
     <string name="open_link_no_link">There\'s no link to open.</string>
+    <!-- ホームの画面のアカウントのショートカット (ui/shortcut/AccountShortcuts.kt)。ログアウトしたアカウントのものを押したとき -->
+    <string name="shortcut_account_logged_out">This account is logged out.</string>
     <string name="open_link_not_logged_in">Log in to open links in Quasar.</string>
     <!-- ポストの翻訳 (端末内のモデル) -->
     <string name="settings_experimental">Experimental features</string>

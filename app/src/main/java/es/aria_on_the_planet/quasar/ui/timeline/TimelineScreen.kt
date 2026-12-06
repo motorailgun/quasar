@@ -77,6 +77,8 @@ import es.aria_on_the_planet.quasar.ui.composer.QuickComposerHost
 import es.aria_on_the_planet.quasar.ui.composer.rememberQuickPostBarState
 import es.aria_on_the_planet.quasar.ui.component.post.PostCallbacks
 import es.aria_on_the_planet.quasar.ui.component.post.rememberPostActionHandler
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import androidx.compose.material3.SnackbarDuration
@@ -89,6 +91,7 @@ fun TimelineScreen(
     viewModel: TimelineViewModel,
     drafts: DraftStore,
     accounts: DrawerAccounts? = null,
+    showHomeRequests: Flow<Unit> = emptyFlow(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -236,6 +239,14 @@ fun TimelineScreen(
         isBackEnabled = drawerState.targetValue == DrawerValue.Open,
         onBackCompleted = { scope.launch { drawerState.close() } },
     )
+    // ホームの画面のショートカットで開かれた: ドロワーを閉じてホームのカラムへ (一覧の位置はそのまま)
+    LaunchedEffect(showHomeRequests) {
+        showHomeRequests.collect {
+            drawerState.snapTo(DrawerValue.Closed)
+            viewModel.select(ColumnType.Home)
+            pagerState.scrollToPage(startOf(ColumnType.Home.ordinal))
+        }
+    }
     // 開くのはボタンだけ (左右のスワイプはカラムの切り替え)。開いている間はスワイプでも閉じられる
     ModalNavigationDrawer(
         drawerState = drawerState,

@@ -10,12 +10,15 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import es.aria_on_the_planet.quasar.data.account.AccountKey
 import es.aria_on_the_planet.quasar.ui.account.AccountScope
 import es.aria_on_the_planet.quasar.ui.account.AccountViewModelStores
 import es.aria_on_the_planet.quasar.ui.QuasarAppContent
 import es.aria_on_the_planet.quasar.ui.navigation.QuasarNavHost
 import es.aria_on_the_planet.quasar.ui.openlink.isOpenLinkShare
 import es.aria_on_the_planet.quasar.ui.openlink.readOpenLinkQuery
+import es.aria_on_the_planet.quasar.ui.shortcut.accountHomeShortcutKey
+import es.aria_on_the_planet.quasar.ui.shortcut.reportAccountShortcutUsed
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * OAuth の認可からの戻り (`OAuthConfig.RedirectUri`) もここで受ける (manifest で singleTask。認可画面の
  * Custom Tab はこの Activity の上に積まれるので、戻ると閉じて [onNewIntent] に届く)。
  * 他のアプリから「Quasar で開く」(manifest の別名 `OpenLink`) に共有された URL もここで受け、今の画面の上に開く。
+ * ホームの画面のアカウントのショートカット (`AccountShortcuts`) もここで受け、そのアカウントに切り替えてホームを開く。
  */
 class MainActivity : ComponentActivity() {
     private val container get() = (application as QuasarApplication).container
@@ -35,6 +39,10 @@ class MainActivity : ComponentActivity() {
     /** 共有された URL・`@user@domain`。画面ができる前 (起動時) に受けた分は溜めておく。 */
     private val externalLinks = Channel<String>(Channel.BUFFERED)
     private val externalLinkFlow = externalLinks.receiveAsFlow()
+
+    /** ショートカットでホームを開くアカウント。切り替えた先の画面が受け取れるよう、最後の 1 つを溜めておく。 */
+    private val homeRequests = Channel<AccountKey>(Channel.CONFLATED)
+    private val homeRequestFlow = homeRequests.receiveAsFlow()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -48,7 +56,7 @@ class MainActivity : ComponentActivity() {
                 val accountKeys = remember(accounts) { accounts.accounts.mapTo(HashSet()) { it.key.value } }
                 // 使っているアカウントが変わったら画面を作り直す (タイムラインから。前のアカウントの画面・ViewModel は捨てる)
                 AccountScope(active, accountKeys, accountStores) { account ->
-                    QuasarNavHost(container, account, externalLinkFlow, onExit = ::finish)
+                    QuasarNavHost(container, account, externalLinkFlow, homeRequestFlow, onExit = ::finish)
                 }
             }
         }
@@ -60,6 +68,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent) {
+        intent.accountHomeShortcutKey()?.let {
+            openAccountHome(it)
+            return
+        }
         if (intent.isOpenLinkShare()) {
             val query = intent.readOpenLinkQuery()
             if (query != null) {
@@ -70,5 +82,20 @@ class MainActivity : ComponentActivity() {
             return
         }
         intent.data?.let { container.oauthLogin.handleRedirect(it.toString()) }
+    }
+
+    /**
+     * ショートカットから: [key] のアカウントに切り替えて (使っているアカウントなら切り替えずに) ホームを開く。
+     * 切り替えたら画面はタイムライン (ホーム) から作り直される (`AccountScope`)。ログアウトしたアカウントなら Toast
+     * (ホームの画面に置いたものは押せなくしてあるが、出し直す前に押されたとき)。
+     */
+    private fun openAccountHome(key: AccountKey) {
+        if (container.accountStore.state.value.find(key) == null) {
+            Toast.makeText(this, R.string.shortcut_account_logged_out, Toast.LENGTH_SHORT).show()
+            return
+        }
+        container.accountManager.switchTo(key)
+        homeRequests.trySend(key)
+        reportAccountShortcutUsed(this, key)
     }
 }

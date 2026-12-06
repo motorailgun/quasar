@@ -479,6 +479,8 @@
     <string name="open_link_retry">やりなおす</string>
     <string name="open_link_open_in_browser">ブラウザで開く</string>
     <string name="open_link_no_link">開けるリンクがありません。</string>
+    <!-- ホームの画面のアカウントのショートカット (ui/shortcut/AccountShortcuts.kt)。ログアウトしたアカウントのものを押したとき -->
+    <string name="shortcut_account_logged_out">このアカウントはログアウトしています。</string>
     <string name="open_link_not_logged_in">Quasar でリンクを開くにはログインしてください。</string>
     <!-- ポストの翻訳 (端末内のモデル) -->
     <string name="settings_experimental">実験的機能</string>

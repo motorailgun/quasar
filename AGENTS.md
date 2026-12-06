@@ -134,7 +134,9 @@ es.aria_on_the_planet.quasar
     ├── reactions/                  通知のユーザー単位のまとめの中身 (AccountReactionsScreen / ViewModel) /
     │                               ポストをブースト・お気に入りにしたユーザーの一覧 (PostReactionsScreen / ViewModel)
     ├── share/                      他アプリからの共有 (ShareActivity / ShareViewModel / SharedContent = intent の解釈)
-    └── openlink/                   共有された URL を開く (OpenLink = intent・文字列の解釈 / OpenLinkScreen / ViewModel)
+    ├── openlink/                   共有された URL を開く (OpenLink = intent・文字列の解釈 / OpenLinkScreen / ViewModel)
+    └── shortcut/                   ホームの画面のショートカット (AccountShortcuts = アカウントごとにそのホームを開く動的ショートカット /
+                                    ShortcutIcons = アイコンを Compose の外で描く)
 ```
 
 レイヤ依存は `ui → domain ← data` の一方向。UI は DTO を直接触らない。
@@ -167,7 +169,8 @@ assets/gallery/                     固定データ (API と同じ形の JSON + 
 * アカウントの保存は `AccountStore` (`data/account/`): SecureStorage の 1 項目 (`accounts`) に `StoredAccount` の一覧 (キー・サーバ・
   トークン・クライアント・`accountId`・表示用の情報 `StoredProfile`) と使っているアカウントのキー。`AccountKey` は端末で振る UUID
   (String の value class。`hashCode` がプロセスをまたいで変わらない) で、アカウントごとのファイルの名前にも使う。変更は純粋関数
-  (`StoredAccounts.withLogin` / `without` / `withActive` / `withProfile`、`AccountStoreTest`)。ログインで足して使うアカウントにする・
+  (`StoredAccounts.withLogin` / `without` / `withActive` / `withProfile`、`AccountStoreTest`)。最後に使った順のキー (`recentKeys`、
+  最大 4 つ。使うアカウントになるたびに先頭へ) も同じ項目に持つ (下記「ホームの画面のショートカット」)。ログインで足して使うアカウントにする・
   切り替え (`setActive`)・ログアウトで除く (使っていたら残りの先頭に切り替わる)。表示用の情報・`accountId` は `fetchMe` (`myAccount`)
   の結果で埋める (開いたら必ず `fetchMe` を呼ぶ)。**同じアカウント (サーバ + ID) を 2 つ保存しない** (下記「Login」。ID の無い
   アカウントは以前の保存から移したものだけ)。
@@ -1264,6 +1267,26 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     `Route.Hashtag` に置き換える (すぐ下が同じ画面なら外すだけ)。見つからない・失敗はその画面で理由 + ブラウザで開く (+ 再試行。401 / 403 なら「ログインし直す」も)。
   * MainActivity → `QuasarNavHost(externalLinks)` は Channel (画面ができる前に受けた分も溜まる)。未ログインなら Toast。
   * 確認: `adb shell "am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'https://...' -n <pkg>/es.aria_on_the_planet.quasar.OpenLink"`。
+* **ホームの画面のショートカット** (`ui/shortcut/`): アプリのアイコンの長押しに、ログインしているアカウントごとに「そのアカウントで
+  ホームを開く」を出す (動的ショートカット。`ShortcutManagerCompat`、依存は core-ktx のみ)。
+  * 出すのは `StoredAccounts.shortcutAccounts()`: 最後に使った順 (`recentKeys`) の最大 4 つ (足りなければ使っているアカウント → 一覧の順)。
+    名前は短い方が表示名 (`:shortcode:` を除く。`shortcutName`、`AccountShortcutsTest`)、長い方が `@user@host` (同じ人の複数の
+    アカウントは表示名が同じことが多い)。ID は `account-home:<AccountKey>`。
+  * アイコンはアカウントのアイコン (`avatar_static`) を adaptive icon の見える範囲 (108dp の中央 72dp) いっぱいに、端末の dynamic color
+    (`dynamicLightColorScheme`) の primaryContainer の面に載せたもの。読めなければ `Symbols.Filled.Person` を onPrimaryContainer で描く
+    (`ImageVector` を `toPath()` で `android.graphics.Canvas` に描く `drawImageVector`。Compose の外で動く)。画像は `loadImageBitmap`
+    (`ui/component/image/`。Coil はここだけ)。システムは渡した Bitmap を持ち続けるので、壁紙の色の変化に追従するよう**前面に来るたび**
+    (`ProcessLifecycleOwner` の onStart) と一覧・表示用の情報が変わったときに `setDynamicShortcuts` で出し直す (前面ではレート制限に掛からない)。
+  * `setActivity(MainActivity)` を明示する (debug ではギャラリーもランチャーに出るので、付けないとギャラリーのアイコンに付く)。
+  * ホームの画面に置いた (pin した) もの: ログインしたままなら名前・アイコンを `updateShortcuts` で合わせ、ログアウトしたら
+    `disableShortcuts` (押すと「このアカウントはログアウトしています。」)。キーは使い回さないので戻すことは無い。
+  * 押すと MainActivity (singleTask) の `onNewIntent` に `ActionOpenAccountHome` + キーが届く: `AccountManager.switchTo` で切り替え
+    (画面はタイムラインのホームから作り直される)、使っているアカウントなら `QuasarNavHost(homeRequests)` がバックスタックを `[Timeline]`
+    に戻し、`TimelineScreen(showHomeRequests)` がドロワーを閉じてホームのカラムへ (一覧の位置はそのまま)。無いキーなら Toast。
+    MainActivity は exported なので他のアプリも同じ intent を投げられるが、できるのは切り替えとホームを開くことだけ (キーは端末内の UUID)。
+  * 確認: `adb shell cmd shortcut get-shortcuts --flags 15 <pkg>` (出ている内容・pin・無効化)、押したときの動きは
+    `adb shell am start -f 0x10000000 -a es.aria_on_the_planet.quasar.action.OPEN_ACCOUNT_HOME -n <pkg>/es.aria_on_the_planet.quasar.MainActivity --es es.aria_on_the_planet.quasar.extra.ACCOUNT_KEY <キー>`。
+  * 未実装: 投稿・検索等の操作のショートカット、ランチャーのテーマのアイコン (モノクロ) への対応の確認。
 * **未実装**: 下書き保存 (TODO: 永続化して、ログインし直し・プロセスの終了をまたいで残す。今はどちらでも消える)、
   ハッシュタグの補完、
   最後に選んだ言語を覚えること (今は下書きごとに設定の既定の言語から)、予約投稿。

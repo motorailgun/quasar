@@ -436,6 +436,8 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
 
 * `RemoteImage(url, contentDescription, kind: ImageKind, staticUrl, placeholder, error, contentScale, onLoaded(Size), onError)`。
   Coil の API は包み切らず、使っているものだけ通す (`onLoaded` は画像の本来の大きさ、別 URL の再試行は呼び出し側)。
+  既定では表示の枠に収まる大きさまで縮めて読む (AsyncImage の `ConstraintsSizeResolver`)。拡大して見るメディアビューアは
+  `originalSize = true` で元の解像度で読む (縮めると拡大でぼやける。Coil の上限 `maxBitmapSize` = 4096×4096 まで)。
 * アニメーション (GIF / APNG / Motion WebP) を動かすかは `DisplaySettings.animates(kind)`。`ImageKind` は PostEmoji /
   OtherEmoji / Avatar / Other。止めるときは `staticUrl` (`static_url` / `avatar_static` / `header_static`) があればそれを読み、
   無ければ先頭 (既定) のフレームを静止画で出す。

@@ -34,6 +34,8 @@ import es.aria_on_the_planet.quasar.ui.settings.LocalDisplaySettings
  *   表示 (絵文字) 用。既定では最初に測った枠に収まるよう縮めて読み、後から枠が広がっても読み直さないので、仮の正方形の
  *   枠で読んだ横長の画像が引き伸ばされてぼやける。
  * @param onError 読み込めなかったとき。別の URL を試す等は呼び出し側で行う。
+ * @param originalSize 表示の枠に関わらず画像の本来の大きさで読む (Coil の上限 `maxBitmapSize` = 4096×4096 までは縮めない)。
+ *   拡大して見る表示 (メディアビューア) 用。既定では枠に収まる大きさまで縮めて読むので、拡大するとぼやける。
  */
 @Composable
 fun RemoteImage(
@@ -48,6 +50,7 @@ fun RemoteImage(
     onLoaded: ((Size) -> Unit)? = null,
     onError: (() -> Unit)? = null,
     fitHeight: Boolean = false,
+    originalSize: Boolean = false,
 ) {
     val settings = LocalDisplaySettings.current
     val animate = settings.animates(kind)
@@ -63,6 +66,7 @@ fun RemoteImage(
         onLoaded = onLoaded,
         onError = onError,
         fitHeight = fitHeight,
+        originalSize = originalSize,
     )
 }
 
@@ -96,10 +100,11 @@ private fun QuasarAsyncImage(
     onLoaded: ((Size) -> Unit)? = null,
     onError: (() -> Unit)? = null,
     fitHeight: Boolean = false,
+    originalSize: Boolean = false,
 ) {
     val context = LocalPlatformContext.current
     val heightResolver = if (fitHeight) remember { HeightSizeResolver() } else null
-    val request = remember(context, data, animate, maxFps, heightResolver) {
+    val request = remember(context, data, animate, maxFps, heightResolver, originalSize) {
         ImageRequest.Builder(context)
             .data(data)
             // Coil の既定 (URL そのもの) と同じだが、APNG の展開結果のキャッシュのキーとしてデコーダに渡すため明示する
@@ -108,6 +113,8 @@ private fun QuasarAsyncImage(
             .apply {
                 // 大きめに読んだ結果がメモリキャッシュにあればそれを使えるよう INEXACT (縮めずに出す)
                 if (heightResolver != null) size(heightResolver).precision(Precision.INEXACT)
+                // 指定しないと AsyncImage は枠の大きさ (ConstraintsSizeResolver) で読み、それより大きい画像は縮める
+                if (originalSize) size(coil3.size.Size.ORIGINAL)
             }
             .build()
     }

@@ -107,9 +107,13 @@ es.aria_on_the_planet.quasar
     │   │                           AttachmentStrip / PollEditor / ComposerAccountIcon / EmojiSuggestions・MentionSuggestions + Autocomplete / EmojiPicker /
     │   │                           ReplyTarget = 返信先の表示: ReplyTargetPreview / ReplyContext / ReplyingToLabel)
     │   ├── layout/                 折りたたみ (CollapsibleContent / rememberExpandedState / ShowMoreToggle / ChevronToggle) /
-    │   │                           CollapsingHeaderLayout (スクロールで畳まれるヘッダ + 残るタブ + 本体)
+    │   │                           CollapsingHeaderLayout (スクロールで畳まれるヘッダ + 残るタブ + 本体) /
+    │   │                           rememberLastNonNull (閉じるアニメーションの間も最後の中身を出しておく)
     │   └── modifier/               汎用 Modifier (FadingEdges: 左右 / 下端)
-    ├── feed/                       PagedFeed<T> (max_id ページングの状態管理) / PostFeed / PollVoting / PostActions
+    ├── feed/                       PagedFeed<T> (max_id ページングの状態管理) / PostFeed / PollVoting / PostActions /
+    │                               PostInteractions (ViewModel の投票・アクションの口) / PostFeedViewModel + PostFeedScreen
+    │                               (ポスト一覧 1 つの画面: ハッシュタグ・お気に入り等) / UserFeed (userFeed・TabbedFeedViewModel) /
+    │                               UserTabsScaffold (タブごとのユーザーの一覧の画面: フォロー一覧・リアクションしたユーザー)
     ├── notification/               通知一覧 (NotificationList / NotificationItem)
     ├── login/                      ログイン画面 (サーバを入力 → ブラウザで OAuth)
     ├── account/                    アカウントの UI 側の依存 (AccountUiContext = 下書き・編集・メニューの操作 + AccountContext /
@@ -379,6 +383,7 @@ loaded / nextMaxId) と `refresh()` / `loadMore()` / `updateItems()` をまと�
 `max_id` が項目の ID ではない一覧 (フォロー / フォロワー: `max_id` はフォロー関係の ID で、Link ヘッダの `rel="next"` で
 渡される) は、主コンストラクタの `fetchPage` で `Page(items, nextMaxId)` を返す (`nextMaxIdFromLinkHeader`、
 `MastodonApi.accountRelations`)。`nextMaxId == null` で終端。`ensureLoaded()` はタブを初めて開いたとき用。
+ユーザーの一覧は `userFeed(scope, fetchPage)`、タブごとに一覧を持つ ViewModel は `TabbedFeedViewModel` (`feedOf(tab)` だけ書く)。
 
 ## 再利用 UI コンポーネント
 
@@ -602,8 +607,9 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
 * ドメイン: `PostActionType` (Boost / Favourite / Bookmark) と `PostAction(type, undo)`。`type.toggleOn(post)` で
   押されたときの状態から「する / 取り消す」を決める (済みなら取り消し)。
 * 流れ: `PostCard(onAction)` → `rememberPostActionHandler(perform, confirmation)` (`ui/component/post/PostActionHandler.kt`)
-  → `ViewModel.performAction(post, action)` → `PostActionController` (`ui/feed/PostActions.kt`) → `StatusRepository.perform`。
-  画面側は `rememberPostActionHandler(viewModel::performAction)`。
+  → `ViewModel.performAction(post, action)` → `PostInteractions.perform` → `PostActionController` (`ui/feed/PostActions.kt`)
+  → `StatusRepository.perform`。画面側は `rememberPostActionHandler(viewModel::performAction)`。ViewModel は
+  `PostInteractions(scope, statusRepository, tag, update)` を 1 つ持ち、`vote` / `performAction` はそれに渡すだけ (違うのは `update` だけ)。
 * **確認モーダルの差し込み口**: `PostActionConfirmation.confirm(post, action): PostAction?`。既定は
   `rememberPostActionConfirmation()` で、設定 (`DeviceSettings.confirmations`) で確認する操作なら `LocalActionConfirmer` のダイアログで
   答えを待ち、`null` で取りやめ (下記「設定」)。操作を変えて返してもよい (将来ブーストの公開範囲を選ばせる等)。
@@ -627,7 +633,7 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
 * 投票: 枠線のピル型ボタンを中央寄せで並べる。最小のタッチ領域 (48dp) の上下の余白は外し、結果と同じ 40dp の行・間隔にしている。単一選択はタップで即投票、複数選択はトグルで選んで「Vote」。
   投票中はボタン無効、失敗時はエラー文言。
 * フッタ: 「N votes · 6 days left」/「Final results」(複数選択は「N people」)。
-* 投票処理は ViewModel の `suspend fun vote(post, choices)` (`ui/feed/PollVoting.kt` の `submitVote`)。
+* 投票処理は ViewModel の `suspend fun vote(post, choices)` (`PostInteractions.vote` → `ui/feed/PollVoting.kt` の `submitVote`)。
   viewModelScope 上で実行し、成功したら `Post.withPoll()` で各一覧 (引用先含む) の該当投票を差し替える。
   画面側は `PostCallbacks(onVote = viewModel::vote, ...)` で渡す。
 
@@ -743,7 +749,7 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
   * @acct の横に相手 → 自分の関係のラベル: `followed_by` なら「Follows you」。
   * **相手からのフォローリクエスト** (`requested_by`、Mastodon 4.1+): 統計の下に `FollowRequestCard` (`OutlinedCard` に
     「**名前** has requested to follow you」+ Expressive の `ButtonGroup` で承認 (`Button`) / 拒否 (`OutlinedButton`)、どちらも
-    `ButtonDefaults.shapes()`)。送信中は押した方のアイコンを `LoadingIndicator` にし、もう片方を無効にする。拒否は設定
+    `ButtonDefaults.shapes()`。ボタンは `FollowRequestButtons` で、フォローリクエストの一覧は `compact` = アイコンだけ)。送信中は押した方のアイコンを `LoadingIndicator` にし、もう片方を無効にする。拒否は設定
     (`ConfirmTarget.RejectFollowRequest`、既定でオン) で確認する。`ProfileViewModel.answerFollowRequest` が応答の関係で置き換え、
     承認なら相手のフォロー数を手元で +1。カードは `AnimatedVisibility` (motionScheme) で閉じ、フォローボタンは「Follow back」等に変わる。
     失敗はログのみで、ボタンが押せる状態に戻る。follow_request の通知のタップはこれまでどおりプロフィール。
@@ -1080,8 +1086,8 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
   例外は `PollEditor` で、本文と同じく入力欄の状態を受けて直接書き換える (`PollEditorState`: 選択肢ごとの `TextFieldState` + 期間・
   複数選択。選択肢は端末内の番号 `key` で並べ、途中を消しても後ろの欄の状態がずれない)。
   `Composer` はそれらを X の配置で並べた全体のラッパー (高さいっぱいを使う前提。別の配置では部品を直接使う)。
-* 状態は `ComposerState` (`TextFieldState` + snapshot state。投票は `PollEditorState`)。バー・フル画面・共有では `ComposerSession` が持つ。単独で使うための
-  `rememberComposerState()` (`rememberSaveable`。添付は保存しない) もあるが、今は呼び出し元が無い。`toDraft()` で `PostDraft` にする。
+* 状態は `ComposerState` (`TextFieldState` + snapshot state。投票は `PollEditorState`)。バー・フル画面・共有・編集のどれも `ComposerSession` が持つ
+  (画面に閉じた `rememberSaveable` の版は無い)。`toDraft()` で `PostDraft` にする。
 * ドメイン: `PostDraft` / `PollDraft` / `DraftAttachment` (+ `UploadState`)。送信可否は純粋関数 `PostDraft.problems(limits)`
   (空・文字数超過・メディアと投票の併用・未アップロード・選択肢の数/空/長さ)。メディアと投票は同時に付けられない (Mastodon の制約)
   ので、片方があるともう片方のボタンを無効にする。

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -43,6 +44,7 @@ import es.aria_on_the_planet.quasar.ui.timeline.visibleColumnCount
 import es.aria_on_the_planet.quasar.ui.component.media.MediaClick
 import es.aria_on_the_planet.quasar.ui.component.post.LocalOwnPostActions
 import es.aria_on_the_planet.quasar.ui.composer.ComposerScreen
+import es.aria_on_the_planet.quasar.ui.composer.ComposerSession
 import es.aria_on_the_planet.quasar.ui.composer.DraftStore
 import es.aria_on_the_planet.quasar.ui.composer.LocalOpenMediaPickerSettings
 import es.aria_on_the_planet.quasar.ui.composer.PostEditorHost
@@ -61,7 +63,6 @@ import es.aria_on_the_planet.quasar.ui.search.SearchViewModel
 import es.aria_on_the_planet.quasar.ui.login.LoginScreen
 import es.aria_on_the_planet.quasar.ui.login.ReloginTarget
 import es.aria_on_the_planet.quasar.ui.mediaviewer.mediaViewerEntry
-import es.aria_on_the_planet.quasar.ui.mediaviewer.openMedia
 import es.aria_on_the_planet.quasar.ui.mediaviewer.MediaViewerArgs
 import es.aria_on_the_planet.quasar.ui.openlink.OpenLinkScreen
 import es.aria_on_the_planet.quasar.ui.openlink.OpenLinkViewModel
@@ -329,7 +330,7 @@ private class BackStackNavigator(
     }
 
     override fun openMedia(click: MediaClick) {
-        openMedia(click, ::openMediaViewer)
+        openMediaViewer(MediaViewerArgs.from(click))
     }
 
     override fun openMediaViewer(args: MediaViewerArgs) {
@@ -363,6 +364,14 @@ private class BackStackNavigator(
     }
 }
 
+/**
+ * この画面 (エントリ) の ViewModel。[create] で作る (ViewModelStore は `rememberViewModelStoreNavEntryDecorator` が
+ * エントリごとに持つ)。factory はコンポジションごとに作り直さない (使うのは ViewModel を作るときだけ)。
+ */
+@Composable
+private inline fun <reified VM : ViewModel> entryViewModel(crossinline create: () -> VM): VM =
+    viewModel<VM>(factory = remember { viewModelFactory { initializer { create() } } })
+
 @Composable
 private fun TimelineEntry(
     container: AppContainer,
@@ -370,16 +379,7 @@ private fun TimelineEntry(
     showHomeRequests: Flow<Unit>,
     onAddAccount: () -> Unit,
 ) {
-    val viewModel: TimelineViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer {
-                TimelineViewModel(
-                    account.account,
-                    account.account.settings.loaded,
-                )
-            }
-        },
-    )
+    val viewModel = entryViewModel { TimelineViewModel(account.account, account.account.settings.loaded) }
     // ドロワーのアカウントの切り替え (保存している表示用の情報で描く)
     val stored by container.accountStore.state.collectAsStateWithLifecycle()
     val accountManager = container.accountManager
@@ -403,73 +403,96 @@ private fun TimelineEntry(
 private fun draftsHere(account: AccountUiContext): DraftStore =
     if (LocalInDetailPanel.current) account.panelDraftStore else account.draftStore
 
-/** クイック投稿バーの無い画面からの返信: 下書き (この画面のもの) の返信先にして投稿画面で書く。 */
+/**
+ * クイック投稿バーの無い画面からの返信・引用 (ブーストの長押し): 下書き (この画面のもの) の返信先・引用先にして
+ * ([start]) 投稿画面で書く。
+ */
 @Composable
-private fun replyInComposer(account: AccountUiContext, navigator: Navigator): (Post) -> Unit {
+private fun startInComposer(
+    account: AccountUiContext,
+    navigator: Navigator,
+    start: ComposerSession.(Post) -> Unit,
+): (Post) -> Unit {
     val inPanel = LocalInDetailPanel.current
     val drafts = draftsHere(account)
     return { post ->
-        drafts.open().startReply(post)
+        drafts.open().start(post)
         navigator.openComposer(panelDraft = inPanel)
     }
 }
 
-/** クイック投稿バーの無い画面からの引用 (ブーストの長押し): 下書きの引用先にして投稿画面で書く。 */
+/**
+ * ポストの一覧を出す画面 (プロフィール・ハッシュタグ・お気に入り等・検索・通知のまとめの中身) に共通の遷移。
+ * [onUserClick] / [onHashtagClick] は画面ごとに「同じプロフィール・同じタグからは遷移しない」にするときに差し替える。
+ */
+private class PostListNavigation(
+    val onBack: () -> Unit,
+    val onUserClick: (User) -> Unit,
+    val onPostClick: (String) -> Unit,
+    val onMediaClick: (MediaClick) -> Unit,
+    val onHashtagClick: (String) -> Unit,
+    val onReply: (Post) -> Unit,
+    val onQuote: (Post) -> Unit,
+)
+
 @Composable
-private fun quoteInComposer(account: AccountUiContext, navigator: Navigator): (Post) -> Unit {
-    val inPanel = LocalInDetailPanel.current
-    val drafts = draftsHere(account)
-    return { post ->
-        drafts.open().startQuote(post)
-        navigator.openComposer(panelDraft = inPanel)
-    }
-}
+private fun postListNavigation(
+    account: AccountUiContext,
+    navigator: Navigator,
+    onUserClick: (User) -> Unit = navigator::openProfile,
+    onHashtagClick: (String) -> Unit = navigator::openHashtag,
+) = PostListNavigation(
+    onBack = navigator::back,
+    onUserClick = onUserClick,
+    onPostClick = navigator::openPost,
+    onMediaClick = navigator::openMedia,
+    onHashtagClick = onHashtagClick,
+    onReply = startInComposer(account, navigator) { startReply(it) },
+    onQuote = startInComposer(account, navigator) { startQuote(it) },
+)
 
 @Composable
 private fun ProfileEntry(container: AppContainer, account: AccountUiContext, key: Route.Profile, navigator: Navigator) {
-    val viewModel: ProfileViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer {
-                ProfileViewModel(
-                    account = account.account,
-                    accountId = key.accountId,
-                    instanceRepository = container.instanceRepository,
-                    emojiRepository = container.emojiRepository,
-                    openUploadSource = container::uploadSource,
-                    prepareImage = { source, limits ->
-                        container.imageReencoder.prepare(
-                            source,
-                            limits,
-                            ImagePrepareOptions(compressOversized = true, stripMetadata = false),
-                        )
-                    },
+    val viewModel = entryViewModel {
+        ProfileViewModel(
+            account = account.account,
+            accountId = key.accountId,
+            instanceRepository = container.instanceRepository,
+            emojiRepository = container.emojiRepository,
+            openUploadSource = container::uploadSource,
+            prepareImage = { source, limits ->
+                container.imageReencoder.prepare(
+                    source,
+                    limits,
+                    ImagePrepareOptions(compressOversized = true, stripMetadata = false),
                 )
-            }
-        },
+            },
+        )
+    }
+    val nav = postListNavigation(
+        account,
+        navigator,
+        // 同じアカウントのポスト (自分の投稿) からは遷移しない
+        onUserClick = { user -> if (user.inServerId != key.accountId) navigator.openProfile(user) },
     )
     ProfileScreen(
         viewModel = viewModel,
-        onBack = navigator::back,
-        // 同じアカウントのポスト (自分の投稿) からは遷移しない
-        onUserClick = { user -> if (user.inServerId != key.accountId) navigator.openProfile(user) },
-        onPostClick = navigator::openPost,
-        onMediaClick = navigator::openMedia,
-        onHashtagClick = navigator::openHashtag,
+        onBack = nav.onBack,
+        onUserClick = nav.onUserClick,
+        onPostClick = nav.onPostClick,
+        onMediaClick = nav.onMediaClick,
+        onHashtagClick = nav.onHashtagClick,
         onFollowingClick = { navigator.openFollowList(key.accountId, FollowListTab.Following) },
         onFollowersClick = { navigator.openFollowList(key.accountId, FollowListTab.Followers) },
         onOpenImage = navigator::openMediaViewer,
-        onReply = replyInComposer(account, navigator),
-        onQuote = quoteInComposer(account, navigator),
+        onReply = nav.onReply,
+        onQuote = nav.onQuote,
     )
 }
 
 @Composable
 private fun FollowListEntry(account: AccountUiContext, key: Route.FollowList, navigator: Navigator) {
-    val viewModel: FollowListViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer { FollowListViewModel(account.account, key.accountId) }
-        },
-    )
+    val viewModel = entryViewModel { FollowListViewModel(account.account, key.accountId) }
     FollowListScreen(
         viewModel = viewModel,
         initialTab = key.tab,
@@ -480,67 +503,60 @@ private fun FollowListEntry(account: AccountUiContext, key: Route.FollowList, na
 
 @Composable
 private fun HashtagEntry(account: AccountUiContext, key: Route.Hashtag, navigator: Navigator) {
-    val viewModel: HashtagViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer { HashtagViewModel(account.account, key.name) }
-        },
+    val viewModel = entryViewModel { HashtagViewModel(account.account, key.name) }
+    val nav = postListNavigation(
+        account,
+        navigator,
+        // 同じハッシュタグからは遷移しない
+        onHashtagClick = { tag -> if (!tag.equals(key.name, ignoreCase = true)) navigator.openHashtag(tag) },
     )
     HashtagScreen(
         viewModel = viewModel,
-        onBack = navigator::back,
-        onUserClick = navigator::openProfile,
-        onPostClick = navigator::openPost,
-        onMediaClick = navigator::openMedia,
-        // 同じハッシュタグからは遷移しない
-        onHashtagClick = { tag -> if (!tag.equals(key.name, ignoreCase = true)) navigator.openHashtag(tag) },
-        onReply = replyInComposer(account, navigator),
-        onQuote = quoteInComposer(account, navigator),
+        onBack = nav.onBack,
+        onUserClick = nav.onUserClick,
+        onPostClick = nav.onPostClick,
+        onMediaClick = nav.onMediaClick,
+        onHashtagClick = nav.onHashtagClick,
+        onReply = nav.onReply,
+        onQuote = nav.onQuote,
     )
 }
 
 @Composable
 private fun PersonalPostsEntry(account: AccountUiContext, key: Route.PersonalPosts, navigator: Navigator) {
-    val viewModel: PersonalPostsViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer { PersonalPostsViewModel(account.account, key.list) }
-        },
-    )
+    val viewModel = entryViewModel { PersonalPostsViewModel(account.account, key.list) }
+    val nav = postListNavigation(account, navigator)
     PersonalPostsScreen(
         viewModel = viewModel,
-        onBack = navigator::back,
-        onUserClick = navigator::openProfile,
-        onPostClick = navigator::openPost,
-        onMediaClick = navigator::openMedia,
-        onHashtagClick = navigator::openHashtag,
-        onReply = replyInComposer(account, navigator),
-        onQuote = quoteInComposer(account, navigator),
+        onBack = nav.onBack,
+        onUserClick = nav.onUserClick,
+        onPostClick = nav.onPostClick,
+        onMediaClick = nav.onMediaClick,
+        onHashtagClick = nav.onHashtagClick,
+        onReply = nav.onReply,
+        onQuote = nav.onQuote,
     )
 }
 
 @Composable
 private fun SearchEntry(account: AccountUiContext, navigator: Navigator) {
-    val viewModel: SearchViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer { SearchViewModel(account.account) }
-        },
-    )
+    val viewModel = entryViewModel { SearchViewModel(account.account) }
+    val nav = postListNavigation(account, navigator)
     SearchScreen(
         viewModel = viewModel,
-        onBack = navigator::back,
-        onUserClick = navigator::openProfile,
-        onPostClick = navigator::openPost,
-        onMediaClick = navigator::openMedia,
-        onHashtagClick = navigator::openHashtag,
-        onReply = replyInComposer(account, navigator),
-        onQuote = quoteInComposer(account, navigator),
+        onBack = nav.onBack,
+        onUserClick = nav.onUserClick,
+        onPostClick = nav.onPostClick,
+        onMediaClick = nav.onMediaClick,
+        onHashtagClick = nav.onHashtagClick,
+        onReply = nav.onReply,
+        onQuote = nav.onQuote,
     )
 }
 
 @Composable
 private fun FollowRequestsEntry(account: AccountUiContext, navigator: Navigator) {
-    val viewModel: FollowRequestsViewModel = viewModel(
-        factory = viewModelFactory { initializer { FollowRequestsViewModel(account.account) } },
-    )
+    val viewModel = entryViewModel { FollowRequestsViewModel(account.account) }
     FollowRequestsScreen(viewModel = viewModel, onBack = navigator::back, onUserClick = navigator::openProfile)
 }
 
@@ -550,42 +566,30 @@ private fun AccountReactionsEntry(
     key: Route.AccountReactions,
     navigator: Navigator,
 ) {
-    val viewModel: AccountReactionsViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer {
-                AccountReactionsViewModel(
-                    account = account.account,
-                    accountId = key.accountId,
-                    type = key.type,
-                    statusIds = key.statusIds,
-                )
-            }
-        },
-    )
+    val viewModel = entryViewModel {
+        AccountReactionsViewModel(
+            account = account.account,
+            accountId = key.accountId,
+            type = key.type,
+            statusIds = key.statusIds,
+        )
+    }
+    val nav = postListNavigation(account, navigator)
     AccountReactionsScreen(
         viewModel = viewModel,
-        onBack = navigator::back,
-        onUserClick = navigator::openProfile,
-        onPostClick = navigator::openPost,
-        onMediaClick = navigator::openMedia,
-        onHashtagClick = navigator::openHashtag,
-        onReply = replyInComposer(account, navigator),
-        onQuote = quoteInComposer(account, navigator),
+        onBack = nav.onBack,
+        onUserClick = nav.onUserClick,
+        onPostClick = nav.onPostClick,
+        onMediaClick = nav.onMediaClick,
+        onHashtagClick = nav.onHashtagClick,
+        onReply = nav.onReply,
+        onQuote = nav.onQuote,
     )
 }
 
 @Composable
 private fun PostEntry(account: AccountUiContext, key: Route.Post, navigator: Navigator) {
-    val viewModel: PostViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer {
-                PostViewModel(
-                    account = account.account,
-                    statusId = key.statusId,
-                )
-            }
-        },
-    )
+    val viewModel = entryViewModel { PostViewModel(account = account.account, statusId = key.statusId) }
     PostScreen(
         viewModel = viewModel,
         drafts = draftsHere(account),
@@ -604,11 +608,7 @@ private fun PostEntry(account: AccountUiContext, key: Route.Post, navigator: Nav
 
 @Composable
 private fun PostHistoryEntry(account: AccountUiContext, key: Route.PostHistory, navigator: Navigator) {
-    val viewModel: PostHistoryViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer { PostHistoryViewModel(account.account, key.statusId) }
-        },
-    )
+    val viewModel = entryViewModel { PostHistoryViewModel(account.account, key.statusId) }
     PostHistoryScreen(
         viewModel = viewModel,
         statusId = key.statusId,
@@ -623,11 +623,7 @@ private fun PostHistoryEntry(account: AccountUiContext, key: Route.PostHistory, 
 
 @Composable
 private fun PostReactionsEntry(account: AccountUiContext, key: Route.PostReactions, navigator: Navigator) {
-    val viewModel: PostReactionsViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer { PostReactionsViewModel(account.account, key.statusId) }
-        },
-    )
+    val viewModel = entryViewModel { PostReactionsViewModel(account.account, key.statusId) }
     PostReactionsScreen(
         viewModel = viewModel,
         initialTab = key.tab,
@@ -644,11 +640,7 @@ private fun OpenLinkEntry(
     navigator: Navigator,
     onResolved: (Route) -> Unit,
 ) {
-    val viewModel: OpenLinkViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer { OpenLinkViewModel(account.account, key.query) }
-        },
-    )
+    val viewModel = entryViewModel { OpenLinkViewModel(account.account, key.query) }
     OpenLinkScreen(viewModel = viewModel, onBack = navigator::back, onResolved = onResolved)
 }
 

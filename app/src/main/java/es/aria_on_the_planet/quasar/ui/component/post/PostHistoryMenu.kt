@@ -17,10 +17,7 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -37,6 +34,7 @@ import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import es.aria_on_the_planet.quasar.ui.component.list.LoadErrorMessage
 import es.aria_on_the_planet.quasar.ui.component.menu.ActionMenu
 import es.aria_on_the_planet.quasar.ui.feed.LoadError
+import es.aria_on_the_planet.quasar.ui.component.layout.rememberLastNonNull
 
 /** 編集履歴のシート ([PostHistoryMenu]) の中身。 */
 @Immutable
@@ -62,8 +60,7 @@ fun PostHistoryMenu(
     onSelect: (index: Int) -> Unit,
 ) {
     // 閉じるアニメーションの間も中身を出しておく
-    var shown by remember { mutableStateOf(state) }
-    if (state != null) shown = state
+    val shown = rememberLastNonNull(state)
     ActionMenu(
         expanded = state != null,
         onDismissRequest = onDismissRequest,

@@ -71,7 +71,6 @@ import dev.chrisbanes.haze.HazeState
 import es.aria_on_the_planet.quasar.ui.component.blur.surfaceBlur
 import es.aria_on_the_planet.quasar.ui.component.blur.rememberSurfaceBlurStyle
 import es.aria_on_the_planet.quasar.R
-import es.aria_on_the_planet.quasar.domain.model.Post
 import es.aria_on_the_planet.quasar.domain.model.characterCount
 import es.aria_on_the_planet.quasar.domain.model.isEmpty
 import es.aria_on_the_planet.quasar.domain.model.problems
@@ -97,6 +96,7 @@ import es.aria_on_the_planet.quasar.ui.component.composer.rememberMentionSuggest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import es.aria_on_the_planet.quasar.ui.component.layout.rememberLastNonNull
 
 /**
  * メイン画面の下に浮かぶクイック投稿バー。後ろの一覧 ([hazeState] の source) をぼかして重ねる。
@@ -211,11 +211,10 @@ fun QuickPostBar(
             .animateContentSize(),
     ) {
         ExpandHandle(onExpand = onExpand)
-        // 消えるアニメーションの間も前の返信先を出しておく (表示用に覚えるだけなので State にしない)
-        val lastReplyTarget = remember { arrayOfNulls<Post>(1) }
-        if (replyTarget != null) lastReplyTarget[0] = replyTarget
+        // 消えるアニメーションの間も前の返信先を出しておく
+        val lastReplyTarget = rememberLastNonNull(replyTarget)
         AnimatedVisibility(replyTarget != null) {
-            lastReplyTarget[0]?.let { target ->
+            lastReplyTarget?.let { target ->
                 ReplyTargetPreview(
                     post = target,
                     onCancel = session::cancelReply,
@@ -270,10 +269,9 @@ fun QuickPostBar(
             Spacer(Modifier.width(8.dp))
             SendButton(enabled = canSubmit && enabled, sending = state.sending, onClick = rememberConfirmedSubmit(session))
         }
-        val lastQuoteTarget = remember { arrayOfNulls<Post>(1) }
-        if (quoteTarget != null) lastQuoteTarget[0] = quoteTarget
+        val lastQuoteTarget = rememberLastNonNull(quoteTarget)
         AnimatedVisibility(quoteTarget != null) {
-            lastQuoteTarget[0]?.let { target ->
+            lastQuoteTarget?.let { target ->
                 QuoteTargetPreview(
                     post = target,
                     onCancel = session::cancelQuote,

@@ -44,6 +44,7 @@ import es.aria_on_the_planet.quasar.ui.component.user.UserIcon
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import es.aria_on_the_planet.quasar.ui.component.layout.rememberLastNonNull
 
 /** メンションの候補を引く (`@` を除いた `user` / `user@dom` → アカウント)。失敗は空で返す。 */
 typealias MentionSearch = suspend (query: String) -> List<User>
@@ -112,8 +113,7 @@ fun rememberMentionSuggestions(field: TextFieldState, search: MentionSearch?): S
 fun MentionSuggestionMenu(suggestions: MentionSuggestions?, showAvatars: Boolean = true) {
     var dismissedQuery by remember { mutableStateOf<AutocompleteQuery?>(null) }
     // 閉じるアニメーションの間も直前の候補を出しておく
-    val current = remember { LastNonNull<MentionSuggestions>() }
-    val shown = current.update(suggestions)
+    val shown = rememberLastNonNull(suggestions)
     // 親 (アンカー) のウィンドウ内の位置
     var anchor by remember { mutableStateOf<Rect?>(null) }
     Spacer(Modifier.onGloballyPositioned { anchor = it.parentLayoutCoordinates?.boundsInWindow() })

@@ -1,15 +1,13 @@
 package es.aria_on_the_planet.quasar.ui.follows
 
 import android.util.Log
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import es.aria_on_the_planet.quasar.data.account.AccountContext
-import es.aria_on_the_planet.quasar.domain.model.Page
 import es.aria_on_the_planet.quasar.domain.model.Profile
 import es.aria_on_the_planet.quasar.domain.model.User
 import es.aria_on_the_planet.quasar.ui.feed.FeedState
-import es.aria_on_the_planet.quasar.ui.feed.PagedFeed
-import es.aria_on_the_planet.quasar.ui.feed.appendDistinct
+import es.aria_on_the_planet.quasar.ui.feed.TabbedFeedViewModel
+import es.aria_on_the_planet.quasar.ui.feed.userFeed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,14 +34,14 @@ data class FollowListState(
 class FollowListViewModel(
     account: AccountContext,
     private val accountId: String,
-) : ViewModel() {
+) : TabbedFeedViewModel<FollowListTab>() {
     private val repository = account.accountRepository
 
     private val profile = MutableStateFlow<Profile?>(null)
 
     // max_id はフォロー関係の ID なので、Link ヘッダから得た Page.nextMaxId でページングする
-    private val following = userFeed { maxId -> repository.fetchFollowing(accountId, maxId) }
-    private val followers = userFeed { maxId -> repository.fetchFollowers(accountId, maxId) }
+    private val following = userFeed(viewModelScope) { maxId -> repository.fetchFollowing(accountId, maxId) }
+    private val followers = userFeed(viewModelScope) { maxId -> repository.fetchFollowers(accountId, maxId) }
 
     val state: StateFlow<FollowListState> = combine(profile, following.state, followers.state, ::FollowListState)
         .stateIn(viewModelScope, SharingStarted.Eagerly, FollowListState())
@@ -60,24 +58,10 @@ class FollowListViewModel(
         }
     }
 
-    /** タブを開いたときに呼ぶ。読み込み済みなら何もしない。 */
-    fun ensureLoaded(tab: FollowListTab) = feedOf(tab).ensureLoaded()
-
-    fun refresh(tab: FollowListTab) = feedOf(tab).refresh()
-
-    fun loadMore(tab: FollowListTab) = feedOf(tab).loadMore()
-
-    private fun feedOf(tab: FollowListTab) = when (tab) {
+    override fun feedOf(tab: FollowListTab) = when (tab) {
         FollowListTab.Following -> following
         FollowListTab.Followers -> followers
     }
-
-    private fun userFeed(fetch: suspend (maxId: String?) -> Page<User>) =
-        PagedFeed<User, User>(
-            scope = viewModelScope,
-            append = appendDistinct(idOf = { it.inServerId }),
-            fetchPage = fetch,
-        )
 
     private companion object {
         const val TAG = "FollowListViewModel"

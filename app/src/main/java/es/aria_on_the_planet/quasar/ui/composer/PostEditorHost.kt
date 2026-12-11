@@ -9,12 +9,10 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.aria_on_the_planet.quasar.R
+import es.aria_on_the_planet.quasar.ui.component.layout.rememberLastNonNull
 
 /**
  * 自分のポストの編集 ([PostEditStore.editor]) のフルの投稿画面を下から重ねて出し、編集・削除の失敗を Toast で知らせる。
@@ -35,8 +33,7 @@ fun PostEditorHost(store: PostEditStore) {
 
     val editor by store.editor.collectAsStateWithLifecycle()
     // 閉じるアニメーションの間も最後の投稿欄を出しておく
-    var lastEditor by remember { mutableStateOf(editor) }
-    if (editor != null) lastEditor = editor
+    val lastEditor = rememberLastNonNull(editor)
     AnimatedVisibility(
         visible = editor != null,
         enter = slideInVertically { it } + fadeIn(),

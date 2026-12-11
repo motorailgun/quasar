@@ -63,7 +63,7 @@ class MastodonApi(
         maxId: String? = null,
         limit: Int = DEFAULT_LIMIT,
         sinceId: String? = null,
-    ): List<StatusDto> = getStatuses(serverUrl, accessToken, "api/v1/timelines/home") {
+    ): List<StatusDto> = get(serverUrl, accessToken, "api/v1/timelines/home") {
         maxId?.let { addQueryParameter("max_id", it) }
         sinceId?.let { addQueryParameter("since_id", it) }
         addQueryParameter("limit", limit.toString())
@@ -76,7 +76,7 @@ class MastodonApi(
         maxId: String? = null,
         limit: Int = DEFAULT_LIMIT,
         sinceId: String? = null,
-    ): List<StatusDto> = getStatuses(serverUrl, accessToken, "api/v1/timelines/public") {
+    ): List<StatusDto> = get(serverUrl, accessToken, "api/v1/timelines/public") {
         if (local) addQueryParameter("local", "true")
         maxId?.let { addQueryParameter("max_id", it) }
         sinceId?.let { addQueryParameter("since_id", it) }
@@ -90,7 +90,7 @@ class MastodonApi(
         hashtag: String,
         maxId: String? = null,
         limit: Int = DEFAULT_LIMIT,
-    ): List<StatusDto> = getStatuses(serverUrl, accessToken, "api/v1/timelines/tag/$hashtag") {
+    ): List<StatusDto> = get(serverUrl, accessToken, "api/v1/timelines/tag/$hashtag") {
         maxId?.let { addQueryParameter("max_id", it) }
         addQueryParameter("limit", limit.toString())
     }
@@ -181,10 +181,8 @@ class MastodonApi(
         accessToken: String,
         id: String,
         params: List<Pair<String, String>>,
-    ): StatusDto {
-        val url = serverUrl.toHttpUrl().newBuilder().addPathSegments("api/v1/statuses/$id").build()
-        val body = FormBody.Builder().apply { params.forEach { (name, value) -> add(name, value) } }.build()
-        return execute(Request.Builder().url(url).put(body), accessToken)
+    ): StatusDto = post(serverUrl, accessToken, "api/v1/statuses/$id", method = "PUT") {
+        params.forEach { (name, value) -> add(name, value) }
     }
 
     /** 自分のポストを削除する (要認証)。https://docs.joinmastodon.org/methods/statuses/#delete */
@@ -221,9 +219,7 @@ class MastodonApi(
 
     /** 投稿前のメディアの代替テキストを変える (要認証)。https://docs.joinmastodon.org/methods/media/#update */
     suspend fun updateMediaDescription(serverUrl: String, accessToken: String, id: String, description: String) {
-        val url = serverUrl.toHttpUrl().newBuilder().addPathSegments("api/v1/media/$id").build()
-        val body = FormBody.Builder().add("description", description).build()
-        execute<MediaAttachmentDto>(Request.Builder().url(url).put(body), accessToken)
+        post<MediaAttachmentDto>(serverUrl, accessToken, "api/v1/media/$id", method = "PUT") { add("description", description) }
     }
 
     /** サーバのカスタム絵文字 (認証不要)。https://docs.joinmastodon.org/methods/custom_emojis/ */
@@ -316,7 +312,7 @@ class MastodonApi(
         limit: Int = DEFAULT_LIMIT,
         pinned: Boolean = false,
         onlyMedia: Boolean = false,
-    ): List<StatusDto> = getStatuses(serverUrl, accessToken, "api/v1/accounts/$id/statuses") {
+    ): List<StatusDto> = get(serverUrl, accessToken, "api/v1/accounts/$id/statuses") {
         maxId?.let { addQueryParameter("max_id", it) }
         addQueryParameter("limit", limit.toString())
         if (pinned) addQueryParameter("pinned", "true")
@@ -337,7 +333,7 @@ class MastodonApi(
         relation: String,
         maxId: String? = null,
         limit: Int = DEFAULT_LIMIT,
-    ): LinkedPage<AccountDto> = linkedAccounts(serverUrl, accessToken, "api/v1/accounts/$id/$relation", maxId, limit)
+    ): LinkedPage<AccountDto> = linked(serverUrl, accessToken, "api/v1/accounts/$id/$relation", maxId, limit)
 
     /**
      * ポストをブーストした (https://docs.joinmastodon.org/methods/statuses/#reblogged_by) /
@@ -352,44 +348,28 @@ class MastodonApi(
         reaction: String,
         maxId: String? = null,
         limit: Int = DEFAULT_LIMIT,
-    ): LinkedPage<AccountDto> = linkedAccounts(serverUrl, accessToken, "api/v1/statuses/$statusId/$reaction", maxId, limit)
-
-    private suspend fun linkedAccounts(
-        serverUrl: String,
-        accessToken: String,
-        path: String,
-        maxId: String?,
-        limit: Int,
-    ): LinkedPage<AccountDto> {
-        val url = serverUrl.toHttpUrl().newBuilder()
-            .addPathSegments(path)
-            .apply { maxId?.let { addQueryParameter("max_id", it) } }
-            .addQueryParameter("limit", limit.toString())
-            .build()
-        val (items, headers) = executeWithHeaders<List<AccountDto>>(Request.Builder().url(url), accessToken)
-        return LinkedPage(items, nextMaxIdFromLinkHeader(headers["Link"]))
-    }
+    ): LinkedPage<AccountDto> = linked(serverUrl, accessToken, "api/v1/statuses/$statusId/$reaction", maxId, limit)
 
     /**
      * ログイン中のユーザーがお気に入りにしたポスト (https://docs.joinmastodon.org/methods/favourites/#get)。要認証。
      * 他人のお気に入りを取る API は無い。`max_id` はお気に入りの ID なので、次ページの `max_id` は Link ヘッダから取る。
      */
     suspend fun favourites(serverUrl: String, accessToken: String, maxId: String? = null, limit: Int = DEFAULT_LIMIT) =
-        linkedStatuses(serverUrl, accessToken, "api/v1/favourites", maxId, limit)
+        linked<StatusDto>(serverUrl, accessToken, "api/v1/favourites", maxId, limit)
 
     /**
      * ログイン中のユーザーがブックマークしたポスト (https://docs.joinmastodon.org/methods/bookmarks/#get)。要認証。
      * `max_id` はブックマークの ID なので、次ページの `max_id` は Link ヘッダから取る。
      */
     suspend fun bookmarks(serverUrl: String, accessToken: String, maxId: String? = null, limit: Int = DEFAULT_LIMIT) =
-        linkedStatuses(serverUrl, accessToken, "api/v1/bookmarks", maxId, limit)
+        linked<StatusDto>(serverUrl, accessToken, "api/v1/bookmarks", maxId, limit)
 
     /**
      * 自分へのフォローリクエスト (https://docs.joinmastodon.org/methods/follow_requests/#get)。要認証。
      * `max_id` はリクエストの ID なので、次ページの `max_id` は Link ヘッダから取る。
      */
     suspend fun followRequests(serverUrl: String, accessToken: String, maxId: String? = null, limit: Int = DEFAULT_LIMIT) =
-        linkedAccounts(serverUrl, accessToken, "api/v1/follow_requests", maxId, limit)
+        linked<AccountDto>(serverUrl, accessToken, "api/v1/follow_requests", maxId, limit)
 
     /**
      * 非公開の返信 (ダイレクト) の会話 (https://docs.joinmastodon.org/methods/conversations/#get)。要認証。
@@ -400,29 +380,22 @@ class MastodonApi(
         accessToken: String,
         maxId: String? = null,
         limit: Int = DEFAULT_LIMIT,
-    ): LinkedPage<ConversationDto> {
-        val url = serverUrl.toHttpUrl().newBuilder()
-            .addPathSegments("api/v1/conversations")
-            .apply { maxId?.let { addQueryParameter("max_id", it) } }
-            .addQueryParameter("limit", limit.toString())
-            .build()
-        val (items, headers) = executeWithHeaders<List<ConversationDto>>(Request.Builder().url(url), accessToken)
-        return LinkedPage(items, nextMaxIdFromLinkHeader(headers["Link"]))
-    }
+    ): LinkedPage<ConversationDto> = linked(serverUrl, accessToken, "api/v1/conversations", maxId, limit)
 
-    private suspend fun linkedStatuses(
+    /** Link ヘッダでページングする一覧の 1 ページ。次ページの `max_id` は Link ヘッダの `rel="next"` から取る。 */
+    private suspend inline fun <reified T> linked(
         serverUrl: String,
         accessToken: String,
         path: String,
         maxId: String?,
         limit: Int,
-    ): LinkedPage<StatusDto> {
+    ): LinkedPage<T> {
         val url = serverUrl.toHttpUrl().newBuilder()
             .addPathSegments(path)
             .apply { maxId?.let { addQueryParameter("max_id", it) } }
             .addQueryParameter("limit", limit.toString())
             .build()
-        val (items, headers) = executeWithHeaders<List<StatusDto>>(Request.Builder().url(url), accessToken)
+        val (items, headers) = executeWithHeaders<List<T>>(Request.Builder().url(url), accessToken)
         return LinkedPage(items, nextMaxIdFromLinkHeader(headers["Link"]))
     }
 
@@ -514,13 +487,6 @@ class MastodonApi(
         ids.forEach { addQueryParameter("id[]", it) }
     }
 
-    private suspend fun getStatuses(
-        serverUrl: String,
-        accessToken: String,
-        path: String,
-        query: HttpUrl.Builder.() -> Unit,
-    ): List<StatusDto> = get(serverUrl, accessToken, path, query)
-
     private suspend inline fun <reified T> get(
         serverUrl: String,
         accessToken: String?,
@@ -534,16 +500,18 @@ class MastodonApi(
         return execute(Request.Builder().url(url), accessToken)
     }
 
+    /** フォームを送る。[method] は既定の POST のほか、編集等の PUT。 */
     private suspend inline fun <reified T> post(
         serverUrl: String,
         accessToken: String?,
         path: String,
+        method: String = "POST",
         headers: Map<String, String> = emptyMap(),
         crossinline form: FormBody.Builder.() -> Unit,
     ): T {
         val url = serverUrl.toHttpUrl().newBuilder().addPathSegments(path).build()
         val body: RequestBody = FormBody.Builder().apply(form).build()
-        val builder = Request.Builder().url(url).post(body)
+        val builder = Request.Builder().url(url).method(method, body)
         headers.forEach { (name, value) -> builder.header(name, value) }
         return execute(builder, accessToken)
     }

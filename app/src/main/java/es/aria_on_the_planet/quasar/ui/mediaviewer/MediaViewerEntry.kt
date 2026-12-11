@@ -9,7 +9,6 @@ import androidx.navigation3.runtime.NavKey
 import es.aria_on_the_planet.quasar.data.network.currentNetworkCost
 import es.aria_on_the_planet.quasar.di.AppContainer
 import es.aria_on_the_planet.quasar.domain.model.mediaSaveTarget
-import es.aria_on_the_planet.quasar.ui.component.media.MediaClick
 import es.aria_on_the_planet.quasar.ui.component.player.createMediaPlayer
 import es.aria_on_the_planet.quasar.ui.navigation.OverlaySceneStrategy
 import es.aria_on_the_planet.quasar.ui.navigation.Route
@@ -44,12 +43,4 @@ fun EntryProviderScope<NavKey>.mediaViewerEntry(container: AppContainer, onBack:
             onSave = { media -> mediaSaveTarget(media)?.takeIf { container.mediaDownloader.save(it) } },
         )
     }
-}
-
-/**
- * 添付メディアのタップ。[openViewer] (メディアビューア) で開く。unknown もビューアで種類を調べ、分からなければそこから
- * ブラウザで開く (`UnknownPage`)。開く側の画面のインライン再生は、呼び出し元 (`MediaAttachments`) が止めている。
- */
-fun openMedia(click: MediaClick, openViewer: (MediaViewerArgs) -> Unit) {
-    openViewer(MediaViewerArgs.from(click))
 }

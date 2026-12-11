@@ -4,14 +4,12 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import es.aria_on_the_planet.quasar.data.account.AccountContext
-import es.aria_on_the_planet.quasar.data.repository.withPoll
 import es.aria_on_the_planet.quasar.ui.feed.withPostChange
 import es.aria_on_the_planet.quasar.domain.model.NotificationType
 import es.aria_on_the_planet.quasar.domain.model.Post
 import es.aria_on_the_planet.quasar.domain.model.PostAction
 import es.aria_on_the_planet.quasar.domain.model.User
-import es.aria_on_the_planet.quasar.ui.feed.PostActionController
-import es.aria_on_the_planet.quasar.ui.feed.submitVote
+import es.aria_on_the_planet.quasar.ui.feed.PostInteractions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -109,20 +107,12 @@ class AccountReactionsViewModel(
         null
     }
 
-    suspend fun vote(post: Post, choices: List<Int>): Boolean =
-        viewModelScope.submitVote(statusRepository, post, choices) { poll ->
-            updatePosts { it.withPoll(poll) }
-        }
+    private val interactions = PostInteractions(viewModelScope, statusRepository, TAG, ::updatePosts)
 
-    private val postActions = PostActionController(
-        scope = viewModelScope,
-        send = { statusId, action -> statusRepository.perform(statusId, action) },
-        update = ::updatePosts,
-        onError = { message, error -> Log.w(TAG, message, error) },
-    )
+    suspend fun vote(post: Post, choices: List<Int>): Boolean = interactions.vote(post, choices)
 
     /** ブースト・お気に入り・ブックマーク (またはその取り消し) を行う。 */
-    fun performAction(post: Post, action: PostAction) = postActions.perform(post, action)
+    fun performAction(post: Post, action: PostAction) = interactions.perform(post, action)
 
     private fun updatePosts(transform: (Post) -> Post) {
         _state.update { it.copy(posts = it.posts.map(transform)) }

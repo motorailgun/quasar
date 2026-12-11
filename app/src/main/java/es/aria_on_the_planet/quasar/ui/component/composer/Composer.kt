@@ -59,7 +59,7 @@ import es.aria_on_the_planet.quasar.domain.model.characterCount
  *
  * @param account 投稿するアカウント。取得前は `null` (アイコンはプレースホルダ)。
  * @param onAttachMedia メディア追加ボタン (端末のメディアを選ぶ画面を開く)。
- * @param onRemoveAttachment 添付の ✕。アップロードを止める等が要るなら差し替える。
+ * @param onRemoveAttachment 添付の ✕ (アップロードを止めて外す)。
  * @param onRetryAttachment 通信エラーで失敗した添付のタップ。
  * @param onAttachmentDescriptionChange 代替テキストのダイアログで保存したとき。
  * @param emojis サーバのカスタム絵文字。`:sho` の補完 (ツールバー直上の帯)、ピッカー、入力中の `:shortcode:` の強調に使う。
@@ -85,7 +85,7 @@ fun Composer(
     visibilityEditable: Boolean = true,
     autoFocus: Boolean = false,
     onAttachMedia: () -> Unit = {},
-    onRemoveAttachment: (DraftAttachment) -> Unit = { state.removeAttachment(it.localId) },
+    onRemoveAttachment: (DraftAttachment) -> Unit,
     onRetryAttachment: (DraftAttachment) -> Unit = {},
     onAttachmentDescriptionChange: (DraftAttachment, String) -> Unit = { attachment, description ->
         state.attachments = state.attachments.map { if (it.localId == attachment.localId) it.copy(description = description) else it }

@@ -57,20 +57,12 @@ fun reencodedFileName(original: String, format: ReencodeFormat): String =
  * 1 枚の画像として読むので、作り直すとアニメーションが消える)。
  */
 fun isAnimatedPng(bytes: ByteArray): Boolean {
-    if (bytes.size < PngSignature.size || !PngSignature.indices.all { bytes[it] == PngSignature[it] }) return false
-    var offset = PngSignature.size
-    while (offset + 8 <= bytes.size) {
-        val length = ((bytes[offset].toInt() and 0xFF) shl 24) or
-            ((bytes[offset + 1].toInt() and 0xFF) shl 16) or
-            ((bytes[offset + 2].toInt() and 0xFF) shl 8) or
-            (bytes[offset + 3].toInt() and 0xFF)
-        val type = String(bytes, offset + 4, 4, Charsets.US_ASCII)
-        if (type == "acTL") return true
-        if (type == "IDAT" || length < 0) return false
-        // 長さ + 種類 + 中身 + CRC
-        offset += 12 + length
+    var animated = false
+    forEachPngChunk(bytes) { type, _, _ ->
+        animated = type == "acTL"
+        !animated && type != "IDAT"
     }
-    return false
+    return animated
 }
 
 /**
@@ -86,5 +78,3 @@ fun profileImageLimits(attachmentMimeTypes: Set<String>?): ImageUploadLimits = I
 
 private const val ProfileImageMaxBytes = 2L * 1024 * 1024
 private val ProfileImageMimeTypes = setOf("image/jpeg", "image/png", "image/gif")
-
-private val PngSignature = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)

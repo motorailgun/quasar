@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -164,7 +163,7 @@ fun SearchScreen(
                 .padding(padding),
         ) {
             ConnectedTabRow(
-                tabs = tabs.map { ConnectedTab(stringResource(it.label()), it.icon(), it.selectedIcon()) },
+                tabs = tabs.map { it.toConnectedTab() },
                 selectedIndex = pagerState.targetPage,
                 onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index, animationSpec = spatialSpec) } },
             )
@@ -277,20 +276,9 @@ private fun SearchStatus(feed: FeedState<*>) {
     )
 }
 
-private fun SearchTab.label(): Int = when (this) {
-    SearchTab.Accounts -> R.string.search_tab_accounts
-    SearchTab.Posts -> R.string.search_tab_posts
-    SearchTab.Hashtags -> R.string.search_tab_hashtags
-}
-
-private fun SearchTab.icon(): ImageVector = when (this) {
-    SearchTab.Accounts -> Symbols.Outlined.Person
-    SearchTab.Posts -> Symbols.Outlined.Article
-    SearchTab.Hashtags -> Symbols.Outlined.Tag
-}
-
-private fun SearchTab.selectedIcon(): ImageVector = when (this) {
-    SearchTab.Accounts -> Symbols.Filled.Person
-    SearchTab.Posts -> Symbols.Filled.Article
-    SearchTab.Hashtags -> Symbols.Filled.Tag
+@Composable
+private fun SearchTab.toConnectedTab(): ConnectedTab = when (this) {
+    SearchTab.Accounts -> ConnectedTab(stringResource(R.string.search_tab_accounts), Symbols.Outlined.Person, Symbols.Filled.Person)
+    SearchTab.Posts -> ConnectedTab(stringResource(R.string.search_tab_posts), Symbols.Outlined.Article, Symbols.Filled.Article)
+    SearchTab.Hashtags -> ConnectedTab(stringResource(R.string.search_tab_hashtags), Symbols.Outlined.Tag, Symbols.Filled.Tag)
 }

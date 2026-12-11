@@ -38,7 +38,10 @@ interface Navigator {
     /** 投稿画面 (下書きは共有)。[panelDraft] なら詳細のパネルの下書きを書く。 */
     fun openComposer(panelDraft: Boolean = false)
 
-    /** 添付メディアのタップ。unknown は元のファイルをブラウザで開き、それ以外はメディアビューア。 */
+    /**
+     * 添付メディアのタップ。メディアビューアで開く。unknown もビューアで種類を調べ、分からなければそこからブラウザで開く
+     * (`UnknownPage`)。開く側の画面のインライン再生は、呼び出し元 (`MediaAttachments`) が止めている。
+     */
     fun openMedia(click: MediaClick)
 
     /** メディアビューア。ポストの添付以外 (プロフィールのアイコン等) はこちらを直接使う。 */

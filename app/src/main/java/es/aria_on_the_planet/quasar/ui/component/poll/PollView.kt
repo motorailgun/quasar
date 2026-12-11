@@ -91,11 +91,7 @@ private fun PollResults(poll: Poll, language: String?) {
                 contentAlignment = Alignment.CenterStart,
             ) {
                 // 得票率のバー (0% でも存在が分かるよう最小幅を持たせる)
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .padding(end = 0.dp),
-                ) {
+                Box(Modifier.matchParentSize()) {
                     Box(
                         Modifier
                             .fillMaxHeight()

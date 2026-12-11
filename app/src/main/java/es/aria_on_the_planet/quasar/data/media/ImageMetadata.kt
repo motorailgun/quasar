@@ -104,21 +104,34 @@ internal fun orientationExif(orientation: Int): ByteArray {
 private fun stripPng(bytes: ByteArray): ByteArray? {
     val out = ByteArrayOutputStream(bytes.size)
     out.write(bytes, 0, PngSignature.size)
-    var offset = PngSignature.size
     var removed = false
-    while (offset + 8 <= bytes.size) {
-        val length = bytes.intBigEndian(offset)
-        if (length < 0 || offset + 12 + length > bytes.size) return null
-        val type = bytes.ascii(offset + 4, 4)
+    val intact = forEachPngChunk(bytes) { type, offset, size ->
         if (type in PngMetadataChunks) {
             removed = true
         } else {
-            out.write(bytes, offset, 12 + length)
+            out.write(bytes, offset, size)
         }
-        offset += 12 + length
-        if (type == "IEND") break
+        type != "IEND"
     }
-    return if (removed) out.toByteArray() else null
+    return if (intact && removed) out.toByteArray() else null
+}
+
+/**
+ * PNG ([bytes]) の署名の後のチャンクを先頭から順に [action] に渡す (種類と、長さ + 種類 + 中身 + CRC のチャンク全体の
+ * 位置・バイト数)。[action] が `false` を返したらそこで止める。PNG でない・長さが壊れている・途中で切れているチャンクに
+ * 当たったら `false` を返す。
+ */
+internal fun forEachPngChunk(bytes: ByteArray, action: (type: String, offset: Int, size: Int) -> Boolean): Boolean {
+    if (!bytes.startsWith(PngSignature)) return false
+    var offset = PngSignature.size
+    while (offset + 8 <= bytes.size) {
+        val length = bytes.intBigEndian(offset)
+        // 足すと溢れうるので引いて比べる
+        if (length < 0 || length > bytes.size - offset - 12) return false
+        if (!action(bytes.ascii(offset + 4, 4), offset, 12 + length)) break
+        offset += 12 + length
+    }
+    return true
 }
 
 private fun stripWebp(bytes: ByteArray): ByteArray? {

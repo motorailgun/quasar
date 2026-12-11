@@ -7,11 +7,9 @@ import es.aria_on_the_planet.quasar.data.account.AccountContext
 import es.aria_on_the_planet.quasar.data.remote.MastodonApiException
 import es.aria_on_the_planet.quasar.data.repository.PostChange
 import es.aria_on_the_planet.quasar.data.repository.PostThread
-import es.aria_on_the_planet.quasar.data.repository.withPoll
 import es.aria_on_the_planet.quasar.domain.model.Post
 import es.aria_on_the_planet.quasar.domain.model.PostAction
-import es.aria_on_the_planet.quasar.ui.feed.PostActionController
-import es.aria_on_the_planet.quasar.ui.feed.submitVote
+import es.aria_on_the_planet.quasar.ui.feed.PostInteractions
 import es.aria_on_the_planet.quasar.ui.feed.withPostChange
 import es.aria_on_the_planet.quasar.ui.component.post.PostHistoryMenuState
 import kotlinx.coroutines.CancellationException
@@ -76,20 +74,12 @@ class PostViewModel(
         }
     }
 
-    suspend fun vote(post: Post, choices: List<Int>): Boolean =
-        viewModelScope.submitVote(repository, post, choices) { poll ->
-            updatePosts { it.withPoll(poll) }
-        }
+    private val interactions = PostInteractions(viewModelScope, repository, TAG, ::updatePosts)
 
-    private val postActions = PostActionController(
-        scope = viewModelScope,
-        send = { id, action -> repository.perform(id, action) },
-        update = ::updatePosts,
-        onError = { message, error -> Log.w(TAG, message, error) },
-    )
+    suspend fun vote(post: Post, choices: List<Int>): Boolean = interactions.vote(post, choices)
 
     /** ブースト・お気に入り・ブックマーク (またはその取り消し) を行う。 */
-    fun performAction(post: Post, action: PostAction) = postActions.perform(post, action)
+    fun performAction(post: Post, action: PostAction) = interactions.perform(post, action)
 
     private fun applyPostChange(change: PostChange) {
         _state.update { s ->

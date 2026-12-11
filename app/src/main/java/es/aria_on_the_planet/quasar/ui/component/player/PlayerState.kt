@@ -2,6 +2,7 @@ package es.aria_on_the_planet.quasar.ui.component.player
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -12,48 +13,52 @@ import java.util.Locale
 
 /** [player] が再生中か。`null` なら常に `false`。 */
 @Composable
-fun rememberIsPlaying(player: Player?): State<Boolean> {
-    val state = remember(player) { mutableStateOf(player?.isPlaying == true) }
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
+fun rememberIsPlaying(player: Player?): State<Boolean> =
+    rememberPlayerState(player, initial = { player?.isPlaying == true }) { state ->
+        object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 state.value = isPlaying
             }
         }
-        player?.addListener(listener)
-        onDispose { player?.removeListener(listener) }
     }
-    return state
-}
 
 /** [player] が読み込み待ち ([Player.STATE_BUFFERING]、最初の読み込みと再生途中の両方) か。`null` なら常に `false`。 */
 @Composable
-fun rememberIsBuffering(player: Player?): State<Boolean> {
-    val state = remember(player) { mutableStateOf(player?.playbackState == Player.STATE_BUFFERING) }
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
+fun rememberIsBuffering(player: Player?): State<Boolean> =
+    rememberPlayerState(player, initial = { player?.playbackState == Player.STATE_BUFFERING }) { state ->
+        object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 state.value = playbackState == Player.STATE_BUFFERING
             }
         }
-        player?.addListener(listener)
-        onDispose { player?.removeListener(listener) }
     }
-    return state
-}
 
 /** 再生中のメディアに音声トラックがあるか (gifv には無い)。トラックが分かるまでは `false`。 */
 @Composable
-fun rememberHasAudio(player: Player?): State<Boolean> {
-    val state = remember(player) { mutableStateOf(player?.currentTracks?.hasAudio() == true) }
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
+fun rememberHasAudio(player: Player?): State<Boolean> =
+    rememberPlayerState(player, initial = { player?.currentTracks?.hasAudio() == true }) { state ->
+        object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
                 state.value = tracks.hasAudio()
             }
         }
-        player?.addListener(listener)
-        onDispose { player?.removeListener(listener) }
+    }
+
+/**
+ * [player] の値を [State] で持つ。最初は [initial] で読み、[listener] (渡した状態を書き換える) で追従する。
+ * [player] が替わったら読み直して付け替える。
+ */
+@Composable
+private fun <T> rememberPlayerState(
+    player: Player?,
+    initial: () -> T,
+    listener: (MutableState<T>) -> Player.Listener,
+): State<T> {
+    val state = remember(player) { mutableStateOf(initial()) }
+    DisposableEffect(player) {
+        val playerListener = listener(state)
+        player?.addListener(playerListener)
+        onDispose { player?.removeListener(playerListener) }
     }
     return state
 }

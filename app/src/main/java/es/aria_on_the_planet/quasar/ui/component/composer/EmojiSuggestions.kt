@@ -36,6 +36,7 @@ import es.aria_on_the_planet.quasar.domain.model.findHashtags
 import es.aria_on_the_planet.quasar.domain.model.findMentions
 import es.aria_on_the_planet.quasar.ui.component.image.ImageKind
 import es.aria_on_the_planet.quasar.ui.component.image.RemoteImage
+import es.aria_on_the_planet.quasar.ui.component.layout.rememberLastNonNull
 
 /** 入力中の `:sho` に対する絵文字の候補。 */
 @Stable
@@ -86,8 +87,7 @@ fun EmojiSuggestionStrip(
         exit = shrinkVertically() + fadeOut(),
     ) {
         // 畳む間も直前の候補を出しておく
-        val current = remember { LastNonNull<EmojiSuggestions>() }
-        val shown = current.update(suggestions) ?: return@AnimatedVisibility
+        val shown = rememberLastNonNull(suggestions) ?: return@AnimatedVisibility
         val listState = rememberLazyListState()
         // 問い合わせが変わったら先頭 (最も一致するもの) へ戻す
         LaunchedEffect(shown.query.query) { listState.scrollToItem(0) }
@@ -116,15 +116,6 @@ fun EmojiSuggestionStrip(
             }
             item { Spacer(Modifier.width(4.dp)) }
         }
-    }
-}
-
-/** 直前の `null` でない値を覚える (退場アニメーション中に中身を保つため)。 */
-internal class LastNonNull<T : Any> {
-    private var last: T? = null
-    fun update(value: T?): T? {
-        if (value != null) last = value
-        return last
     }
 }
 

@@ -32,12 +32,14 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
 import androidx.xr.projected.experimental.ExperimentalProjectedApi
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
@@ -88,6 +90,16 @@ public object ProjectedContext {
      */
     @JvmStatic
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Deprecated(
+        message =
+            "Use Context.createDeviceContext(Context.DEVICE_ID_DEFAULT) to create the host device " +
+                "context instead.",
+        replaceWith =
+            ReplaceWith(
+                "context.createDeviceContext(Context.DEVICE_ID_DEFAULT)",
+                "android.content.Context",
+            ),
+    )
     public fun createHostDeviceContext(context: Context): Context =
         context.createDeviceContext(Context.DEVICE_ID_DEFAULT)
 
@@ -153,8 +165,8 @@ public object ProjectedContext {
      *   object.
      * @param coroutineContext The CoroutineContext that includes CoroutineDispatcher which is where
      *   the Projected device connectivity observer is executed on.
-     * @throws IllegalArgumentException if provided coroutineContext doesn't include
-     *   CoroutineDispatcher.
+     * @throws IllegalArgumentException when the returned flow is collected, if the provided
+     *   [coroutineContext] doesn't include a [CoroutineDispatcher].
      */
     @JvmStatic
     @RequiresApi(Build.VERSION_CODES.BAKLAVA)
@@ -162,11 +174,10 @@ public object ProjectedContext {
         context: Context,
         coroutineContext: CoroutineContext,
     ): Flow<Boolean> {
-        val hostContext = createHostDeviceContext(context)
+        val hostContext = context.createDeviceContext(Context.DEVICE_ID_DEFAULT)
         return callbackFlow {
-            @OptIn(ExperimentalStdlibApi::class)
             val coroutineDispatcher =
-                coroutineContext[CoroutineDispatcher]
+                coroutineContext[ContinuationInterceptor] as? CoroutineDispatcher
                     ?: throw IllegalArgumentException(
                         "CoroutineContext must contain a CoroutineDispatcher."
                     )
@@ -175,9 +186,12 @@ public object ProjectedContext {
             val lock = Any()
             fun checkAndSend() {
                 synchronized(lock) {
-                    // TODO: b/568039612 - Investigate handling the ChannelResult returned by
-                    // trySend().
-                    trySend(isProjectedDisplayAvailable(hostContext))
+                    val sendResult = trySend(isProjectedDisplayAvailable(hostContext))
+                    check(sendResult.isSuccess || sendResult.isClosed) {
+                        "Failed to send projected device connectivity state; the channel is" +
+                            " conflated so sends should always succeed unless the channel is" +
+                            " closed."
+                    }
                 }
             }
 
@@ -236,6 +250,11 @@ public object ProjectedContext {
                 displayManager.unregisterDisplayListener(displayListener)
             }
         }
+            // Place .conflate() immediately after callbackFlow so callbackFlow's own channel drops
+            // older uncollected values instead of failing trySend() when the collector is slow.
+            // Placing .distinctUntilChanged() first would leave callbackFlow with its default
+            // bounded buffer.
+            .conflate()
             .distinctUntilChanged()
     }
 

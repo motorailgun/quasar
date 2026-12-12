@@ -60,7 +60,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -365,7 +368,13 @@ private fun ExpandHandle(onExpand: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .height(HandleHeight)
-            .semantics { contentDescription = description }
+            // 支援技術はドラッグできないので、開く操作を semantics の onClick で渡す (指のタップは受けず、バー全体に回る)。
+            // バー全体の clickable に吸収されないよう独立したノードにする
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                role = Role.Button
+                onClick(label = description) { onExpand(); true }
+            }
             .draggable(
                 state = draggableState,
                 orientation = Orientation.Vertical,

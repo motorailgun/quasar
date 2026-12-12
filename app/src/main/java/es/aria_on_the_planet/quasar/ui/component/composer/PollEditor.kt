@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.LocalTextStyle
@@ -117,7 +116,7 @@ private fun PollOptionField(
         textStyle = LocalTextStyle.current.withContentDirection(),
         placeholder = { Text(stringResource(R.string.composer_poll_option, index + 1)) },
         lineLimits = TextFieldLineLimits.SingleLine,
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         isError = length > maxLength,
         // 上限に近づいてから残りを出す (常に出すとうるさい)
         suffix = if (length > maxLength - 10) {

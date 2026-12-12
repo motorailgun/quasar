@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -155,9 +156,12 @@ fun MediaAttachmentItem(
         modifier = modifier
             .height(height)
             .width(height * displayAspectRatio(attachment))
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .clickable(onClick = {
+            .clickable(
+                onClickLabel = stringResource(if (hidden) R.string.media_show else R.string.media_open),
+                role = Role.Button,
+            ) {
                 when {
                     // ぼかし中のタップは表示に切り替えるだけにする
                     hidden -> hidden = false
@@ -169,7 +173,7 @@ fun MediaAttachmentItem(
                     }
                     else -> onClick(null)
                 }
-            }),
+            },
         contentAlignment = Alignment.Center,
     ) {
         if (playing) {
@@ -265,7 +269,7 @@ private fun SensitiveToggle(hidden: Boolean, onToggle: () -> Unit, modifier: Mod
             .size(32.dp)
             .clip(CircleShape)
             .background(MediaOverlayColors.Scrim)
-            .clickable(onClick = onToggle),
+            .clickable(role = Role.Button, onClick = onToggle),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

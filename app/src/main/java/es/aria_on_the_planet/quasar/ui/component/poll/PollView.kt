@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedToggleButton
+import androidx.compose.material3.OutlinedToggleButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -165,6 +167,11 @@ private fun PollChoices(poll: Poll, onVote: suspend (List<Int>) -> Boolean, lang
     // ボタンは最小のタッチ領域 (48dp) まで上下に見えない余白を足すので、結果の行 (40dp) より間が広く見える。
     // 選択肢どうしの間隔を結果と揃えるため外す (押せる範囲は見た目どおりの 40dp になる)
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        // 文字色はボタンの色 (colors) に任せる (送信中の無効の色もボタンが決める)。選択肢は既定の onSurfaceVariant
+        // ではなく primary。選んだもの (複数選択) はボタンの既定のまま (inverseSurface の地に inverseOnSurface)
+        val primary = MaterialTheme.colorScheme.primary
+        val buttonColors = ButtonDefaults.outlinedButtonColors(contentColor = primary)
+        val toggleColors = OutlinedToggleButtonDefaults.colors(contentColor = primary)
         poll.options.forEachIndexed { index, option ->
             val label: @Composable () -> Unit = {
                 EmojiText(
@@ -172,8 +179,6 @@ private fun PollChoices(poll: Poll, onVote: suspend (List<Int>) -> Boolean, lang
                     emojis = poll.emojis,
                     postContent = true,
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary.takeIf { !(poll.multiple && index in selected) }
-                        ?: MaterialTheme.colorScheme.onPrimary,
                     language = language,
                 )
             }
@@ -182,6 +187,7 @@ private fun PollChoices(poll: Poll, onVote: suspend (List<Int>) -> Boolean, lang
                     checked = index in selected,
                     onCheckedChange = { checked -> selected = if (checked) selected + index else selected - index },
                     enabled = !submitting,
+                    colors = toggleColors,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = OptionMinHeight),
@@ -190,6 +196,7 @@ private fun PollChoices(poll: Poll, onVote: suspend (List<Int>) -> Boolean, lang
                 OutlinedButton(
                     onClick = { submit(listOf(index)) },
                     enabled = !submitting,
+                    colors = buttonColors,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = OptionMinHeight),

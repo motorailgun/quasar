@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -44,7 +44,6 @@ import es.aria_on_the_planet.quasar.domain.model.QuoteState
 import es.aria_on_the_planet.quasar.ui.component.poll.PollView
 import es.aria_on_the_planet.quasar.ui.component.text.EmojiText
 
-private val QuoteShape = RoundedCornerShape(16.dp)
 private val QuoteFadeHeight = 32.dp
 
 /**
@@ -70,7 +69,7 @@ fun QuotedPost(
     }
     OutlinedCard(
         onClick = { callbacks.onPostClick(post.statusId) },
-        shape = QuoteShape,
+        shape = MaterialTheme.shapes.large,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(12.dp)) {
@@ -163,7 +162,7 @@ internal fun QuoteHeader(post: Post, modifier: Modifier = Modifier) {
 @Composable
 private fun QuotePlaceholder(text: String, modifier: Modifier = Modifier) {
     Surface(
-        shape = QuoteShape,
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -188,7 +187,7 @@ private fun NestedQuote(quote: Quote, onClick: (statusId: String) -> Unit, modif
     Row(
         modifier
             .clip(MaterialTheme.shapes.small)
-            .clickable { onClick(postId) }
+            .clickable(role = Role.Button) { onClick(postId) }
             .padding(top = 2.dp, start = 2.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

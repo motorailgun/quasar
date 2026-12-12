@@ -1,14 +1,10 @@
 package es.aria_on_the_planet.quasar.ui.search
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,6 +19,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -37,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -244,16 +243,13 @@ private fun HashtagResults(
                 item(key = "status", contentType = "status") { SearchStatus(feed) }
             }
             items(feed.items, key = { it.name.lowercase() }, contentType = { "hashtag" }) { tag ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .animateItem()
-                        .clickable { onHashtagClick(tag.name) }
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                // アイコンの色は ListItem の既定 (onSurfaceVariant)。下地は画面の背景のまま (透明)
+                ListItem(
+                    onClick = { onHashtagClick(tag.name) },
+                    modifier = Modifier.animateItem(),
+                    leadingContent = { Icon(Symbols.Outlined.Tag, contentDescription = null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 ) {
-                    Icon(Symbols.Outlined.Tag, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(16.dp))
                     Text("#${tag.name}", style = MaterialTheme.typography.titleMedium)
                 }
             }

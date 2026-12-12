@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import es.aria_on_the_planet.quasar.ui.component.user.UserName
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.material3.Icon
@@ -190,17 +189,13 @@ fun ProfileHeader(
                 UserIcon(
                     user = user,
                     size = AvatarSize,
-                    modifier = Modifier
-                        .onGloballyPositioned { avatarBounds = Rect(it.positionInWindow(), it.size.toSize()) }
-                        .then(
-                            if (openImage != null && user.iconUrl.isNotBlank()) {
-                                Modifier.clickable(onClickLabel = stringResource(R.string.profile_view_avatar)) {
-                                    openImage("avatar:${user.inServerId}", user.iconUrl, user.iconStaticUrl, avatarBounds)
-                                }
-                            } else {
-                                Modifier
-                            },
-                        ),
+                    modifier = Modifier.onGloballyPositioned { avatarBounds = Rect(it.positionInWindow(), it.size.toSize()) },
+                    onClick = if (openImage != null && user.iconUrl.isNotBlank()) {
+                        { openImage("avatar:${user.inServerId}", user.iconUrl, user.iconStaticUrl, avatarBounds) }
+                    } else {
+                        null
+                    },
+                    onClickLabel = stringResource(R.string.profile_view_avatar),
                 )
             }
             // X と同じく、アイコンの右・ヘッダ画像の下 (下端をアイコンに揃える)
@@ -312,7 +307,7 @@ private fun RelationshipLabel(relationship: Relationship) {
         maxLines = 1,
         modifier = Modifier
             .padding(start = 8.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(4.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.shapes.extraSmall)
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
@@ -322,7 +317,7 @@ private fun ProfileFields(fields: List<ProfileField>, emojis: List<CustomEmoji>)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.large)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -402,7 +397,7 @@ private fun Stat(count: Int, label: String, onClick: (() -> Unit)? = null) {
     Text(
         modifier = if (onClick != null) {
             Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .clip(MaterialTheme.shapes.small)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 4.dp, vertical = 2.dp)
         } else {

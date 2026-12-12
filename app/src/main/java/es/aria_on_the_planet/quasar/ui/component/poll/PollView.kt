@@ -24,6 +24,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedToggleButton
 import androidx.compose.material3.OutlinedToggleButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -50,6 +52,8 @@ import es.aria_on_the_planet.quasar.ui.component.time.LocalNow
 
 private val OptionShape = RoundedCornerShape(8.dp)
 private val OptionMinHeight = 40.dp
+/** 選んだ選択肢 (複数選択) の先頭のチェック。 */
+private val SelectedCheckSize = 18.dp
 
 /**
  * 投票。終了済み・投票済み・投票不可 ([onVote] が `null`) の場合は結果を、それ以外は選択肢を表示する。
@@ -168,10 +172,20 @@ private fun PollChoices(poll: Poll, onVote: suspend (List<Int>) -> Boolean, lang
     // 選択肢どうしの間隔を結果と揃えるため外す (押せる範囲は見た目どおりの 40dp になる)
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
         // 文字色はボタンの色 (colors) に任せる (送信中の無効の色もボタンが決める)。選択肢は既定の onSurfaceVariant
-        // ではなく primary。選んだもの (複数選択) はボタンの既定のまま (inverseSurface の地に inverseOnSurface)
-        val primary = MaterialTheme.colorScheme.primary
-        val buttonColors = ButtonDefaults.outlinedButtonColors(contentColor = primary)
-        val toggleColors = OutlinedToggleButtonDefaults.colors(contentColor = primary)
+        // ではなく primary。選んだもの (複数選択) は投稿欄の「複数選択」のチップ (FilterChip) と同じ secondaryContainer の
+        // 塗り + 先頭のチェック。形と輪郭は選んでも変えない (ボタンの既定は角が変わり、輪郭が消える)
+        val colorScheme = MaterialTheme.colorScheme
+        val buttonColors = ButtonDefaults.outlinedButtonColors(contentColor = colorScheme.primary)
+        val toggleColors = OutlinedToggleButtonDefaults.colors(
+            contentColor = colorScheme.primary,
+            checkedContainerColor = colorScheme.secondaryContainer,
+            checkedContentColor = colorScheme.onSecondaryContainer,
+        )
+        val toggleShapes = ToggleButtonShapes(
+            shape = ToggleButtonDefaults.shape,
+            pressedShape = ToggleButtonDefaults.pressedShape,
+            checkedShape = ToggleButtonDefaults.shape,
+        )
         poll.options.forEachIndexed { index, option ->
             val label: @Composable () -> Unit = {
                 EmojiText(
@@ -187,11 +201,19 @@ private fun PollChoices(poll: Poll, onVote: suspend (List<Int>) -> Boolean, lang
                     checked = index in selected,
                     onCheckedChange = { checked -> selected = if (checked) selected + index else selected - index },
                     enabled = !submitting,
+                    shapes = toggleShapes,
                     colors = toggleColors,
+                    border = ButtonDefaults.outlinedButtonBorder(enabled = !submitting),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = OptionMinHeight),
-                ) { label() }
+                ) {
+                    if (index in selected) {
+                        Icon(Symbols.Filled.Check, contentDescription = null, modifier = Modifier.size(SelectedCheckSize))
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    label()
+                }
             } else {
                 OutlinedButton(
                     onClick = { submit(listOf(index)) },

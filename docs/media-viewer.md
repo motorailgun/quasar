@@ -41,7 +41,7 @@ ui/mediaviewer/                 ビューア画面
 ├── MediaViewerScreen.kt    HorizontalPager + 上部バー (閉じる / 位置 / メニュー)。操作部分の表示状態・システムバー
 │                           (LocalActivity の window。閉じたら表示・アイコンの色を戻す)・画面点灯 (Modifier.keepScreenOn)・ON_STOP で一時停止 (LifecycleEventEffect)
 ├── MediaPages.kt           ImagePage / PlayerPage / UnknownPage
-├── Zoomable.kt             画像のピンチ拡大縮小 (ZoomState / Modifier.zoomable) + 純粋関数 (applyGesture / clampZoomOffset)
+├── Zoomable.kt             画像のピンチ拡大縮小 (ZoomState / Modifier.zoomable = foundation の transformable) + 純粋関数 (applyGesture / clampZoomOffset)
 └── DismissibleViewer.kt    出入り (開く・上下スワイプ・戻る・閉じる) + 純粋関数 (rubberBand / shouldDismiss / exitTransformTo / fitSize)
 ```
 
@@ -86,16 +86,21 @@ ui/mediaviewer/                 ビューア画面
 * 画像のピンチ拡大縮小 (`Modifier.zoomable`):
   * 拡大率は 1〜5 倍。指の中心の下にある点が指に付いてくるように拡大し、拡大した画像の端が画面の内側に入らない範囲でだけ
     動かせる (画像が画面より小さい向きは中央に固定)。範囲は実際の画像の縦横比 (Coil の読み込み結果、無ければ `meta`) から求める。
-  * ジェスチャの取り合い: 2 本指、または拡大中の 1 本指の動きだけを受け取って消費する。拡大していない時の 1 本指は消費しないので、
-    ページ切り替え (HorizontalPager) と上下スワイプで閉じる操作にそのまま渡る。2 本指で消費されると、親のそれらの操作は
-    タッチスロップ前に取り消されるので、ピンチの途中でページが動いたり閉じたりしない。
+  * 指の操作は foundation の `Modifier.transformable` (`ZoomState.transformableState`。コールバックが指の中心を受け取る版) で受け、
+    変化を `applyGesture` で当てる。回転は使わない。
+  * ジェスチャの取り合い: ピンチは常に、1 本指の移動は拡大中だけ受ける (`canPan = { isZoomed }`)。拡大していない時の 1 本指は
+    消費しないので、ページ切り替え (HorizontalPager) と上下スワイプで閉じる操作にそのまま渡る。`transformable` はタッチスロップを
+    超えたら消費し、子 (画像) が親 (ページャ・閉じる操作) より先に受けるので、ピンチの途中でページが動いたり閉じたりしない。
+    拡大中の 1 本指の移動もタッチスロップを超えてから動き始める。
   * 拡大中は `HorizontalPager(userScrollEnabled = false)` と `DismissibleViewer(swipeEnabled = false)` にする。
     拡大したまま端まで動かして次のページへ送ることはできない (縮小してから切り替える)。
   * 1 回タップ (操作部分の出し入れ) は、指が動いて消費された時点で取り消されるので、ピンチがタップにはならない。
   * ダブルタップ: 等倍ならタップした点を中心に 2 倍 (`DoubleTapZoomScale`) へ、拡大中 (ピンチで 2 倍を超えていても) なら
-    等倍へ 250ms で戻す。途中もタップした点が動かないよう、拡大率から毎フレーム移動量を求める (`applyGesture` を使い回す)。
+    等倍へ 250ms で戻す。途中もタップした点が動かないよう、開始時点の状態と拡大率から毎フレーム移動量を求める (`applyGesture` を
+    使い回す。`animateZoomBy` のように少しずつ重ねると、移動の範囲の制限が途中で掛かって、端の近くをタップしたときに点がずれる)。
     1 回タップと同じ `detectTapGestures` で区別するので、1 回タップ (操作部分の出し入れ) はダブルタップ待ちの分だけ遅れて反応する。
-    アニメーション中に指が触れたら止めて指の操作を優先する。
+    アニメーションは `transformableState.transform(MutatePriority.Default)` の中で動かすので、指で動かし始めたら (UserInput) 止まって
+    指の操作が優先される (触れただけでは止まらない)。
   * 拡大状態はページごと (ページから外れると戻る)。「戻る」・閉じるボタンは拡大中でもそのまま閉じる。
 * 下端の再生操作は Google フォトの動画再生を参考に控えめにしている: 帯状の背景は敷かず下からの薄いグラデーションだけ、
   1 行目に 再生/一時停止 (左)・「現在 / 全体」(中央)・ミュート (右)、その下に細いシークバー (M3 `Slider` のトラックを 4dp、

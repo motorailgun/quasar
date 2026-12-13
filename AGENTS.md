@@ -1158,6 +1158,8 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
   * 検索欄は `KeyboardType.Ascii` (`IME_FLAG_FORCE_ASCII`) で英字入力を求めるが、Mozc 系 IME (実機の Arte) は無視して
     かなのまま (`KeyboardType.Uri` でも同じ)。その場合はユーザーが英字に切り替える必要がある。
   * 未実装: 最近使った絵文字、長押しでのショートコード表示。
+  * 検索語を変えても先頭へは戻らない (戻すのは検索中かどうかが変わったときだけ。`cat` → `ca` と消すと、より短い候補が今の先頭の
+    上に入って画面の外になる)。補完の帯と同じく検索語をキーにすれば直るが、語を変えるたびに先頭へ戻る挙動になるので見送った。
 * **メディアの添付**:
   * 選ぶのは Photo Picker。**権限は宣言しない** (`READ_MEDIA_*` は使わない)。返る `content://` は一時的な許可なので、選んだらすぐ送る。
     使える端末では埋め込み版、それ以外は OS 標準版。埋め込み版は実験的機能 (設定の「実験的機能」→「埋め込みピッカーを利用する」、
@@ -1759,6 +1761,33 @@ Android 17 の端末で targetSdk 37 のアプリにだけ効く変更のうち�
   `entryProvider { entry<...> { Page(settings) } }` のように外で読んだ値は開いたときのまま変わらない (設定画面のスイッチが
   その場で切り替わらなくなった)。変わる値はエントリの中で Flow から読む (`WithSettings`)。
 * カスタム絵文字の縦横比はメモリ上のキャッシュのみ。初回は正方形で表示され、読み込み後に幅が変わる。
+* **毎フレーム変わる値をコンポジションで読まない** (2026-12 の見直しで直した。負荷は測っていない)。アニメーション中の大きさ・スクロール
+  位置・ページ位置・パネルの幅・カーソルの位置は、読む所をレイアウト / 描画の段階 (`Modifier.layout { }`・`offset { }`・
+  `graphicsLayer { }`・`drawWithContent { }`、または `() -> Dp` で渡す) にする。組み立てで読むと、読んだ関数全体 (`Column` 等の
+  インラインの入れ物の中ならその外側の関数ごと) が毎フレーム組み立て直しになる。例: クイック投稿バーの高さ (`DeferredPaddingValues`)、
+  詳細のパネルの幅 (`LocalFloatingPanelInset` は関数、`floatingPanelInsetPadding`)、ヘッダのタブの幅 (`ColumnTabs` の `Layout`)、
+  投稿欄の `@` のアンカー (`Composer` の `Modifier.layout`)、引用の高さで決めるフェード (`bottomFadingEdge(strength = { ... })`)。
+  位置から離散的な結果 (メニューを開く向き等) を求めるだけなら `derivedStateOf` に入れる (`MentionSuggestionMenu`)。
+  タップのときにしか使わない座標は State にせず `onPlaced` の座標系を持っておく (`MediaAttachments`)。
+* 一覧の項目ごとに置く部品は、閉じている・使っていない間は軽くしておく (`PostMenu`。上記「ポストのメニュー」)。
+* ドラッグを離した後に元へ戻すアニメーションは、`draggableState.drag(MutatePriority.Default) { animate(...) }` の中で動かす
+  (`DismissibleViewer`・クイック投稿バーのピル)。外の `scope.launch` で動かすと、戻る途中で掴み直したときに指とばねが同じ値を
+  書き合う。ビューアのダブルタップの拡大も同じく `transformableState.transform(MutatePriority.Default)` の中。
+* 同じ状態を 2 か所に持って effect で写さない (クイック投稿バーのフォーカスは `QuickPostBarState.focused` だけ)。
+* `rememberLauncherForActivityResult` の contract は `remember` する (contract をキーに登録し直し、contract には `equals` が無い)。
+  `dynamicXxxColorScheme` の結果も `remember` する (`QuasarTheme`。毎回新しい `ColorScheme` で木全体が組み立て直しになる)。
+* 押せるアイコンは `UserIcon(onClick = ...)` (`modifier` に `clickable` を付けると波紋が四角くなる)。閉じるアニメーションの間も
+  最後の中身を出しておくのは `rememberLastNonNull` (組み立ての中で `MutableState` に書かない)。
+* 作法からは外れて見えるが直さないもの (見直しで確かめた):
+  * `PostActionRow` の入れ子の `Row`: 外側は倍率を掛ける前の密度で呼び出し側の modifier を受けている (内側に移すと dp の丸めが変わる)。
+  * `CollapsibleContent` の `animateContentSize` は、あふれない本文にも付けておく。訳を出す・原文に戻すと本文が差し替わって高さが
+    変わるので、外すと短いポストで高さが跳ぶ。
+  * `PostTranslationStore.entryFor` は組み立ての中で map を書き換え、言語の推定を起動している。`remember(store.version, ...)` に
+    すると、推定の結果 (`detectedLanguages`) とモデルの準備 (`modelState`。変わっても `version` は増えない) を拾わず訳が出なくなる。
+    推定の重複は `detecting` で防いでいる。
+  * プロフィールのヘッダの `onGloballyPositioned` (アイコン・ヘッダ画像の位置): 毎フレーム書くが、読むのはタップのときだけなので
+    組み立て直しは起きない (`onPlaced` にするなら、ついでのときに)。
+  * `AudioArtwork` の `BoxWithConstraints` (音声の添付だけ。「短辺の半分、最大 240dp」は modifier だけでは素直に書けない)。
 
 ### ビルド
 * Gradle のインクリメンタルコンパイルが古い結果を返して、正しいコードでも型エラーになることがあった。
@@ -1778,6 +1807,10 @@ Android 17 の端末で targetSdk 37 のアプリにだけ効く変更のうち�
 * **見た目・動作を確かめるだけの簡単な UI の確認は、エミュレーターが既に立ち上がっていればそちらを使う** (実機がつながっていても)。
   実機はユーザーが手元で使っていることがあり、座標のタップ・キー入力が別のアプリに入ってしまう (Claude のアプリにタップと「戻る」が
   入ったことがある)。実機で操作するときは、送る前に `dumpsys activity activities | grep ResumedActivity` で Quasar が前面かを確かめる。
+* **2 本指 (ピンチ) は `adb shell input` では出せない**。userdebug のエミュレーター (google_apis) なら `adb root` して、タッチの装置
+  (`getevent -pl` で `virtio_input_multi_touch_1` の `/dev/input/eventN`) に `sendevent` で MT のイベント (`ABS_MT_SLOT`・
+  `ABS_MT_TRACKING_ID`・`ABS_MT_POSITION_X/Y` は 0〜32767、`ABS_MT_PRESSURE` を 0 より大きく。`BTN_TOUCH` は無い) を送る。
+  root でないと SELinux で拒否される。終わったら `adb unroot`。
 * 実機はワイヤレス adb で、シリアルが `adb-...-w20nYF (2)._adb-tls-connect._tcp` のように変わることがある。
   `adb devices` の先頭の device を使う。切断・ロック・スリープは頻繁に起きる → 実機が寝ていて (`dumpsys power` の
   `mWakefulness=Asleep`) エミュレータが起きているなら、エミュレータで動作確認する。どちらも使えなければユーザーに解除を頼む。

@@ -109,7 +109,9 @@ class PostTranslationStore(
     /** 翻訳がオンで、モデルのファイルがある。でなければ翻訳の UI を出さない。 */
     val modelAvailable: Boolean get() = settings.enabled && modelState == TranslationModelState.Ready
 
-    private val entries = object : LinkedHashMap<String, PostTranslationEntry>() {
+    // アクセス順 (entryFor で引くたびに新しい側へ移る)。挿入順だと、1000 件を超えたときに表示中のポストの訳でも古い順に
+    // 捨てられて、訳し直しになる
+    private val entries = object : LinkedHashMap<String, PostTranslationEntry>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, PostTranslationEntry>?) = size > MaxEntries
     }
     /** 言語の無いポストの推定した言語 (statusId ごと)。snapshot の状態で、推定が終わると読んだ項目が描き直される。 */

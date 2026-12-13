@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import es.aria_on_the_planet.quasar.ui.component.layout.LocalFloatingPanelInset
+import es.aria_on_the_planet.quasar.ui.component.layout.floatingPanelInsetPadding
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -165,6 +166,7 @@ fun QuickComposerHost(
         }
     }
 
+    val panelInset = LocalFloatingPanelInset.current
     Box(modifier.fillMaxSize()) {
         content(barSpace)
         if (entryState.showBar) {
@@ -173,7 +175,7 @@ fun QuickComposerHost(
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(end = LocalFloatingPanelInset.current)
+                    .floatingPanelInsetPadding(panelInset)
                     .widthIn(max = BarMaxWidth)
                     .fillMaxWidth()
                     .graphicsLayer { translationY = barShift() }
@@ -199,7 +201,7 @@ fun QuickComposerHost(
             Modifier
                 .align(Alignment.BottomCenter)
                 // 右側を詳細のパネルが覆っている間は、覆われていない所の中央に寄せる
-                .padding(end = LocalFloatingPanelInset.current)
+                .floatingPanelInsetPadding(panelInset)
                 // 幅の広い画面 (タブレット) では全幅に伸ばさず中央に置く
                 .widthIn(max = BarMaxWidth)
                 .fillMaxWidth()

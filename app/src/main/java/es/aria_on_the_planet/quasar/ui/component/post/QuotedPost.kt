@@ -75,14 +75,18 @@ fun QuotedPost(
         Column(Modifier.padding(12.dp)) {
             // 本文側 (ヘッダ・本文・投票) は高さ上限を超える分を切り、下端をフェードさせる。
             // 全文は引用元の詳細画面で読む
+            // 高さは最初のレイアウトの後に決まるので、組み立てでは読まず、フェードを描くときに読む
+            // (組み立てで読むと、引用付きのポストが一覧に入るたびにもう 1 回組み立て直しになる)
             var bodyHeight by remember { mutableIntStateOf(0) }
             val maxPx = maxHeight?.let { with(LocalDensity.current) { it.roundToPx() } }
-            val overflows = maxPx != null && bodyHeight > maxPx
             Box(
                 Modifier
                     .then(if (maxHeight != null) Modifier.heightIn(max = maxHeight) else Modifier)
                     .clipToBounds()
-                    .bottomFadingEdge(height = QuoteFadeHeight, strength = { if (overflows) 1f else 0f }),
+                    .bottomFadingEdge(
+                        height = QuoteFadeHeight,
+                        strength = { if (maxPx != null && bodyHeight > maxPx) 1f else 0f },
+                    ),
             ) {
                 Column(
                     Modifier

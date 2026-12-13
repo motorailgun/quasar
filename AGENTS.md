@@ -1015,7 +1015,8 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     スクロールするとステータスバー・ヘッダの裏に入る。ステータスバーの部分には読みやすさのため薄いグラデーション
     (`StatusBarScrim`)。PTR のインジケータはヘッダの下から出す。
   * カラムは `HorizontalPager` で、左右スワイプでも切り替わる (ページごとに PTR・LazyListState を持つ)。吸着とボタンでの
-    切り替えは `motionScheme.defaultSpatialSpec()` の spring。タブの幅はページ位置 (小数) から決め、指に追従する。
+    切り替えは `motionScheme.defaultSpatialSpec()` の spring。タブの幅はページ位置 (小数) から決め、指に追従する
+    (位置は毎フレーム変わるので、`ColumnTabs` の `Layout` が測る段階で読む。組み立てでは読まない)。
   * 読み込み: 指で引き出し始めたカラム / 落ち着いたカラムだけ `ensureLoaded`。ボタンで遠くへ飛ぶ時に通過するカラムは読まない。
     選択 (`viewModel.select`) はボタン押下時と `settledPage` の変化時。
   * ドラッグにゴムの抵抗を付けた版は `timeline-swipe-rubber-band` ブランチにある (60fps 出ていないように見えたので保留)。

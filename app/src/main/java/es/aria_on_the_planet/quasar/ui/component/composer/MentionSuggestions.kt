@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -114,21 +115,30 @@ fun MentionSuggestionMenu(suggestions: MentionSuggestions?, showAvatars: Boolean
     var dismissedQuery by remember { mutableStateOf<AutocompleteQuery?>(null) }
     // 閉じるアニメーションの間も直前の候補を出しておく
     val shown = rememberLastNonNull(suggestions)
-    // 親 (アンカー) のウィンドウ内の位置
-    var anchor by remember { mutableStateOf<Rect?>(null) }
-    Spacer(Modifier.onGloballyPositioned { anchor = it.parentLayoutCoordinates?.boundsInWindow() })
+    // 親 (アンカー) のウィンドウ内の位置。バーが動く・キーボードが出入りする間は毎フレーム変わる
+    val anchor = remember { mutableStateOf<Rect?>(null) }
+    Spacer(Modifier.onGloballyPositioned { anchor.value = it.parentLayoutCoordinates?.boundsInWindow() })
     val density = LocalDensity.current
     val windowHeight = LocalWindowInfo.current.containerSize.height
-    val topInset = WindowInsets.statusBars.getTop(density)
-    val bottomInset = maxOf(WindowInsets.ime.getBottom(density), WindowInsets.navigationBars.getBottom(density))
-    val placement = anchor?.let { bounds ->
-        val margin = with(density) { (MenuWindowMargin + MenuAnchorGap + MenuGroupPadding).toPx() }
-        val above = bounds.top - topInset - margin
-        // M3 の位置決めの「ウィンドウ」は見えている範囲 (ステータスバー・キーボードを除く) の大きさだが、アンカーの位置は
-        // ウィンドウの上端からなので、下の空きはステータスバーの分も引く
-        val below = windowHeight - topInset - bottomInset - bounds.bottom - margin
-        val opensBelow = below > above
-        opensBelow to with(density) { (if (opensBelow) below else above).toDp() }.coerceIn(MenuMinHeight, MenuMaxHeight)
+    val statusBars = WindowInsets.statusBars
+    val ime = WindowInsets.ime
+    val navigationBars = WindowInsets.navigationBars
+    // 開く向きと高さ。位置・キーボードの高さは毎フレーム変わりうるが、結果 (向きと、上限・下限に丸めた高さ) はほとんど
+    // 変わらないので、変わったときだけ組み立て直す (候補が出ていない間も置かれているので、位置をそのまま読まない)
+    val placement by remember(density, windowHeight, statusBars, ime, navigationBars) {
+        derivedStateOf {
+            anchor.value?.let { bounds ->
+                val topInset = statusBars.getTop(density)
+                val bottomInset = maxOf(ime.getBottom(density), navigationBars.getBottom(density))
+                val margin = with(density) { (MenuWindowMargin + MenuAnchorGap + MenuGroupPadding).toPx() }
+                val above = bounds.top - topInset - margin
+                // M3 の位置決めの「ウィンドウ」は見えている範囲 (ステータスバー・キーボードを除く) の大きさだが、アンカーの位置は
+                // ウィンドウの上端からなので、下の空きはステータスバーの分も引く
+                val below = windowHeight - topInset - bottomInset - bounds.bottom - margin
+                val opensBelow = below > above
+                opensBelow to with(density) { (if (opensBelow) below else above).toDp() }.coerceIn(MenuMinHeight, MenuMaxHeight)
+            }
+        }
     }
     val opensBelow = placement?.first ?: false
     val maxHeight = placement?.second ?: MenuMaxHeight

@@ -39,6 +39,7 @@ import es.aria_on_the_planet.quasar.domain.model.User
 import es.aria_on_the_planet.quasar.domain.model.settings.AccountSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.DeviceSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.ColumnLayout
+import androidx.compose.ui.unit.Dp
 import es.aria_on_the_planet.quasar.ui.component.layout.LocalFloatingPanelInset
 import es.aria_on_the_planet.quasar.ui.timeline.visibleColumnCount
 import es.aria_on_the_planet.quasar.ui.component.media.MediaClick
@@ -167,6 +168,7 @@ fun QuasarNavHost(
     // 幅の広い画面では、ポスト・プロフィール等をタイムラインの上に浮かぶパネルで開く (docs/tablet-layout.md)
     val panel = remember(backStack) { DetailPanelState(pop = { backStack.removeLastOrNull() }) }
     val navigator = remember(backStack) { BackStackNavigator(backStack, panel, onExit) }
+    val panelInset: () -> Dp = remember(panel) { { panel.coveredWidth } }
     val openMediaPickerSettings: () -> Unit = remember(backStack) { { backStack.add(Route.SettingsExperimental) } }
     val backDamping = remember { PredictiveBackDamping() }
     val settings by container.deviceSettings.settings.collectAsStateWithLifecycle()
@@ -189,7 +191,8 @@ fun QuasarNavHost(
         // 自分のポストの編集・削除。編集の投稿欄はどの画面から開いても全画面の上に重ねる (PostEditorHost)
         LocalOwnPostActions provides account?.postEditStore,
         LocalPostTranslations provides container.postTranslations,
-        LocalFloatingPanelInset provides panel.coveredWidth,
+        // パネルの幅は出入りの間毎フレーム変わるので、値ではなく読む関数を渡す (読むのはレイアウトの段階)
+        LocalFloatingPanelInset provides panelInset,
         // 埋め込みのメディアのピッカーが開けなかったときのスナックバーから、そのスイッチのある「実験的機能」へ
         LocalOpenMediaPickerSettings provides openMediaPickerSettings,
     ) {

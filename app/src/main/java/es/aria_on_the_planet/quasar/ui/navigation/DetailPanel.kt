@@ -56,6 +56,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import es.aria_on_the_planet.quasar.domain.model.settings.PredictiveBackSettings
 import es.aria_on_the_planet.quasar.ui.component.layout.LocalFloatingPanelInset
+import es.aria_on_the_planet.quasar.ui.component.layout.NoFloatingPanelInset
 import es.aria_on_the_planet.quasar.ui.component.scaffold.LocalBackClosesPanel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -254,7 +255,7 @@ private fun <T : Any> DetailPanel(entries: List<NavEntry<T>>, state: DetailPanel
             shadowElevation = 6.dp,
         ) {
             PanelColors {
-            CompositionLocalProvider(LocalFloatingPanelInset provides 0.dp) {
+            CompositionLocalProvider(LocalFloatingPanelInset provides NoFloatingPanelInset) {
                 Box(Modifier.fillMaxSize().consumeWindowInsets(outer)) {
                     val showBelow by remember(below, push, pop) {
                         derivedStateOf { below != null && (push.value < 1f || pop.value > 0f) }

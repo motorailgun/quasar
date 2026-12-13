@@ -146,7 +146,6 @@ fun QuickPostBar(
     val highlight = rememberPostTextHighlight(state.emojis)
     val openMediaPicker = rememberMediaPicker(session, snackbarHostState)
 
-    var focused by remember { mutableStateOf(false) }
     var emojiPickerOpen by rememberSaveable { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -160,7 +159,7 @@ fun QuickPostBar(
             keyboard?.show()
         }
     }
-    LaunchedEffect(barState, focused) { barState.focused = focused }
+    // フォーカスは barState に直接書く (ComposerEntryState もそれを見る)。バーが外れたら外れたことにする
     DisposableEffect(barState) { onDispose { barState.focused = false } }
     val canAddMedia = composer.poll == null &&
         attachments.size < limits.maxMediaAttachments &&
@@ -174,11 +173,11 @@ fun QuickPostBar(
     var imeShownWhileFocused by remember { mutableStateOf(false) }
     LaunchedEffect(imeVisible) {
         if (imeVisible) {
-            imeShownWhileFocused = focused
+            imeShownWhileFocused = barState.focused
         } else {
             if (imeShownWhileFocused) {
                 delay(WindowFocusSettleMillis)
-                if (focused && windowInfo.isWindowFocused) focusManager.clearFocus()
+                if (barState.focused && windowInfo.isWindowFocused) focusManager.clearFocus()
             }
             imeShownWhileFocused = false
         }
@@ -187,7 +186,7 @@ fun QuickPostBar(
     // ハードウェアキーボード等でキーボードが出ていないときの「戻る」もフォーカスを外すだけ
     NavigationBackHandler(
         state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
-        isBackEnabled = focused,
+        isBackEnabled = barState.focused,
         onBackCompleted = { focusManager.clearFocus() },
     )
 
@@ -202,7 +201,7 @@ fun QuickPostBar(
             // 入力していない間はどこを押しても入力を始める (本文欄だけでは当たり判定が小さい)。
             // 子のボタン等が受けたタップはそちらが優先され、押せないもの (空の送信ボタン等) はここに回る
             .clickable(
-                enabled = enabled && !focused,
+                enabled = enabled && !barState.focused,
                 onClickLabel = startTyping,
                 interactionSource = null,
                 indication = null,
@@ -227,7 +226,7 @@ fun QuickPostBar(
         }
         EmojiSuggestionStrip(suggestions)
         // 入力していない (縮んでいる) 間は出さない。メニューはバー全体の上に開く (バーの中の返信先等を覆わない)
-        val shownMentions = mentionSuggestions.takeIf { focused }
+        val shownMentions = mentionSuggestions.takeIf { barState.focused }
         MentionSuggestionMenu(shownMentions, showAvatars = state.mentionSuggestionAvatars)
         AttachmentStrip(
             attachments = attachments,
@@ -266,7 +265,7 @@ fun QuickPostBar(
                     .weight(1f)
                     .padding(vertical = 8.dp)
                     .focusRequester(focusRequester)
-                    .onFocusChanged { focused = it.isFocused },
+                    .onFocusChanged { barState.focused = it.isFocused },
             )
             Spacer(Modifier.width(8.dp))
             SendButton(enabled = canSubmit && enabled, sending = state.sending, onClick = rememberConfirmedSubmit(session))
@@ -282,7 +281,7 @@ fun QuickPostBar(
                 )
             }
         }
-        AnimatedVisibility(focused || !isEmpty) {
+        AnimatedVisibility(barState.focused || !isEmpty) {
             ComposerToolbar(leading = { CharacterCounter(used = characterCount, max = limits.maxCharacters) }) {
                 VisibilityButton(
                     visibility = composer.visibility,

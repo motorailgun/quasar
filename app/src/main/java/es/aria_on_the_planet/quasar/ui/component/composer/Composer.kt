@@ -27,13 +27,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import es.aria_on_the_planet.quasar.R
@@ -167,14 +164,20 @@ fun Composer(
                                 .padding(top = TextTopPadding),
                             onTextLayout = { textLayout = it },
                         )
-                        mentionAnchorRect.let { caret ->
-                            Box(
-                                Modifier
-                                    .offset { IntOffset(caret.left.roundToInt(), caret.top.roundToInt() + TextTopPadding.roundToPx()) }
-                                    .size(with(LocalDensity.current) { DpSize(1.dp, caret.height.toDp()) }),
-                            ) {
-                                MentionSuggestionMenu(bodyMentionSuggestions, showAvatars = mentionSuggestionAvatars)
-                            }
+                        // `@` の位置の幅 1dp のアンカー。カーソルが動くたびに変わるので、位置と大きさは測る段階で読む
+                        // (組み立てで読むと 1 文字打つたびに Composer 全体が組み立て直しになる)
+                        Box(
+                            Modifier.layout { measurable, _ ->
+                                val caret = mentionAnchorRect
+                                val width = 1.dp.roundToPx()
+                                val height = caret.height.roundToInt().coerceAtLeast(0)
+                                val placeable = measurable.measure(Constraints.fixed(width, height))
+                                layout(width, height) {
+                                    placeable.place(caret.left.roundToInt(), caret.top.roundToInt() + TextTopPadding.roundToPx())
+                                }
+                            },
+                        ) {
+                            MentionSuggestionMenu(bodyMentionSuggestions, showAvatars = mentionSuggestionAvatars)
                         }
                     }
                     belowText?.let { content ->

@@ -542,6 +542,10 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     置き、タップで閉じる)・インセット (`modalWindowInsets`) も含めて中身の側で背景を描く。シートの `modifier` はシートの位置の
     ずれ (ドラッグ・開閉) より外側に付くので、そこにぼかしを付けると画面の上端に描かれる。開くときに弾むとシートの面だけが縦に
     伸びるので、背景は下へ 64dp はみ出させて描いている (`extendDownward`)。
+  * **`PostMenu` は一覧の全ポストに置かれるので、閉じている間は軽くしておく**: `ActionMenu` は開くまで (と閉じるアニメーションの間しか)
+    シートの状態・効果を作らない。関係の読み込みの効果も開いている間だけ。「本文をコピー」を出すかは HTML を変換しない軽い判定
+    (`postHasText`) で、コピーする文字 (`postPlainText`) は開いたときに求め、空なら項目を出さない。編集・削除の最中のポスト
+    (`OwnPostActions.busyStatusId`) は snapshot の状態で、ポストごとに flow を collect しない。
   * **項目の上に対象のポスト** (`PostMenuPreview`、`ActionMenu(header = ...)`): 下からのシートだとどのポストへの操作か分かり
     づらいため。`PostCard(mode = Preview)` を文字・アイコンはタイムラインと同じ大きさ、メディアだけ 96dp で出す。面の背景は
     敷かず、左右の余白は項目 (`DropdownMenuItem`) の中の余白と同じ 12dp にしてアイコンの左端を項目と揃える。押せない: 上に
@@ -1026,7 +1030,8 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
 * **入口**: メイン画面とポスト画面の下のクイック投稿バー (`QuickPostBar`。FAB は廃止)。ピルを上へ引っ張ると
   (または投票・CW のチップ / 添付の ALT のタップ)、同じ画面内でフルの投稿画面 (`ComposerScreen`) が下から伸びて開く。
   バー + フル画面 + 送信エラーのスナックバーは `QuickComposerHost` にまとめてあり、両画面はそれで一覧を包む
-  (一覧は `hazeSource` を付け、下端の余白に引数の `barSpace` を足す)。
+  (一覧は `hazeSource` を付け、下端の余白に引数の `barSpace` を足す)。`barSpace` は高さを返す関数で、バーの伸び縮みの間は毎フレーム
+  変わるので、コンポジションでは呼ばず `DeferredPaddingValues` (`ui/component/layout/`。一覧が測る段階で読む) を `contentPadding` にする。
   単独の投稿画面 (`Route.Composer`、`Navigator.openComposer()`) はバーの無い画面 (プロフィール・ハッシュタグからの返信) 用。閉じても下書きは残す。
   * **投稿ボタン (FAB) にする** (実験的機能。設定の「実験的機能」→「投稿ボタンとバー」、`DisplaySettings.composerEntry`: `Bar` (既定) /
     `ButtonOpensBar` / `ButtonOpensFullScreen`): バーの代わりに右下に M3 Expressive の `FloatingActionButton` (通常の 56dp・鉛筆。画面の端から
@@ -1527,6 +1532,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   変更は `SettingsStore.launchUpdate` (ストアのスコープで書くので画面を閉じても止まらない)。
   * 部品 (`ui/component/settings/`): `SettingsScaffold` (`LargeFlexibleTopAppBar` が縮む + 丸い戻るボタン)、`SettingsGroup`
     (見出し + `SegmentedListItem` を 2dp の隙間で並べ、まとまり全体を 24dp の角丸で切る。項目は 4dp の角丸)、
+    `SettingsLazyScaffold` + `settingsGroupItems` (中身が LazyColumn の版。項目の多いページ = ライセンスの一覧。見た目は `SettingsGroup` と同じ)、
     `SettingsSwitchItem` / `SettingsSplitSwitchItem` (左は詳細ページ、縦線の右はスイッチ) / `SettingsNavigationItem` /
     `SettingsChoiceItem` (ラジオのダイアログ、`ChoiceDialog`) / `SettingsSliderItem` (スライダーのダイアログ、OK で決定)。 `SettingsFooter` はページ末尾の注意書き (AOSP の FooterPreference: 丸い面の情報アイコン + 控えめな文)。
   * 面の色は surfaceBright (背景は surfaceContainer)。`SegmentedListItem` の checked 版は選択中の色・形に変わるので、

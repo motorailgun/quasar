@@ -11,8 +11,6 @@ import es.aria_on_the_planet.quasar.ui.component.account.AccountActions
 import es.aria_on_the_planet.quasar.ui.component.account.AccountMenuTarget
 import es.aria_on_the_planet.quasar.ui.component.post.OwnPostActions
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 
 /**
  * ギャラリーのポストのメニュー用の [AccountActions]。関係は手元だけで持ち (最初は全員フォロー中)、仮の関係の表示が
@@ -49,7 +47,7 @@ internal class GalleryAccountActions : AccountActions {
 
 /** ギャラリーの自分のポストの編集・削除。データ層を通さず、押されたことを Toast で出すだけ。 */
 internal class GalleryOwnPostActions(private val context: Context) : OwnPostActions {
-    override val busyStatusId: StateFlow<String?> = MutableStateFlow(null)
+    override val busyStatusId: String? get() = null
 
     override fun edit(post: Post) {
         Toast.makeText(context, "Edit ${post.statusId}", Toast.LENGTH_SHORT).show()

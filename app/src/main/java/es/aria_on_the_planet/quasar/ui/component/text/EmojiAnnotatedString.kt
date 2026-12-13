@@ -149,6 +149,24 @@ fun postPlainText(html: String): String = AnnotatedString.fromHtml(mastodonHtmlF
     .replace('\u00A0', ' ')
 
 /**
+ * ポストの本文 (HTML) に文字があるか ([postPlainText] が空でないかの軽い判定)。一覧の全ポストのメニューで呼ぶので
+ * HTML の変換はせず、タグの外に HTML の空白以外の文字があるかだけを見る (引用のフォールバックは除いてから)。
+ * 文字参照 (`&nbsp;` 等) は文字として数える。
+ */
+fun postHasText(html: String): Boolean {
+    val body = if ("quote-inline" in html) html.replace(QuoteInlineRegex, "") else html
+    var inTag = false
+    for (c in body) {
+        when {
+            inTag -> if (c == '>') inTag = false
+            c == '<' -> inTag = true
+            !c.isHtmlWhitespace() -> return true
+        }
+    }
+    return false
+}
+
+/**
  * HTML の空白 (半角の空白・タブ・改行・CR・FF)。本文の前後で削ってよいのはこれだけ。Kotlin の `isWhitespace` は全角スペース
  * (U+3000) や NBSP も含むが、それらは字下げ・位置揃え (全角スペースで揃えた表、コードブロック) に使われるので残す。
  */

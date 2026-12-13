@@ -4,6 +4,7 @@ import es.aria_on_the_planet.quasar.ui.component.blur.surfaceBlurBorder
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animate
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,7 +47,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -98,7 +98,6 @@ import es.aria_on_the_planet.quasar.ui.component.composer.MentionSuggestionMenu
 import es.aria_on_the_planet.quasar.ui.component.composer.rememberMentionSuggestions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.launch
 import es.aria_on_the_planet.quasar.ui.component.layout.rememberLastNonNull
 
 /**
@@ -356,7 +355,6 @@ fun rememberQuickPostBarState(): QuickPostBarState = remember { QuickPostBarStat
 @Composable
 private fun ExpandHandle(onExpand: () -> Unit) {
     val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
     var drag by remember { mutableFloatStateOf(0f) }
     val expandDistance = with(density) { ExpandDistance.toPx() }
     val description = stringResource(R.string.quick_post_expand)
@@ -380,7 +378,10 @@ private fun ExpandHandle(onExpand: () -> Unit) {
                 orientation = Orientation.Vertical,
                 onDragStopped = { velocity ->
                     if (drag > expandDistance || velocity < -FlingVelocity) onExpand()
-                    scope.launch { animate(drag, 0f) { value, _ -> drag = value } }
+                    // ドラッグと同じ排他の中で戻す (戻る途中で掴み直したら止まって指に付く)
+                    draggableState.drag(MutatePriority.Default) {
+                        animate(drag, 0f) { value, _ -> drag = value }
+                    }
                 },
             ),
         contentAlignment = Alignment.Center,

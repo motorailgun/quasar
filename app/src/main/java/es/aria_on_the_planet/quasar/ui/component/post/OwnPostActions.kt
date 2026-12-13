@@ -3,7 +3,6 @@ package es.aria_on_the_planet.quasar.ui.component.post
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import es.aria_on_the_planet.quasar.domain.model.Post
-import kotlinx.coroutines.flow.StateFlow
 
 /**
  * 自分のポストの編集・削除 (ポストのメニュー [PostMenu] から)。`QuasarNavHost` が提供し、無い所 (ギャラリー等) では
@@ -11,8 +10,11 @@ import kotlinx.coroutines.flow.StateFlow
  */
 @Stable
 interface OwnPostActions {
-    /** 編集の準備・削除の最中のポストの `statusId` (メニューのボタンを読み込み中にする)。 */
-    val busyStatusId: StateFlow<String?>
+    /**
+     * 編集の準備・削除の最中のポストの `statusId` (メニューのボタンを読み込み中にする)。snapshot の状態で、一覧の各ポストの
+     * メニューはこれを読むだけ (ポストごとに flow を collect しない)。
+     */
+    val busyStatusId: String?
 
     fun edit(post: Post)
 

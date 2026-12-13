@@ -68,6 +68,22 @@ class EmojiAnnotatedStringTest {
     }
 
     @Test
+    fun postHasTextIgnoresTagsAndQuoteFallback() {
+        assertEquals(false, postHasText(""))
+        assertEquals(false, postHasText("<p></p>"))
+        assertEquals(false, postHasText("<p> <br>\n</p>"))
+        // 引用のフォールバックだけ (引用だけのポスト)
+        assertEquals(false, postHasText("""<p class="quote-inline">RE: <a href="https://e/@a/1">e/@a/1</a></p>"""))
+        assertEquals(true, postHasText("<p>a</p>"))
+        assertEquals(true, postHasText("""<p class="quote-inline">RE: x</p><p>body</p>"""))
+        // 全角スペース・文字参照は文字 (postPlainText も残す)
+        assertEquals(true, postHasText("<p>　</p>"))
+        assertEquals(true, postHasText("<p>&nbsp;</p>"))
+        // 属性の中の文字は数えない
+        assertEquals(false, postHasText("""<a href="https://e/x"></a>"""))
+    }
+
+    @Test
     fun keepsCodeBlockWhitespace() {
         // Pleroma / Akkoma のコードブロック。改行は <br>、空白は &#160;、タブは 8 桁の区切りまで、最後の改行は落とす
         val html = "<p>stats:</p><pre><code> Year\tN\n  2019:\t 2\n</code></pre><p>after</p>"

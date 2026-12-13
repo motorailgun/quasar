@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,7 +25,9 @@ import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import es.aria_on_the_planet.quasar.ui.component.settings.SettingsActionItem
 import es.aria_on_the_planet.quasar.ui.component.settings.SettingsGroup
 import es.aria_on_the_planet.quasar.ui.component.settings.SettingsNavigationItem
+import es.aria_on_the_planet.quasar.ui.component.settings.SettingsLazyScaffold
 import es.aria_on_the_planet.quasar.ui.component.settings.SettingsScaffold
+import es.aria_on_the_planet.quasar.ui.component.settings.settingsGroupItems
 import kotlin.coroutines.cancellation.CancellationException
 
 /** 読み込み中は null、失敗は [Result.failure]。 */
@@ -51,39 +54,45 @@ private fun rememberLicenseCatalog(repository: LicenseRepository): Result<Licens
 @Composable
 fun LicensesPage(repository: LicenseRepository, onOpen: (id: String) -> Unit, onBack: () -> Unit) {
     val catalog = rememberLicenseCatalog(repository)
-    SettingsScaffold(title = stringResource(R.string.settings_licenses), onBack = onBack) {
+    val bundledTitle = stringResource(R.string.licenses_bundled)
+    val librariesTitle = stringResource(R.string.licenses_libraries)
+    // 依存のライブラリは 100 件以上あるので、見えている分だけ組み立てる
+    SettingsLazyScaffold(title = stringResource(R.string.settings_licenses), onBack = onBack) {
         val loaded = catalog?.getOrNull()
         when {
             catalog == null -> Unit
-            loaded == null -> LoadFailed()
+            loaded == null -> item(key = "failed") { LoadFailed() }
             else -> {
                 loaded.translationModel?.let { model ->
-                    SettingsGroup(title = stringResource(R.string.licenses_translation_model)) {
-                        SettingsNavigationItem(
-                            title = model.name,
-                            summary = stringResource(R.string.licenses_built_with_plamo) + " · " + model.licenseNames(),
-                            onClick = { onOpen(model.id) },
-                        )
+                    item(key = "translation_model") {
+                        SettingsGroup(title = stringResource(R.string.licenses_translation_model)) {
+                            SettingsNavigationItem(
+                                title = model.name,
+                                summary = stringResource(R.string.licenses_built_with_plamo) + " · " + model.licenseNames(),
+                                onClick = { onOpen(model.id) },
+                            )
+                        }
                     }
                 }
-                ComponentGroup(stringResource(R.string.licenses_bundled), loaded.bundled, onOpen)
-                ComponentGroup(stringResource(R.string.licenses_libraries), loaded.libraries, onOpen)
+                componentGroup("bundled", bundledTitle, loaded.bundled, onOpen)
+                componentGroup("libraries", librariesTitle, loaded.libraries, onOpen)
             }
         }
     }
 }
 
-@Composable
-private fun ComponentGroup(title: String, components: List<LicensedComponent>, onOpen: (String) -> Unit) {
-    if (components.isEmpty()) return
-    SettingsGroup(title = title) {
-        for (component in components) {
-            SettingsNavigationItem(
-                title = component.name,
-                summary = listOfNotNull(component.version, component.licenseNames()).joinToString(" · "),
-                onClick = { onOpen(component.id) },
-            )
-        }
+private fun LazyListScope.componentGroup(
+    groupKey: String,
+    title: String,
+    components: List<LicensedComponent>,
+    onOpen: (String) -> Unit,
+) {
+    settingsGroupItems(groupKey, title, components, key = { it.id }) { component ->
+        SettingsNavigationItem(
+            title = component.name,
+            summary = listOfNotNull(component.version, component.licenseNames()).joinToString(" · "),
+            onClick = { onOpen(component.id) },
+        )
     }
 }
 

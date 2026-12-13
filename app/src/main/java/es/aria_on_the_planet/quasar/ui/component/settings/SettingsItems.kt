@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.material3.DropdownMenuGroup
@@ -47,7 +49,8 @@ import androidx.compose.ui.unit.dp
  */
 
 /** まとまりの両端の角丸。 */
-private val GroupShape = RoundedCornerShape(24.dp)
+private val GroupCorner = 24.dp
+private val GroupShape = RoundedCornerShape(GroupCorner)
 
 /** まとまりの中の項目の角丸 (両端は [GroupShape] で切る)。 */
 private val ItemShape = RoundedCornerShape(4.dp)
@@ -80,6 +83,46 @@ fun SettingsGroup(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             content = content,
         )
+    }
+}
+
+/**
+ * [SettingsGroup] を [LazyListScope] に並べるもの ([SettingsLazyScaffold] 用)。見出しと項目をそれぞれ別の項目にし、見えている
+ * 分だけ組み立てる。見た目は [SettingsGroup] と同じ (まとまりの両端だけ大きく角丸、項目の間は隙間)。[items] が空なら何も出さない。
+ *
+ * @param key まとまりの中で一意なキー。ほかのまとまりと重ならないよう、まとまりの見出しの [groupKey] を前に付ける。
+ */
+fun <T> LazyListScope.settingsGroupItems(
+    groupKey: String,
+    title: String?,
+    items: List<T>,
+    key: (T) -> Any,
+    itemContent: @Composable (T) -> Unit,
+) {
+    if (items.isEmpty()) return
+    item(key = "$groupKey:header", contentType = "settings_category") {
+        Box(Modifier.padding(horizontal = 16.dp)) {
+            if (title != null) SettingsCategory(title) else Spacer(Modifier.height(16.dp))
+        }
+    }
+    itemsIndexed(items, key = { _, item -> "$groupKey:${key(item)}" }, contentType = { _, _ -> "settings_item" }) { index, item ->
+        val first = index == 0
+        val last = index == items.lastIndex
+        // まとまり全体を GroupShape で切るのと同じになるよう、両端の項目の外側の角だけ大きく切る
+        val shape = RoundedCornerShape(
+            topStart = if (first) GroupCorner else 0.dp,
+            topEnd = if (first) GroupCorner else 0.dp,
+            bottomStart = if (last) GroupCorner else 0.dp,
+            bottomEnd = if (last) GroupCorner else 0.dp,
+        )
+        Box(
+            Modifier
+                .padding(horizontal = 16.dp)
+                .padding(top = if (first) 0.dp else ListItemDefaults.SegmentedGap)
+                .clip(shape),
+        ) {
+            itemContent(item)
+        }
     }
 }
 

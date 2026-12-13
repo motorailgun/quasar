@@ -1,6 +1,5 @@
 package es.aria_on_the_planet.quasar.debug
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.SnackbarHostState
@@ -14,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import dev.chrisbanes.haze.rememberHazeState
+import es.aria_on_the_planet.quasar.ui.component.layout.DeferredPaddingValues
 import es.aria_on_the_planet.quasar.domain.model.Post
 import es.aria_on_the_planet.quasar.domain.model.settings.TimelineNavigation
 import es.aria_on_the_planet.quasar.ui.settings.LocalDisplaySettings
@@ -95,7 +95,7 @@ internal fun QuickPostBarGallery(posts: List<Post>, onBack: () -> Unit) {
             PostList(
                 items = posts.map(TimelineItem::PostItem),
                 state = listState,
-                contentPadding = PaddingValues(bottom = barSpace),
+                contentPadding = remember(barSpace) { DeferredPaddingValues(bottom = barSpace) },
                 callbacks = PostCallbacks(onMediaClick = navigator::openMedia, onReply = onReply),
                 modifier = Modifier.fillMaxSize().surfaceBlurSource(hazeState, LocalSurfaceBlurEnabled.current),
             )

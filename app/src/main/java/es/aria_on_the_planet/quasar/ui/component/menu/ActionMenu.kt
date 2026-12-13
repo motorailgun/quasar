@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,12 +59,28 @@ fun ActionMenu(
     header: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // シートを出している間 (閉じるアニメーションの間も)。ポストのメニューは一覧の全ポストに置かれるので、開いていない間は
+    // シートの状態も効果も作らない
+    val showing = remember { mutableStateOf(false) }
+    if (!expanded && !showing.value) return
+    ActionMenuSheet(expanded, showing, onDismissRequest, header, content)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ActionMenuSheet(
+    expanded: Boolean,
+    showingState: MutableState<Boolean>,
+    onDismissRequest: () -> Unit,
+    header: (@Composable () -> Unit)?,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     // 半分の高さでは止めない
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
-    var showing by remember { mutableStateOf(false) }
+    var showing by showingState
     LaunchedEffect(expanded) {
         if (expanded) {
             showing = true

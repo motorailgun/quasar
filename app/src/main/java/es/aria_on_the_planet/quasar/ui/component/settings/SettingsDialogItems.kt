@@ -47,7 +47,6 @@ fun <T> SettingsChoiceItem(
         modifier = modifier,
         icon = icon,
         enabled = enabled,
-        showChevron = false,
     )
     if (open) {
         ChoiceDialog(
@@ -90,7 +89,6 @@ fun SettingsSliderItem(
         onClick = { open = true },
         modifier = modifier,
         enabled = enabled,
-        showChevron = false,
     )
     if (open) {
         val slider = rememberSliderState(value = value, steps = steps, trackRange = valueRange)

@@ -13,25 +13,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import es.aria_on_the_planet.quasar.R
 
 /**
- * 設定のページの骨組み (AOSP の設定画面の形)。大きいタイトルがスクロールでトップバーに縮み、戻るは丸い面付きのボタン。
+ * 設定のページの骨組み (Android 17 の設定画面の形)。縮まない小さいトップバーに丸い面付きの戻るボタンと題名を並べる。
  * [content] には [SettingsGroup] を並べる。
  */
 @Composable
@@ -73,7 +71,7 @@ fun SettingsLazyScaffold(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsScaffoldFrame(
     title: String,
@@ -81,36 +79,41 @@ private fun SettingsScaffoldFrame(
     modifier: Modifier,
     body: @Composable (PaddingValues) -> Unit,
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val background = MaterialTheme.colorScheme.surfaceContainer
     Scaffold(
-        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = modifier,
         containerColor = background,
         topBar = {
-            LargeFlexibleTopAppBar(
+            // Android 17 の設定と同じく縮まない 56dp のバー。丸い戻るボタン (40dp) の左端は 24dp、題名は 84dp から
+            TopAppBar(
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     FilledTonalIconButton(
                         onClick = onBack,
-                        modifier = Modifier.padding(start = 8.dp),
+                        modifier = Modifier.padding(start = 16.dp, end = 12.dp),
+                        // AOSP の settingslib_expressive_icon_back と同じ色
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
                     ) {
                         Icon(Symbols.Outlined.ArrowBack, stringResource(R.string.back))
                     }
                 },
-                // 縮んでも色を変えない (AOSP と同じ)
+                expandedHeight = TopBarHeight,
+                // スクロールしても色を変えない (AOSP と同じ)
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = background,
                     scrolledContainerColor = background,
                 ),
-                scrollBehavior = scrollBehavior,
             )
         },
         content = body,
     )
 }
+
+/** トップバーの高さ (ステータスバーを除く)。 */
+private val TopBarHeight = 56.dp
 
 /** ページの末尾の余白。 */
 private val BottomSpace = 24.dp

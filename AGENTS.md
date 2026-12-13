@@ -1527,19 +1527,27 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
 * **新しい投稿の公開範囲**: `ComposerSession` が「設定 → アカウントの既定」の順で入れる。最後に自動で入れた値
   (`appliedVisibility`) から変わっていたら (ユーザーが選び直した・返信で狭めた) 触らない。設定を変えたときも同様に追従する。
 * **設定画面** (`Route.Settings` ほか、`Navigator.openSettings()`。入口はタイムラインのドロワー): AOSP
-  (Android 16) の設定画面の形。ページ (`Route.Settings` / `SettingsDisplay` / `SettingsAnimation` / `SettingsTimelines` / `SettingsPostMenu` /
+  (Android 17) の設定画面の形。ページ (`Route.Settings` / `SettingsDisplay` / `SettingsAnimation` / `SettingsTimelines` / `SettingsPostMenu` /
   `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、埋め込みピッカーを利用する (スイッチ。使えない端末ではグレーアウト)、タイムラインのタブの位置 (`timelineNavigation`)・投稿ボタンとバー (`composerEntry`)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
   トップは「アカウントの設定 (@acct@host)」(Timelines = 自動更新・通知 API / Posting = 公開範囲・言語・画像の扱い・メンションの候補のアイコン。使っているアカウントの設定を
   読み書きする。末尾にログインし直す・ログアウト。ログアウト中は出さない) と「アプリの設定」(Display / Post menu / Confirmations / 実験的機能。端末共通) に分け、
   その下にライセンス。ページの中身はエントリの中で読む (`WithDeviceSettings` / `WithAccountSettings`)。
   変更は `SettingsStore.launchUpdate` (ストアのスコープで書くので画面を閉じても止まらない)。
-  * 部品 (`ui/component/settings/`): `SettingsScaffold` (`LargeFlexibleTopAppBar` が縮む + 丸い戻るボタン)、`SettingsGroup`
-    (見出し + `SegmentedListItem` を 2dp の隙間で並べ、まとまり全体を 24dp の角丸で切る。項目は 4dp の角丸)、
+  * 部品 (`ui/component/settings/`): `SettingsScaffold` (縮まない 56dp の `TopAppBar` に丸い戻るボタンと題名を並べる。Android 17 の
+    設定も大きいタイトルは畳んだまま出さない)、`SettingsGroup`
+    (見出し + `SegmentedListItem` を 2dp の隙間で並べ、まとまり全体を 20dp の角丸で切る。項目は 4dp の角丸)、
     `SettingsLazyScaffold` + `settingsGroupItems` (中身が LazyColumn の版。項目の多いページ = ライセンスの一覧。見た目は `SettingsGroup` と同じ)、
     `SettingsSwitchItem` / `SettingsSplitSwitchItem` (左は詳細ページ、縦線の右はスイッチ) / `SettingsNavigationItem` /
     `SettingsChoiceItem` (ラジオのダイアログ、`ChoiceDialog`) / `SettingsSliderItem` (スライダーのダイアログ、OK で決定)。 `SettingsFooter` はページ末尾の注意書き (AOSP の FooterPreference: 丸い面の情報アイコン + 控えめな文)。
   * 面の色は surfaceBright (背景は surfaceContainer)。`SegmentedListItem` の checked 版は選択中の色・形に変わるので、
     selected 系の色と `selectedShape` を通常と同じにしている (AOSP は面の色でオン / オフを示さない)。
+  * 寸法・文字は Android 17 の SettingsLib (`android17-release` の `-v36` の expressive) と Pixel 11 (API 37) のエミュレーターの設定アプリを
+    画素で測った値に合わせている: 戻るボタンの丸の左端 24dp (丸は surfaceContainerHighest・矢印は onSurfaceVariant)・題名 84dp (22sp)、見出しは Regular の 14sp で面より 8dp 内側・上 24dp /
+    下 10dp、項目は最小 72dp (1 行も)・上下左右 16dp、アイコンは 40dp の枠の中央 + 12dp、遷移する項目に › を出さない、分割スイッチは
+    18dp の › (`ArrowForwardIos`) + 8dp + 1dp × 40dp の `outline` の線 + 12dp、スイッチのオンの ✓ は primary。無効の項目は面の色を変えず、文字・アイコンを有効のときの色 (題名 onSurface・補足 onSurfaceVariant)
+    の `disabledAlpha` (ライト 0.26 / ダーク 0.30。M3 の 0.38 ではない) で薄め、無効のスイッチは `settingslib_expressive_color_switch_*`
+    の色 (`settingsSwitchColors()`)。色はライト・ダーク・無効 (オフ) とも測って一致を確認済み (無効でオンのスイッチは Android に例が無くソースの値のみ)。文字は字間 0・行の高さは書体のまま + font padding
+    (`settingsText()`。M3 の lineHeight・tracking を使うと字間が広く、行送りが Android より空く)。Android を上げたら同じように測り直す。
 * **ぼかし (Haze) のスタイルは必ず `rememberSurfaceBlurStyle(tintColor)` (`ui/component/blur/`) から取り、`Modifier.surfaceBlur` で
   描く。元の一覧には `Modifier.surfaceBlurSource(state, LocalSurfaceBlurEnabled.current)`**。`hazeBlur` / `hazeSource` を直接
   使わない。半径・濃さを個別に書かない (タイムラインのヘッダ・クイック投稿バー・プロフィールのタブで共通)。部品ごとに変えてよいのは色味の色だけ

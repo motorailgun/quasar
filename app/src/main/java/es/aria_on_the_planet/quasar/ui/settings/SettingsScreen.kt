@@ -498,7 +498,6 @@ private fun DefaultLanguageItem(language: String?, onSelect: (String?) -> Unit) 
         summary = language?.let { languageDisplayName(it) }
             ?: stringResource(R.string.settings_default_language_auto, stringResource(R.string.composer_language_auto)),
         onClick = { open = true },
-        showChevron = false,
     )
     if (open) {
         LanguageDialog(

@@ -10,17 +10,11 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import es.aria_on_the_planet.quasar.domain.model.PostVisibility
 import es.aria_on_the_planet.quasar.domain.model.postLanguageCodes
 import es.aria_on_the_planet.quasar.domain.model.settings.AccountSettings
-import es.aria_on_the_planet.quasar.domain.model.settings.AvatarShape
-import es.aria_on_the_planet.quasar.domain.model.settings.ColumnLayout
-import es.aria_on_the_planet.quasar.domain.model.settings.ComposerEntry
-import es.aria_on_the_planet.quasar.domain.model.settings.TimelineNavigation
-import es.aria_on_the_planet.quasar.domain.model.settings.ThemeMode
 import es.aria_on_the_planet.quasar.domain.model.settings.ConfirmTarget
 import es.aria_on_the_planet.quasar.domain.model.settings.DefaultConfirmations
 import es.aria_on_the_planet.quasar.domain.model.settings.DefaultVisibilityChoices
 import es.aria_on_the_planet.quasar.domain.model.settings.DeviceSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.DisplaySettings
-import es.aria_on_the_planet.quasar.domain.model.settings.NotificationApi
 import es.aria_on_the_planet.quasar.domain.model.settings.PostMenuItem
 import es.aria_on_the_planet.quasar.domain.model.settings.PredictiveBackSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.TranslationMode
@@ -136,6 +130,21 @@ private fun <S> float(
     decode = { stored -> stored.takeIf { it in range }?.let(::Decoded) },
 )
 
+/** [range] の中だけ読める整数。 */
+private fun <S> intIn(name: String, range: IntRange, get: (S) -> Int, set: (S, Int) -> S) = SettingField(
+    intPreferencesKey(name), get, set,
+    encode = { it },
+    decode = { stored -> stored.takeIf { it in range }?.let(::Decoded) },
+)
+
+/** 名前で保存する列挙値。知らない名前は読めない扱い。 */
+private inline fun <S, reified E : Enum<E>> enum(name: String, noinline get: (S) -> E, noinline set: (S, E) -> S) =
+    SettingField(
+        stringPreferencesKey(name), get, set,
+        encode = { it.name },
+        decode = { stored -> enumOrNull<E>(stored)?.let(::Decoded) },
+    )
+
 private inline fun <reified E : Enum<E>> enumOrNull(name: String): E? = enumValues<E>().firstOrNull { it.name == name }
 
 private const val AccountDefaultVisibility = "account"
@@ -158,19 +167,17 @@ private fun DeviceSettingFields(): List<SettingField<DeviceSettings, *, *>> = li
     ),
     display("surface_blur", { it.surfaceBlur }) { copy(surfaceBlur = it) },
     display("menu_blur", { it.menuBlur }) { copy(menuBlur = it) },
-    SettingField(
-        floatPreferencesKey("surface_blur_radius_dp"),
+    float(
+        "surface_blur_radius_dp",
+        0f..DisplaySettings.MaxSurfaceBlurRadiusDp,
         { it.display.surfaceBlurRadiusDp },
         { s, v -> s.copy(display = s.display.copy(surfaceBlurRadiusDp = v)) },
-        encode = { it },
-        decode = { stored -> stored.takeIf { it in 0f..DisplaySettings.MaxSurfaceBlurRadiusDp }?.let(::Decoded) },
     ),
-    SettingField(
-        floatPreferencesKey("surface_blur_tint_alpha"),
+    float(
+        "surface_blur_tint_alpha",
+        0f..1f,
         { it.display.surfaceBlurTintAlpha },
         { s, v -> s.copy(display = s.display.copy(surfaceBlurTintAlpha = v)) },
-        encode = { it },
-        decode = { stored -> stored.takeIf { it in 0f..1f }?.let(::Decoded) },
     ),
     display("animate_images", { it.animateImages }) { copy(animateImages = it) },
     display("animate_post_emojis", { it.animatePostEmojis }) { copy(animatePostEmojis = it) },
@@ -205,40 +212,30 @@ private fun DeviceSettingFields(): List<SettingField<DeviceSettings, *, *>> = li
         { it.display.authorLineScale },
         { s, v -> s.copy(display = s.display.copy(authorLineScale = v)) },
     ),
-    SettingField(
-        stringPreferencesKey("theme_mode"),
+    enum(
+        "theme_mode",
         { it.display.themeMode },
         { s, v -> s.copy(display = s.display.copy(themeMode = v)) },
-        encode = { it.name },
-        decode = { stored -> enumOrNull<ThemeMode>(stored)?.let(::Decoded) },
     ),
-    SettingField(
-        stringPreferencesKey("avatar_shape"),
+    enum(
+        "avatar_shape",
         { it.display.avatarShape },
         { s, v -> s.copy(display = s.display.copy(avatarShape = v)) },
-        encode = { it.name },
-        decode = { stored -> enumOrNull<AvatarShape>(stored)?.let(::Decoded) },
     ),
-    SettingField(
-        stringPreferencesKey("column_layout"),
+    enum(
+        "column_layout",
         { it.display.columnLayout },
         { s, v -> s.copy(display = s.display.copy(columnLayout = v)) },
-        encode = { it.name },
-        decode = { stored -> enumOrNull<ColumnLayout>(stored)?.let(::Decoded) },
     ),
-    SettingField(
-        stringPreferencesKey("timeline_navigation"),
+    enum(
+        "timeline_navigation",
         { it.display.timelineNavigation },
         { s, v -> s.copy(display = s.display.copy(timelineNavigation = v)) },
-        encode = { it.name },
-        decode = { stored -> enumOrNull<TimelineNavigation>(stored)?.let(::Decoded) },
     ),
-    SettingField(
-        stringPreferencesKey("composer_entry"),
+    enum(
+        "composer_entry",
         { it.display.composerEntry },
         { s, v -> s.copy(display = s.display.copy(composerEntry = v)) },
-        encode = { it.name },
-        decode = { stored -> enumOrNull<ComposerEntry>(stored)?.let(::Decoded) },
     ),
     display("hide_timeline_tabs_on_scroll", { it.hideTimelineTabsOnScroll }) { copy(hideTimelineTabsOnScroll = it) },
     // 確認する操作のうち、既定でオンのもの ([DefaultConfirmations]) は 1 つずつのキー、残りはまとめて 1 つのキー。
@@ -265,12 +262,10 @@ private fun DeviceSettingFields(): List<SettingField<DeviceSettings, *, *>> = li
         decode = { names -> Decoded(names.mapNotNullTo(HashSet()) { enumOrNull<PostMenuItem>(it) }) },
     ),
     boolean<DeviceSettings>("translation_enabled", { it.translation.enabled }) { s, v -> s.copy(translation = s.translation.copy(enabled = v)) },
-    SettingField(
-        stringPreferencesKey("translation_default_mode"),
+    enum(
+        "translation_default_mode",
         { it.translation.defaultMode },
         { s, v -> s.copy(translation = s.translation.copy(defaultMode = v)) },
-        encode = { it.name },
-        decode = { stored -> enumOrNull<TranslationMode>(stored)?.let(::Decoded) },
     ),
     SettingField(
         stringSetPreferencesKey("translation_language_modes"),
@@ -301,26 +296,23 @@ private fun DeviceSettingFields(): List<SettingField<DeviceSettings, *, *>> = li
     boolean<DeviceSettings>("unknown_media_fetch_remote", { it.unknownMedia.fetchRemote }) { s, v ->
         s.copy(unknownMedia = s.unknownMedia.copy(fetchRemote = v))
     },
-    SettingField(
-        intPreferencesKey("unknown_media_max_size_mb"),
+    intIn(
+        "unknown_media_max_size_mb",
+        UnknownMediaSettings.MaxSizeRange,
         { it.unknownMedia.maxSizeMegabytes },
         { s, v -> s.copy(unknownMedia = s.unknownMedia.copy(maxSizeMegabytes = v)) },
-        encode = { it },
-        decode = { stored -> stored.takeIf { it in UnknownMediaSettings.MaxSizeRange }?.let(::Decoded) },
     ),
-    SettingField(
-        intPreferencesKey("unknown_media_metered_max_size_mb"),
+    intIn(
+        "unknown_media_metered_max_size_mb",
+        UnknownMediaSettings.MaxSizeRange,
         { it.unknownMedia.meteredMaxSizeMegabytes },
         { s, v -> s.copy(unknownMedia = s.unknownMedia.copy(meteredMaxSizeMegabytes = v)) },
-        encode = { it },
-        decode = { stored -> stored.takeIf { it in UnknownMediaSettings.MaxSizeRange }?.let(::Decoded) },
     ),
-    SettingField(
-        intPreferencesKey("unknown_media_data_saver_max_size_mb"),
+    intIn(
+        "unknown_media_data_saver_max_size_mb",
+        UnknownMediaSettings.MaxSizeRange,
         { it.unknownMedia.dataSaverMaxSizeMegabytes },
         { s, v -> s.copy(unknownMedia = s.unknownMedia.copy(dataSaverMaxSizeMegabytes = v)) },
-        encode = { it },
-        decode = { stored -> stored.takeIf { it in UnknownMediaSettings.MaxSizeRange }?.let(::Decoded) },
     ),
     boolean<DeviceSettings>("embedded_media_picker", { it.embeddedMediaPicker }) { s, v -> s.copy(embeddedMediaPicker = v) },
     float(
@@ -337,23 +329,20 @@ private fun DeviceSettingFields(): List<SettingField<DeviceSettings, *, *>> = li
     ) { s, v ->
         s.copy(predictiveBack = s.predictiveBack.copy(dragLogSteepness = v))
     },
-    SettingField(
-        intPreferencesKey("predictive_back_transition_millis"),
+    intIn(
+        "predictive_back_transition_millis",
+        PredictiveBackSettings.TransitionMillisRange,
         { it.predictiveBack.transitionMillis },
         { s, v -> s.copy(predictiveBack = s.predictiveBack.copy(transitionMillis = v)) },
-        encode = { it },
-        decode = { stored -> stored.takeIf { it in PredictiveBackSettings.TransitionMillisRange }?.let(::Decoded) },
     ),
 )
 
 /** アカウントごとの項目。 */
 private fun AccountSettingFields(): List<SettingField<AccountSettings, *, *>> = listOf(
-    SettingField(
-        stringPreferencesKey("notification_api"),
+    enum(
+        "notification_api",
         { it.notificationApi },
         { s, v -> s.copy(notificationApi = v) },
-        encode = { it.name },
-        decode = { stored -> enumOrNull<NotificationApi>(stored)?.let(::Decoded) },
     ),
     boolean<AccountSettings>("stream_home", { it.streaming.home }) { s, v -> s.copy(streaming = s.streaming.copy(home = v)) },
     boolean<AccountSettings>("stream_notifications", { it.streaming.notifications }) { s, v ->

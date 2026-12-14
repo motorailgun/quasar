@@ -107,9 +107,13 @@ es.aria_on_the_planet.quasar
     │   │                           AttachmentStrip / PollEditor / ComposerAccountIcon / EmojiSuggestions・MentionSuggestions + Autocomplete / EmojiPicker /
     │   │                           ReplyTarget = 返信先の表示: ReplyTargetPreview / ReplyContext / ReplyingToLabel)
     │   ├── layout/                 折りたたみ (CollapsibleContent / rememberExpandedState / ShowMoreToggle / ChevronToggle) /
-    │   │                           CollapsingHeaderLayout (スクロールで畳まれるヘッダ + 残るタブ + 本体)
+    │   │                           CollapsingHeaderLayout (スクロールで畳まれるヘッダ + 残るタブ + 本体) /
+    │   │                           rememberLastNonNull (閉じるアニメーションの間も最後の中身を出しておく)
     │   └── modifier/               汎用 Modifier (FadingEdges: 左右 / 下端)
-    ├── feed/                       PagedFeed<T> (max_id ページングの状態管理) / PostFeed / PollVoting / PostActions
+    ├── feed/                       PagedFeed<T> (max_id ページングの状態管理) / PostFeed / PollVoting / PostActions /
+    │                               PostInteractions (ViewModel の投票・アクションの口) / PostFeedViewModel + PostFeedScreen
+    │                               (ポスト一覧 1 つの画面: ハッシュタグ・お気に入り等) / UserFeed (userFeed・TabbedFeedViewModel) /
+    │                               UserTabsScaffold (タブごとのユーザーの一覧の画面: フォロー一覧・リアクションしたユーザー)
     ├── notification/               通知一覧 (NotificationList / NotificationItem)
     ├── login/                      ログイン画面 (サーバを入力 → ブラウザで OAuth)
     ├── account/                    アカウントの UI 側の依存 (AccountUiContext = 下書き・編集・メニューの操作 + AccountContext /
@@ -379,6 +383,7 @@ loaded / nextMaxId) と `refresh()` / `loadMore()` / `updateItems()` をまと�
 `max_id` が項目の ID ではない一覧 (フォロー / フォロワー: `max_id` はフォロー関係の ID で、Link ヘッダの `rel="next"` で
 渡される) は、主コンストラクタの `fetchPage` で `Page(items, nextMaxId)` を返す (`nextMaxIdFromLinkHeader`、
 `MastodonApi.accountRelations`)。`nextMaxId == null` で終端。`ensureLoaded()` はタブを初めて開いたとき用。
+ユーザーの一覧は `userFeed(scope, fetchPage)`、タブごとに一覧を持つ ViewModel は `TabbedFeedViewModel` (`feedOf(tab)` だけ書く)。
 
 ## 再利用 UI コンポーネント
 
@@ -537,6 +542,10 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     置き、タップで閉じる)・インセット (`modalWindowInsets`) も含めて中身の側で背景を描く。シートの `modifier` はシートの位置の
     ずれ (ドラッグ・開閉) より外側に付くので、そこにぼかしを付けると画面の上端に描かれる。開くときに弾むとシートの面だけが縦に
     伸びるので、背景は下へ 64dp はみ出させて描いている (`extendDownward`)。
+  * **`PostMenu` は一覧の全ポストに置かれるので、閉じている間は軽くしておく**: `ActionMenu` は開くまで (と閉じるアニメーションの間しか)
+    シートの状態・効果を作らない。関係の読み込みの効果も開いている間だけ。「本文をコピー」を出すかは HTML を変換しない軽い判定
+    (`postHasText`) で、コピーする文字 (`postPlainText`) は開いたときに求め、空なら項目を出さない。編集・削除の最中のポスト
+    (`OwnPostActions.busyStatusId`) は snapshot の状態で、ポストごとに flow を collect しない。
   * **項目の上に対象のポスト** (`PostMenuPreview`、`ActionMenu(header = ...)`): 下からのシートだとどのポストへの操作か分かり
     づらいため。`PostCard(mode = Preview)` を文字・アイコンはタイムラインと同じ大きさ、メディアだけ 96dp で出す。面の背景は
     敷かず、左右の余白は項目 (`DropdownMenuItem`) の中の余白と同じ 12dp にしてアイコンの左端を項目と揃える。押せない: 上に
@@ -602,8 +611,9 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
 * ドメイン: `PostActionType` (Boost / Favourite / Bookmark) と `PostAction(type, undo)`。`type.toggleOn(post)` で
   押されたときの状態から「する / 取り消す」を決める (済みなら取り消し)。
 * 流れ: `PostCard(onAction)` → `rememberPostActionHandler(perform, confirmation)` (`ui/component/post/PostActionHandler.kt`)
-  → `ViewModel.performAction(post, action)` → `PostActionController` (`ui/feed/PostActions.kt`) → `StatusRepository.perform`。
-  画面側は `rememberPostActionHandler(viewModel::performAction)`。
+  → `ViewModel.performAction(post, action)` → `PostInteractions.perform` → `PostActionController` (`ui/feed/PostActions.kt`)
+  → `StatusRepository.perform`。画面側は `rememberPostActionHandler(viewModel::performAction)`。ViewModel は
+  `PostInteractions(scope, statusRepository, tag, update)` を 1 つ持ち、`vote` / `performAction` はそれに渡すだけ (違うのは `update` だけ)。
 * **確認モーダルの差し込み口**: `PostActionConfirmation.confirm(post, action): PostAction?`。既定は
   `rememberPostActionConfirmation()` で、設定 (`DeviceSettings.confirmations`) で確認する操作なら `LocalActionConfirmer` のダイアログで
   答えを待ち、`null` で取りやめ (下記「設定」)。操作を変えて返してもよい (将来ブーストの公開範囲を選ばせる等)。
@@ -627,7 +637,7 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
 * 投票: 枠線のピル型ボタンを中央寄せで並べる。最小のタッチ領域 (48dp) の上下の余白は外し、結果と同じ 40dp の行・間隔にしている。単一選択はタップで即投票、複数選択はトグルで選んで「Vote」。
   投票中はボタン無効、失敗時はエラー文言。
 * フッタ: 「N votes · 6 days left」/「Final results」(複数選択は「N people」)。
-* 投票処理は ViewModel の `suspend fun vote(post, choices)` (`ui/feed/PollVoting.kt` の `submitVote`)。
+* 投票処理は ViewModel の `suspend fun vote(post, choices)` (`PostInteractions.vote` → `ui/feed/PollVoting.kt` の `submitVote`)。
   viewModelScope 上で実行し、成功したら `Post.withPoll()` で各一覧 (引用先含む) の該当投票を差し替える。
   画面側は `PostCallbacks(onVote = viewModel::vote, ...)` で渡す。
 
@@ -743,7 +753,7 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
   * @acct の横に相手 → 自分の関係のラベル: `followed_by` なら「Follows you」。
   * **相手からのフォローリクエスト** (`requested_by`、Mastodon 4.1+): 統計の下に `FollowRequestCard` (`OutlinedCard` に
     「**名前** has requested to follow you」+ Expressive の `ButtonGroup` で承認 (`Button`) / 拒否 (`OutlinedButton`)、どちらも
-    `ButtonDefaults.shapes()`)。送信中は押した方のアイコンを `LoadingIndicator` にし、もう片方を無効にする。拒否は設定
+    `ButtonDefaults.shapes()`。ボタンは `FollowRequestButtons` で、フォローリクエストの一覧は `compact` = アイコンだけ)。送信中は押した方のアイコンを `LoadingIndicator` にし、もう片方を無効にする。拒否は設定
     (`ConfirmTarget.RejectFollowRequest`、既定でオン) で確認する。`ProfileViewModel.answerFollowRequest` が応答の関係で置き換え、
     承認なら相手のフォロー数を手元で +1。カードは `AnimatedVisibility` (motionScheme) で閉じ、フォローボタンは「Follow back」等に変わる。
     失敗はログのみで、ボタンが押せる状態に戻る。follow_request の通知のタップはこれまでどおりプロフィール。
@@ -1005,7 +1015,8 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     スクロールするとステータスバー・ヘッダの裏に入る。ステータスバーの部分には読みやすさのため薄いグラデーション
     (`StatusBarScrim`)。PTR のインジケータはヘッダの下から出す。
   * カラムは `HorizontalPager` で、左右スワイプでも切り替わる (ページごとに PTR・LazyListState を持つ)。吸着とボタンでの
-    切り替えは `motionScheme.defaultSpatialSpec()` の spring。タブの幅はページ位置 (小数) から決め、指に追従する。
+    切り替えは `motionScheme.defaultSpatialSpec()` の spring。タブの幅はページ位置 (小数) から決め、指に追従する
+    (位置は毎フレーム変わるので、`ColumnTabs` の `Layout` が測る段階で読む。組み立てでは読まない)。
   * 読み込み: 指で引き出し始めたカラム / 落ち着いたカラムだけ `ensureLoaded`。ボタンで遠くへ飛ぶ時に通過するカラムは読まない。
     選択 (`viewModel.select`) はボタン押下時と `settledPage` の変化時。
   * ドラッグにゴムの抵抗を付けた版は `timeline-swipe-rubber-band` ブランチにある (60fps 出ていないように見えたので保留)。
@@ -1020,7 +1031,8 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
 * **入口**: メイン画面とポスト画面の下のクイック投稿バー (`QuickPostBar`。FAB は廃止)。ピルを上へ引っ張ると
   (または投票・CW のチップ / 添付の ALT のタップ)、同じ画面内でフルの投稿画面 (`ComposerScreen`) が下から伸びて開く。
   バー + フル画面 + 送信エラーのスナックバーは `QuickComposerHost` にまとめてあり、両画面はそれで一覧を包む
-  (一覧は `hazeSource` を付け、下端の余白に引数の `barSpace` を足す)。
+  (一覧は `hazeSource` を付け、下端の余白に引数の `barSpace` を足す)。`barSpace` は高さを返す関数で、バーの伸び縮みの間は毎フレーム
+  変わるので、コンポジションでは呼ばず `DeferredPaddingValues` (`ui/component/layout/`。一覧が測る段階で読む) を `contentPadding` にする。
   単独の投稿画面 (`Route.Composer`、`Navigator.openComposer()`) はバーの無い画面 (プロフィール・ハッシュタグからの返信) 用。閉じても下書きは残す。
   * **投稿ボタン (FAB) にする** (実験的機能。設定の「実験的機能」→「投稿ボタンとバー」、`DisplaySettings.composerEntry`: `Bar` (既定) /
     `ButtonOpensBar` / `ButtonOpensFullScreen`): バーの代わりに右下に M3 Expressive の `FloatingActionButton` (通常の 56dp・鉛筆。画面の端から
@@ -1080,8 +1092,8 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
   例外は `PollEditor` で、本文と同じく入力欄の状態を受けて直接書き換える (`PollEditorState`: 選択肢ごとの `TextFieldState` + 期間・
   複数選択。選択肢は端末内の番号 `key` で並べ、途中を消しても後ろの欄の状態がずれない)。
   `Composer` はそれらを X の配置で並べた全体のラッパー (高さいっぱいを使う前提。別の配置では部品を直接使う)。
-* 状態は `ComposerState` (`TextFieldState` + snapshot state。投票は `PollEditorState`)。バー・フル画面・共有では `ComposerSession` が持つ。単独で使うための
-  `rememberComposerState()` (`rememberSaveable`。添付は保存しない) もあるが、今は呼び出し元が無い。`toDraft()` で `PostDraft` にする。
+* 状態は `ComposerState` (`TextFieldState` + snapshot state。投票は `PollEditorState`)。バー・フル画面・共有・編集のどれも `ComposerSession` が持つ
+  (画面に閉じた `rememberSaveable` の版は無い)。`toDraft()` で `PostDraft` にする。
 * ドメイン: `PostDraft` / `PollDraft` / `DraftAttachment` (+ `UploadState`)。送信可否は純粋関数 `PostDraft.problems(limits)`
   (空・文字数超過・メディアと投票の併用・未アップロード・選択肢の数/空/長さ)。メディアと投票は同時に付けられない (Mastodon の制約)
   ので、片方があるともう片方のボタンを無効にする。
@@ -1146,6 +1158,8 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
   * 検索欄は `KeyboardType.Ascii` (`IME_FLAG_FORCE_ASCII`) で英字入力を求めるが、Mozc 系 IME (実機の Arte) は無視して
     かなのまま (`KeyboardType.Uri` でも同じ)。その場合はユーザーが英字に切り替える必要がある。
   * 未実装: 最近使った絵文字、長押しでのショートコード表示。
+  * 検索語を変えても先頭へは戻らない (戻すのは検索中かどうかが変わったときだけ。`cat` → `ca` と消すと、より短い候補が今の先頭の
+    上に入って画面の外になる)。補完の帯と同じく検索語をキーにすれば直るが、語を変えるたびに先頭へ戻る挙動になるので見送った。
 * **メディアの添付**:
   * 選ぶのは Photo Picker。**権限は宣言しない** (`READ_MEDIA_*` は使わない)。返る `content://` は一時的な許可なので、選んだらすぐ送る。
     使える端末では埋め込み版、それ以外は OS 標準版。埋め込み版は実験的機能 (設定の「実験的機能」→「埋め込みピッカーを利用する」、
@@ -1513,18 +1527,27 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
 * **新しい投稿の公開範囲**: `ComposerSession` が「設定 → アカウントの既定」の順で入れる。最後に自動で入れた値
   (`appliedVisibility`) から変わっていたら (ユーザーが選び直した・返信で狭めた) 触らない。設定を変えたときも同様に追従する。
 * **設定画面** (`Route.Settings` ほか、`Navigator.openSettings()`。入口はタイムラインのドロワー): AOSP
-  (Android 16) の設定画面の形。ページ (`Route.Settings` / `SettingsDisplay` / `SettingsAnimation` / `SettingsTimelines` / `SettingsPostMenu` /
+  (Android 17) の設定画面の形。ページ (`Route.Settings` / `SettingsDisplay` / `SettingsAnimation` / `SettingsTimelines` / `SettingsPostMenu` /
   `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、埋め込みピッカーを利用する (スイッチ。使えない端末ではグレーアウト)、タイムラインのタブの位置 (`timelineNavigation`)・投稿ボタンとバー (`composerEntry`)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
   トップは「アカウントの設定 (@acct@host)」(Timelines = 自動更新・通知 API / Posting = 公開範囲・言語・画像の扱い・メンションの候補のアイコン。使っているアカウントの設定を
   読み書きする。末尾にログインし直す・ログアウト。ログアウト中は出さない) と「アプリの設定」(Display / Post menu / Confirmations / 実験的機能。端末共通) に分け、
   その下にライセンス。ページの中身はエントリの中で読む (`WithDeviceSettings` / `WithAccountSettings`)。
   変更は `SettingsStore.launchUpdate` (ストアのスコープで書くので画面を閉じても止まらない)。
-  * 部品 (`ui/component/settings/`): `SettingsScaffold` (`LargeFlexibleTopAppBar` が縮む + 丸い戻るボタン)、`SettingsGroup`
-    (見出し + `SegmentedListItem` を 2dp の隙間で並べ、まとまり全体を 24dp の角丸で切る。項目は 4dp の角丸)、
+  * 部品 (`ui/component/settings/`): `SettingsScaffold` (縮まない 56dp の `TopAppBar` に丸い戻るボタンと題名を並べる。Android 17 の
+    設定も大きいタイトルは畳んだまま出さない)、`SettingsGroup`
+    (見出し + `SegmentedListItem` を 2dp の隙間で並べ、まとまり全体を 20dp の角丸で切る。項目は 4dp の角丸)、
+    `SettingsLazyScaffold` + `settingsGroupItems` (中身が LazyColumn の版。項目の多いページ = ライセンスの一覧。見た目は `SettingsGroup` と同じ)、
     `SettingsSwitchItem` / `SettingsSplitSwitchItem` (左は詳細ページ、縦線の右はスイッチ) / `SettingsNavigationItem` /
     `SettingsChoiceItem` (ラジオのダイアログ、`ChoiceDialog`) / `SettingsSliderItem` (スライダーのダイアログ、OK で決定)。 `SettingsFooter` はページ末尾の注意書き (AOSP の FooterPreference: 丸い面の情報アイコン + 控えめな文)。
   * 面の色は surfaceBright (背景は surfaceContainer)。`SegmentedListItem` の checked 版は選択中の色・形に変わるので、
     selected 系の色と `selectedShape` を通常と同じにしている (AOSP は面の色でオン / オフを示さない)。
+  * 寸法・文字は Android 17 の SettingsLib (`android17-release` の `-v36` の expressive) と Pixel 11 (API 37) のエミュレーターの設定アプリを
+    画素で測った値に合わせている: 戻るボタンの丸の左端 24dp (丸は surfaceContainerHighest・矢印は onSurfaceVariant)・題名 84dp (22sp)、見出しは Regular の 14sp で面より 8dp 内側・上 24dp /
+    下 10dp、項目は最小 72dp (1 行も)・上下左右 16dp、アイコンは 40dp の枠の中央 + 12dp、遷移する項目に › を出さない、分割スイッチは
+    18dp の › (`ArrowForwardIos`) + 8dp + 1dp × 40dp の `outline` の線 + 12dp、スイッチのオンの ✓ は primary。無効の項目は面の色を変えず、文字・アイコンを有効のときの色 (題名 onSurface・補足 onSurfaceVariant)
+    の `disabledAlpha` (ライト 0.26 / ダーク 0.30。M3 の 0.38 ではない) で薄め、無効のスイッチは `settingslib_expressive_color_switch_*`
+    の色 (`settingsSwitchColors()`)。色はライト・ダーク・無効 (オフ) とも測って一致を確認済み (無効でオンのスイッチは Android に例が無くソースの値のみ)。文字は字間 0・行の高さは書体のまま + font padding
+    (`settingsText()`。M3 の lineHeight・tracking を使うと字間が広く、行送りが Android より空く)。Android を上げたら同じように測り直す。
 * **ぼかし (Haze) のスタイルは必ず `rememberSurfaceBlurStyle(tintColor)` (`ui/component/blur/`) から取り、`Modifier.surfaceBlur` で
   描く。元の一覧には `Modifier.surfaceBlurSource(state, LocalSurfaceBlurEnabled.current)`**。`hazeBlur` / `hazeSource` を直接
   使わない。半径・濃さを個別に書かない (タイムラインのヘッダ・クイック投稿バー・プロフィールのタブで共通)。部品ごとに変えてよいのは色味の色だけ
@@ -1746,6 +1769,33 @@ Android 17 の端末で targetSdk 37 のアプリにだけ効く変更のうち�
   `entryProvider { entry<...> { Page(settings) } }` のように外で読んだ値は開いたときのまま変わらない (設定画面のスイッチが
   その場で切り替わらなくなった)。変わる値はエントリの中で Flow から読む (`WithSettings`)。
 * カスタム絵文字の縦横比はメモリ上のキャッシュのみ。初回は正方形で表示され、読み込み後に幅が変わる。
+* **毎フレーム変わる値をコンポジションで読まない** (2026-12 の見直しで直した。負荷は測っていない)。アニメーション中の大きさ・スクロール
+  位置・ページ位置・パネルの幅・カーソルの位置は、読む所をレイアウト / 描画の段階 (`Modifier.layout { }`・`offset { }`・
+  `graphicsLayer { }`・`drawWithContent { }`、または `() -> Dp` で渡す) にする。組み立てで読むと、読んだ関数全体 (`Column` 等の
+  インラインの入れ物の中ならその外側の関数ごと) が毎フレーム組み立て直しになる。例: クイック投稿バーの高さ (`DeferredPaddingValues`)、
+  詳細のパネルの幅 (`LocalFloatingPanelInset` は関数、`floatingPanelInsetPadding`)、ヘッダのタブの幅 (`ColumnTabs` の `Layout`)、
+  投稿欄の `@` のアンカー (`Composer` の `Modifier.layout`)、引用の高さで決めるフェード (`bottomFadingEdge(strength = { ... })`)。
+  位置から離散的な結果 (メニューを開く向き等) を求めるだけなら `derivedStateOf` に入れる (`MentionSuggestionMenu`)。
+  タップのときにしか使わない座標は State にせず `onPlaced` の座標系を持っておく (`MediaAttachments`)。
+* 一覧の項目ごとに置く部品は、閉じている・使っていない間は軽くしておく (`PostMenu`。上記「ポストのメニュー」)。
+* ドラッグを離した後に元へ戻すアニメーションは、`draggableState.drag(MutatePriority.Default) { animate(...) }` の中で動かす
+  (`DismissibleViewer`・クイック投稿バーのピル)。外の `scope.launch` で動かすと、戻る途中で掴み直したときに指とばねが同じ値を
+  書き合う。ビューアのダブルタップの拡大も同じく `transformableState.transform(MutatePriority.Default)` の中。
+* 同じ状態を 2 か所に持って effect で写さない (クイック投稿バーのフォーカスは `QuickPostBarState.focused` だけ)。
+* `rememberLauncherForActivityResult` の contract は `remember` する (contract をキーに登録し直し、contract には `equals` が無い)。
+  `dynamicXxxColorScheme` の結果も `remember` する (`QuasarTheme`。毎回新しい `ColorScheme` で木全体が組み立て直しになる)。
+* 押せるアイコンは `UserIcon(onClick = ...)` (`modifier` に `clickable` を付けると波紋が四角くなる)。閉じるアニメーションの間も
+  最後の中身を出しておくのは `rememberLastNonNull` (組み立ての中で `MutableState` に書かない)。
+* 作法からは外れて見えるが直さないもの (見直しで確かめた):
+  * `PostActionRow` の入れ子の `Row`: 外側は倍率を掛ける前の密度で呼び出し側の modifier を受けている (内側に移すと dp の丸めが変わる)。
+  * `CollapsibleContent` の `animateContentSize` は、あふれない本文にも付けておく。訳を出す・原文に戻すと本文が差し替わって高さが
+    変わるので、外すと短いポストで高さが跳ぶ。
+  * `PostTranslationStore.entryFor` は組み立ての中で map を書き換え、言語の推定を起動している。`remember(store.version, ...)` に
+    すると、推定の結果 (`detectedLanguages`) とモデルの準備 (`modelState`。変わっても `version` は増えない) を拾わず訳が出なくなる。
+    推定の重複は `detecting` で防いでいる。
+  * プロフィールのヘッダの `onGloballyPositioned` (アイコン・ヘッダ画像の位置): 毎フレーム書くが、読むのはタップのときだけなので
+    組み立て直しは起きない (`onPlaced` にするなら、ついでのときに)。
+  * `AudioArtwork` の `BoxWithConstraints` (音声の添付だけ。「短辺の半分、最大 240dp」は modifier だけでは素直に書けない)。
 
 ### ビルド
 * Gradle のインクリメンタルコンパイルが古い結果を返して、正しいコードでも型エラーになることがあった。
@@ -1765,6 +1815,10 @@ Android 17 の端末で targetSdk 37 のアプリにだけ効く変更のうち�
 * **見た目・動作を確かめるだけの簡単な UI の確認は、エミュレーターが既に立ち上がっていればそちらを使う** (実機がつながっていても)。
   実機はユーザーが手元で使っていることがあり、座標のタップ・キー入力が別のアプリに入ってしまう (Claude のアプリにタップと「戻る」が
   入ったことがある)。実機で操作するときは、送る前に `dumpsys activity activities | grep ResumedActivity` で Quasar が前面かを確かめる。
+* **2 本指 (ピンチ) は `adb shell input` では出せない**。userdebug のエミュレーター (google_apis) なら `adb root` して、タッチの装置
+  (`getevent -pl` で `virtio_input_multi_touch_1` の `/dev/input/eventN`) に `sendevent` で MT のイベント (`ABS_MT_SLOT`・
+  `ABS_MT_TRACKING_ID`・`ABS_MT_POSITION_X/Y` は 0〜32767、`ABS_MT_PRESSURE` を 0 より大きく。`BTN_TOUCH` は無い) を送る。
+  root でないと SELinux で拒否される。終わったら `adb unroot`。
 * 実機はワイヤレス adb で、シリアルが `adb-...-w20nYF (2)._adb-tls-connect._tcp` のように変わることがある。
   `adb devices` の先頭の device を使う。切断・ロック・スリープは頻繁に起きる → 実機が寝ていて (`dumpsys power` の
   `mWakefulness=Asleep`) エミュレータが起きているなら、エミュレータで動作確認する。どちらも使えなければユーザーに解除を頼む。

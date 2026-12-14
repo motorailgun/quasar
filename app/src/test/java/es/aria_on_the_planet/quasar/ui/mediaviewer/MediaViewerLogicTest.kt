@@ -84,7 +84,7 @@ class MediaViewerLogicTest {
     }
 
     @Test
-    fun argsRoundTripThroughJson() {
+    fun viewerMediaRoundTripsToAttachment() {
         val media = MediaAttachment(
             id = "m1", type = MediaType.Video, url = "https://e/v.mp4", remoteUrl = "https://r/v.mp4",
             previewUrl = "https://e/v.png",
@@ -92,14 +92,7 @@ class MediaViewerLogicTest {
             blurhash = "LEHV6nWB2yk8pyo0adR*.7kCMdnj", description = "alt",
         )
         val unknown = MediaAttachment("m2", MediaType.Unknown, null, "https://r/x", null, null, null, null)
-        val args = MediaViewerArgs(
-            items = listOf(media, unknown).map { it.toViewerMedia() },
-            initialIndex = 1, artworkUrl = "https://e/a.png", startPositionMs = 1234, muted = false,
-            sourceBounds = mapOf("m1" to ViewerRect(1f, 2f, 3f, 4f)), sourceWindowWidth = 1080, sourceWindowHeight = 2376,
-        )
-        val decoded = MediaViewerArgs.decode(args.encode())!!
-        assertEquals(args, decoded)
-        assertEquals(listOf(media, unknown), decoded.items.map { it.toAttachment() })
+        assertEquals(listOf(media, unknown), listOf(media, unknown).map { it.toViewerMedia().toAttachment() })
     }
 
     @Test
@@ -113,7 +106,6 @@ class MediaViewerLogicTest {
         assertEquals(listOf("https://e/a.gif"), media.viewUrls)
         assertEquals("https://e/a.png", media.previewUrl)
         assertEquals(mapOf("avatar:1" to ViewerRect(1f, 2f, 3f, 4f)), args.sourceBounds)
-        assertEquals(args, MediaViewerArgs.decode(args.encode()))
         assertTrue(MediaViewerArgs.singleImage("h", "https://e/h.png", null, null, IntSize.Zero).sourceBounds.isEmpty())
     }
 
@@ -126,10 +118,5 @@ class MediaViewerLogicTest {
         viewModel.onImageLoaded(viewModel.items[0], 1f)
         assertEquals(DismissTarget(Rect(0f, 0f, 100f, 100f), 1f), viewModel.dismissTarget(0, window))
         assertNull(viewModel.dismissTarget(0, IntSize(2376, 1080)))
-    }
-
-    @Test
-    fun rejectsBrokenArgs() {
-        assertEquals(null, MediaViewerArgs.decode("{"))
     }
 }

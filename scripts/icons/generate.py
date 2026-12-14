@@ -25,6 +25,7 @@ ICONS = [
     ("ArrowBack", "arrow_back", True, [O]),
     ("ArrowDownward", "arrow_downward", False, [F]),
     ("ArrowDropDown", "arrow_drop_down", False, [F]),
+    ("ArrowForwardIos", "arrow_forward_ios", True, [O]),
     ("AudioFile", "audio_file", False, [O]),
     ("Block", "block", False, [O]),
     ("Bookmark", "bookmark", False, [O, F]),

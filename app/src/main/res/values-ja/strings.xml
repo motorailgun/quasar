@@ -201,6 +201,7 @@
     <string name="media_sensitive">閲覧注意</string>
     <string name="media_show">メディアを表示</string>
     <string name="media_hide">隠す</string>
+    <string name="media_open">メディアを開く</string>
     <string name="player_play">再生</string>
     <string name="player_pause">一時停止</string>
     <string name="player_play_inline">ここで再生</string>

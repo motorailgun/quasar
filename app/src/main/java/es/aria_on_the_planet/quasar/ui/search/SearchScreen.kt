@@ -1,14 +1,10 @@
 package es.aria_on_the_planet.quasar.ui.search
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,6 +19,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -37,8 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -164,7 +162,7 @@ fun SearchScreen(
                 .padding(padding),
         ) {
             ConnectedTabRow(
-                tabs = tabs.map { ConnectedTab(stringResource(it.label()), it.icon(), it.selectedIcon()) },
+                tabs = tabs.map { it.toConnectedTab() },
                 selectedIndex = pagerState.targetPage,
                 onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index, animationSpec = spatialSpec) } },
             )
@@ -245,16 +243,13 @@ private fun HashtagResults(
                 item(key = "status", contentType = "status") { SearchStatus(feed) }
             }
             items(feed.items, key = { it.name.lowercase() }, contentType = { "hashtag" }) { tag ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .animateItem()
-                        .clickable { onHashtagClick(tag.name) }
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                // アイコンの色は ListItem の既定 (onSurfaceVariant)。下地は画面の背景のまま (透明)
+                ListItem(
+                    onClick = { onHashtagClick(tag.name) },
+                    modifier = Modifier.animateItem(),
+                    leadingContent = { Icon(Symbols.Outlined.Tag, contentDescription = null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 ) {
-                    Icon(Symbols.Outlined.Tag, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(16.dp))
                     Text("#${tag.name}", style = MaterialTheme.typography.titleMedium)
                 }
             }
@@ -277,20 +272,9 @@ private fun SearchStatus(feed: FeedState<*>) {
     )
 }
 
-private fun SearchTab.label(): Int = when (this) {
-    SearchTab.Accounts -> R.string.search_tab_accounts
-    SearchTab.Posts -> R.string.search_tab_posts
-    SearchTab.Hashtags -> R.string.search_tab_hashtags
-}
-
-private fun SearchTab.icon(): ImageVector = when (this) {
-    SearchTab.Accounts -> Symbols.Outlined.Person
-    SearchTab.Posts -> Symbols.Outlined.Article
-    SearchTab.Hashtags -> Symbols.Outlined.Tag
-}
-
-private fun SearchTab.selectedIcon(): ImageVector = when (this) {
-    SearchTab.Accounts -> Symbols.Filled.Person
-    SearchTab.Posts -> Symbols.Filled.Article
-    SearchTab.Hashtags -> Symbols.Filled.Tag
+@Composable
+private fun SearchTab.toConnectedTab(): ConnectedTab = when (this) {
+    SearchTab.Accounts -> ConnectedTab(stringResource(R.string.search_tab_accounts), Symbols.Outlined.Person, Symbols.Filled.Person)
+    SearchTab.Posts -> ConnectedTab(stringResource(R.string.search_tab_posts), Symbols.Outlined.Article, Symbols.Filled.Article)
+    SearchTab.Hashtags -> ConnectedTab(stringResource(R.string.search_tab_hashtags), Symbols.Outlined.Tag, Symbols.Filled.Tag)
 }

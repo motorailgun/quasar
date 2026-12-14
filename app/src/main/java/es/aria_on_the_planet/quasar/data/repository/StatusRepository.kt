@@ -148,12 +148,8 @@ class StatusRepository(
     suspend fun fetchFavouritedBy(statusId: String, maxId: String? = null): Page<User> =
         fetchReactors(statusId, "favourited_by", maxId)
 
-    private suspend fun fetchReactors(statusId: String, reaction: String, maxId: String?): Page<User> {
-        val version = cache.issue()
-        val page = api.statusReactors(session.serverUrl, session.accessToken, statusId, reaction, maxId)
-        cache.putAccounts(page.items, version)
-        return Page(page.items.map { it.toDomain() }, page.nextMaxId)
-    }
+    private suspend fun fetchReactors(statusId: String, reaction: String, maxId: String?): Page<User> =
+        cache.fetchLinkedAccounts { api.statusReactors(session.serverUrl, session.accessToken, statusId, reaction, maxId) }
 
     /** キャッシュにある [statusIds] のポスト (ID → 値)。無いものは含まない。 */
     suspend fun cachedPosts(statusIds: List<String>): Map<String, CacheHit<Post>> = withContext(Dispatchers.Default) {

@@ -117,7 +117,7 @@ fun AttachmentThumbnail(
 ) {
     Box(
         modifier
-            .clip(ThumbnailShape)
+            .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
     ) {
         LocalImage(
@@ -262,8 +262,8 @@ private fun AltBadge(hasDescription: Boolean, onClick: () -> Unit, modifier: Mod
 private fun AddAttachmentTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .clip(ThumbnailShape)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, ThumbnailShape)
+            .clip(MaterialTheme.shapes.medium)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -292,7 +292,6 @@ fun SensitiveMediaToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, m
 
 private val AttachmentHeight = 160.dp
 private val FadingEdgeWidth = 12.dp
-private val ThumbnailShape = RoundedCornerShape(12.dp)
 
 @Preview(showBackground = true)
 @Composable

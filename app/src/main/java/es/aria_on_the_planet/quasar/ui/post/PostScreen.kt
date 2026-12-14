@@ -1,8 +1,8 @@
 package es.aria_on_the_planet.quasar.ui.post
 
+import es.aria_on_the_planet.quasar.ui.component.layout.DeferredPaddingValues
 import es.aria_on_the_planet.quasar.ui.component.list.ListStatus
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
@@ -163,7 +163,7 @@ fun PostScreen(
                                 .fillMaxSize()
                                 .surfaceBlurSource(hazeState, LocalSurfaceBlurEnabled.current),
                             state = listState,
-                            contentPadding = PaddingValues(bottom = barSpace),
+                            contentPadding = remember(barSpace) { DeferredPaddingValues(bottom = barSpace) },
                         ) {
                             // 祖先: アイコン同士を縦線で繋ぐ
                             items(thread.ancestors, key = { "ancestor:${it.statusId}" }, contentType = { "post" }) { post ->

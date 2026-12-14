@@ -8,11 +8,10 @@ import es.aria_on_the_planet.quasar.domain.model.MediaSize
 import es.aria_on_the_planet.quasar.domain.model.MediaType
 import es.aria_on_the_planet.quasar.ui.component.media.MediaClick
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
- * メディアビューアの引数。Intent の extra に JSON 文字列で入れる (ドメインに serialization を持ち込まないための写し)。
- * 1 ポストのメディアは多くても十数件なので、Binder の上限には収まる。
+ * メディアビューアの引数。画面のキー (`Route.MediaViewer`) に入れ、バックスタックと一緒に保存・復元される (ドメインに
+ * serialization を持ち込まないための写し)。1 ポストのメディアは多くても十数件なので、Binder の上限には収まる。
  *
  * @param startPositionMs [initialIndex] のメディアの再生開始位置 (インライン再生からの引き継ぎ)。
  * @param muted video / gifv を最初にミュートするか。audio は常に音ありで始める。
@@ -30,11 +29,7 @@ data class MediaViewerArgs(
     val sourceWindowWidth: Int = 0,
     val sourceWindowHeight: Int = 0,
 ) {
-    fun encode(): String = ArgsJson.encodeToString(serializer(), this)
-
     companion object {
-        fun decode(json: String): MediaViewerArgs? = runCatching { ArgsJson.decodeFromString(serializer(), json) }.getOrNull()
-
         fun from(click: MediaClick): MediaViewerArgs {
             val attachments = click.post.mediaAttachments
             return MediaViewerArgs(
@@ -126,5 +121,3 @@ fun ViewerMedia.toAttachment() = MediaAttachment(
     blurhash = blurhash,
     description = description,
 )
-
-private val ArgsJson = Json { ignoreUnknownKeys = true }

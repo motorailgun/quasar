@@ -79,7 +79,6 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import es.aria_on_the_planet.quasar.ui.mediaviewer.mediaViewerEntry
-import es.aria_on_the_planet.quasar.ui.mediaviewer.openMedia
 import es.aria_on_the_planet.quasar.ui.navigation.LocalNavigator
 import es.aria_on_the_planet.quasar.ui.navigation.Navigator
 import es.aria_on_the_planet.quasar.ui.navigation.OverlaySceneStrategy
@@ -209,7 +208,7 @@ private class GalleryNavigator(
     override fun openFollowRequests() = Unit
     override fun openSearch() = Unit
     override fun openRelogin() = Unit
-    override fun openMedia(click: MediaClick) = openMedia(click, ::openMediaViewer)
+    override fun openMedia(click: MediaClick) = openMediaViewer(MediaViewerArgs.from(click))
     override fun openMediaViewer(args: MediaViewerArgs) {
         backStack.add(Route.MediaViewer(args))
     }

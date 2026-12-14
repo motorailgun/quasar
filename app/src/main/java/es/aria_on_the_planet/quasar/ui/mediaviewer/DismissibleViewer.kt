@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -242,13 +243,14 @@ fun DismissibleViewer(
         onBackCompleted = { scope.launch { state.dismiss() } },
     )
 
+    val dragState = rememberDraggableState { delta -> state.dragOffset += delta }
     Box(
         modifier
             .fillMaxSize()
             .onGloballyPositioned { state.containerBounds = Rect(it.positionInWindow(), it.size.toSize()) }
             .drawBehind { drawRect(MediaOverlayColors.Background.copy(alpha = state.backgroundAlpha())) }
             .draggable(
-                state = rememberDraggableState { delta -> state.dragOffset += delta },
+                state = dragState,
                 orientation = Orientation.Vertical,
                 enabled = swipeEnabled && state.exitFraction == null,
                 onDragStopped = { velocity ->
@@ -257,11 +259,14 @@ fun DismissibleViewer(
                     if (shouldDismiss(offset, velocity, height, flingThreshold)) {
                         state.dismiss()
                     } else {
-                        // 指の距離を 0 へ戻す (見た目はゴムの分だけ縮めて追従する)
-                        animate(
-                            state.dragOffset, 0f, velocity,
-                            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
-                        ) { value, _ -> state.dragOffset = value }
+                        // 指の距離を 0 へ戻す (見た目はゴムの分だけ縮めて追従する)。ドラッグと同じ排他の中で動かすので、
+                        // 戻る途中で掴み直すと止まって指に付く (指のドラッグは UserInput で、こちらより強い)
+                        dragState.drag(MutatePriority.Default) {
+                            animate(
+                                state.dragOffset, 0f, velocity,
+                                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                            ) { value, _ -> state.dragOffset = value }
+                        }
                     }
                 },
             ),

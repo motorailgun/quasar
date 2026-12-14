@@ -20,11 +20,10 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import es.aria_on_the_planet.quasar.data.repository.withPoll
 import es.aria_on_the_planet.quasar.ui.feed.withPostChange
 import es.aria_on_the_planet.quasar.domain.model.Post
 import es.aria_on_the_planet.quasar.domain.model.PostAction
-import es.aria_on_the_planet.quasar.ui.feed.PostActionController
+import es.aria_on_the_planet.quasar.ui.feed.PostInteractions
 import es.aria_on_the_planet.quasar.ui.component.account.AccountAction
 import es.aria_on_the_planet.quasar.ui.component.account.AccountActionType
 import es.aria_on_the_planet.quasar.domain.model.Profile
@@ -33,7 +32,6 @@ import es.aria_on_the_planet.quasar.domain.model.User
 import es.aria_on_the_planet.quasar.ui.feed.PostFeed
 import es.aria_on_the_planet.quasar.ui.feed.PostFeedState
 import es.aria_on_the_planet.quasar.ui.feed.TimelineItem
-import es.aria_on_the_planet.quasar.ui.feed.submitVote
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -235,8 +233,12 @@ class ProfileViewModel(
         loadProfile(force)
         loadExtras()
         loadRelationship(force)
+        refreshPosts()
+    }
+
+    /** 投稿の一覧を読み直す。開いたことのないタブは読まない。 */
+    private fun refreshPosts() {
         posts.refresh()
-        // 開いたことのないタブは読まない
         for (feed in feeds.values) if (feed !== posts && feed.state.value.loaded) feed.refresh()
     }
 
@@ -250,45 +252,35 @@ class ProfileViewModel(
     }
 
     /** フォローする (`follow = false` ならフォロー / リクエストをやめる)。確認は画面側で済ませてから呼ぶ。 */
-    fun setFollowing(follow: Boolean) {
-        val current = button.value as? ProfileButtonState.Follow ?: return
-        if (current.isUpdating) return
-        button.value = current.copy(isUpdating = true)
-        viewModelScope.launch {
-            try {
-                val updated = repository.setFollowing(accountId, follow)
-                // フォローリクエストへの返事を送信中でも、その状態は残す
-                button.update { (it as? ProfileButtonState.Follow)?.copy(relationship = updated, isUpdating = false) ?: it }
-                // フォロワー数はプロフィールを読み直さずに手元で合わせる (リクエスト中は数えない)
-                val delta = updated.following.toInt() - current.relationship.following.toInt()
-                if (delta != 0) {
-                    profile.update { s ->
-                        s.copy(profile = s.profile?.let { it.copy(followersCount = (it.followersCount + delta).coerceAtLeast(0)) })
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to ${if (follow) "follow" else "unfollow"}", e)
-                button.update { (it as? ProfileButtonState.Follow)?.copy(isUpdating = false) ?: it }
-            }
+    fun setFollowing(follow: Boolean) =
+        updateRelationship(failure = "Failed to ${if (follow) "follow" else "unfollow"}") {
+            repository.setFollowing(accountId, follow)
         }
-    }
 
     /** ブロック・ミュート・ブーストの非表示 (またはその取り消し) を行う。確認は画面側で済ませてから呼ぶ。 */
-    fun performAccountAction(action: AccountAction) {
+    fun performAccountAction(action: AccountAction) =
+        updateRelationship(failure = "Failed to ${action.type} (undo = ${action.undo})") {
+            when (action.type) {
+                AccountActionType.Block -> repository.setBlocking(accountId, block = !action.undo)
+                AccountActionType.Mute -> repository.setMuting(accountId, mute = !action.undo)
+                AccountActionType.HideBoosts -> repository.setShowingReblogs(accountId, show = action.undo)
+            }
+        }
+
+    /**
+     * 関係を変える操作 ([request]) を送り、応答の関係で置き換える。送信中は次の操作を受け付けない。失敗したら
+     * [failure] をログに出して押せる状態に戻す。
+     */
+    private fun updateRelationship(failure: String, request: suspend () -> Relationship) {
         val current = button.value as? ProfileButtonState.Follow ?: return
         if (current.isUpdating) return
         button.value = current.copy(isUpdating = true)
         viewModelScope.launch {
             try {
-                val updated = when (action.type) {
-                    AccountActionType.Block -> repository.setBlocking(accountId, block = !action.undo)
-                    AccountActionType.Mute -> repository.setMuting(accountId, mute = !action.undo)
-                    AccountActionType.HideBoosts -> repository.setShowingReblogs(accountId, show = action.undo)
-                }
+                val updated = request()
+                // フォローリクエストへの返事を送信中でも、その状態は残す
                 button.update { (it as? ProfileButtonState.Follow)?.copy(relationship = updated, isUpdating = false) ?: it }
-                // ブロックするとフォローが切れる。フォロワー数はプロフィールを読み直さずに手元で合わせる
+                // フォロワー数はプロフィールを読み直さずに手元で合わせる (リクエスト中は数えない。ブロックするとフォローが切れる)
                 val delta = updated.following.toInt() - current.relationship.following.toInt()
                 if (delta != 0) {
                     profile.update { s ->
@@ -298,7 +290,7 @@ class ProfileViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to ${action.type} (undo = ${action.undo})", e)
+                Log.w(TAG, failure, e)
                 button.update { (it as? ProfileButtonState.Follow)?.copy(isUpdating = false) ?: it }
             }
         }
@@ -384,8 +376,7 @@ class ProfileViewModel(
                 profile.update { it.copy(profile = updated) }
                 edit.value = null
                 // 自分のポストの名前・アイコンも変わるので、一覧を読み直す
-                posts.refresh()
-                for (feed in feeds.values) if (feed !== posts && feed.state.value.loaded) feed.refresh()
+                refreshPosts()
                 loadExtras()
             } catch (e: CancellationException) {
                 throw e
@@ -396,24 +387,15 @@ class ProfileViewModel(
         }
     }
 
-    suspend fun vote(post: Post, choices: List<Int>): Boolean =
-        viewModelScope.submitVote(statusRepository, post, choices) { poll ->
-            feeds.values.forEach { feed -> feed.updatePosts { it.withPoll(poll) } }
-            extras.update { e -> e.copy(pinnedPosts = e.pinnedPosts.map { it.withPoll(poll) }) }
-        }
+    private val interactions = PostInteractions(viewModelScope, statusRepository, TAG) { transform ->
+        feeds.values.forEach { it.updatePosts(transform) }
+        extras.update { e -> e.copy(pinnedPosts = e.pinnedPosts.map(transform)) }
+    }
 
-    private val postActions = PostActionController(
-        scope = viewModelScope,
-        send = { statusId, action -> statusRepository.perform(statusId, action) },
-        update = { transform ->
-            feeds.values.forEach { it.updatePosts(transform) }
-            extras.update { e -> e.copy(pinnedPosts = e.pinnedPosts.map(transform)) }
-        },
-        onError = { message, error -> Log.w(TAG, message, error) },
-    )
+    suspend fun vote(post: Post, choices: List<Int>): Boolean = interactions.vote(post, choices)
 
     /** ブースト・お気に入り・ブックマーク (またはその取り消し) を行う。 */
-    fun performAction(post: Post, action: PostAction) = postActions.perform(post, action)
+    fun performAction(post: Post, action: PostAction) = interactions.perform(post, action)
 
     /**
      * プロフィールを読む。初めて開いたときはキャッシュにあるもの (ポストの投稿者・通知等で取ったものを含む) を先に出し、

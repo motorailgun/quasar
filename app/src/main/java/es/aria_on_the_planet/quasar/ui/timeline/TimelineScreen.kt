@@ -16,6 +16,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
+import es.aria_on_the_planet.quasar.ui.component.layout.DeferredPaddingValues
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
@@ -309,8 +310,12 @@ fun TimelineScreen(
             // 一覧の上端はヘッダ (ステータスバーを含む) の分だけ空ける。一覧自体は画面の最上端から描き、スクロールすると
             // ステータスバーやヘッダの裏に入る。タブを下に置くときはステータスバーの分だけ (先頭ではヘッダ (≡) を出さない)
             val topPadding = if (bottomNavigation) statusBarHeight else headerHeight
-            // 一覧の下端はバー (と下の余白・ナビゲーションバー) の分だけ空け、最後の項目がバーに隠れないようにする
-            val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + barSpace
+            // 一覧の下端はバー (と下の余白・ナビゲーションバー) の分だけ空け、最後の項目がバーに隠れないようにする。
+            // バーの高さは毎フレーム変わりうるので、一覧が測るときに読む
+            val navigationBars = WindowInsets.navigationBars.asPaddingValues()
+            val contentPadding = remember(topPadding, navigationBars, barSpace) {
+                DeferredPaddingValues(top = topPadding) { navigationBars.calculateBottomPadding() + barSpace() }
+            }
             // トップバーは置かず、ヘッダ (アイコン + タブ) を一覧の上に浮かべる
             Scaffold { _ ->
                 Box(Modifier.fillMaxSize()) {
@@ -352,7 +357,7 @@ fun TimelineScreen(
                             listState = listStates.getValue(column),
                             viewModel = viewModel,
                             topPadding = topPadding,
-                            bottomPadding = bottomPadding,
+                            contentPadding = contentPadding,
                             onReply = onReply,
                             onQuote = onQuote,
                         )
@@ -391,7 +396,7 @@ private fun ColumnPage(
     listState: LazyListState,
     viewModel: TimelineViewModel,
     topPadding: Dp,
-    bottomPadding: Dp,
+    contentPadding: PaddingValues,
     onReply: ((Post) -> Unit)?,
     onQuote: ((Post) -> Unit)?,
 ) {
@@ -440,7 +445,7 @@ private fun ColumnPage(
                 entries = state.notifications.items,
                 modifier = Modifier.fillMaxSize(),
                 state = listState,
-                contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
+                contentPadding = contentPadding,
                 isLoadingMore = feed.isLoadingMore,
                 onLoadMore = { viewModel.loadMore(column) },
                 callbacks = callbacks,
@@ -453,7 +458,7 @@ private fun ColumnPage(
                 items = state.timelines.getValue(timelineType).items,
                 modifier = Modifier.fillMaxSize(),
                 state = listState,
-                contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding),
+                contentPadding = contentPadding,
                 isLoadingMore = feed.isLoadingMore,
                 onLoadMore = { viewModel.loadMore(column) },
                 callbacks = callbacks,

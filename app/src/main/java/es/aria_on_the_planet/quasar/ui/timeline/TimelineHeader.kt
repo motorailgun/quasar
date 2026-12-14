@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,6 +40,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import kotlin.math.roundToInt
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -170,49 +172,69 @@ private fun ColumnTabs(
     onSelect: (ColumnType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // スワイプ中も指に合わせて幅が移るよう、ページの位置 (小数) から各ボタンの重みを決める
-    val position = pagerState.currentPage + pagerState.currentPageOffsetFraction
     // 見えているカラムの左端。ページ幅が表示幅より狭い (2 カラム) と、末尾のページは左端に来ない
     val start = pagerState.targetPage.coerceAtMost(ColumnType.entries.size - visibleColumns)
     val selected = start until start + visibleColumns
     val colors = MaterialTheme.colorScheme
     // 連結ボタンは押下・選択で形が変わるので、ぼかしはボタンごとではなく全体の後ろに 1 枚 (形の変わらないカプセル) 敷く。
     // 未選択のボタンは透明にして、この面を見せる
-    Row(
+    Layout(
+        content = {
+            ColumnType.entries.forEachIndexed { index, type ->
+                val checked = index in selected
+                val label = stringResource(type.label())
+                ToggleButton(
+                    checked = checked,
+                    onCheckedChange = { onSelect(type) },
+                    modifier = Modifier
+                        .height(ToggleButtonDefaults.MinHeight)
+                        .semantics { role = Role.RadioButton },
+                    shapes = columnTabShapes(index, selected),
+                    colors = ToggleButtonDefaults.colors(
+                        containerColor = Color.Transparent,
+                        contentColor = colors.onSurface,
+                        checkedContainerColor = colors.primary,
+                        checkedContentColor = colors.onPrimary,
+                    ),
+                ) {
+                    Icon(type.icon(), contentDescription = if (checked) null else label, modifier = Modifier.size(ToggleButtonDefaults.IconSize))
+                    // 4 カラムでは等幅にラベルが収まらないので、選択中のみラベルを出して幅を広げる
+                    if (checked) {
+                        Spacer(Modifier.width(ToggleButtonDefaults.IconSpacing))
+                        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        },
         modifier = modifier
             .height(ToggleButtonDefaults.MinHeight)
             // 一覧の上に浮いて見えるよう軽い影を付ける (視認性のため)
             .shadow(HeaderShadowElevation, CircleShape)
             // 選択中のボタンはカプセルの高さいっぱいに塗る (内側に寄せない)
             .blurredSurface(hazeState, blurStyle, CircleShape),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        ColumnType.entries.forEachIndexed { index, type ->
-            val checked = index in selected
-            // 4 カラムでは等幅にラベルが収まらないので、選択中のみラベルを出して幅を広げる
-            val closeness = columnCloseness(index, position, visibleColumns)
-            val weight = 1f + (SelectedWeight - 1f) * closeness
-            val label = stringResource(type.label())
-            ToggleButton(
-                checked = checked,
-                onCheckedChange = { onSelect(type) },
-                modifier = Modifier
-                    .weight(weight)
-                    .height(ToggleButtonDefaults.MinHeight)
-                    .semantics { role = Role.RadioButton },
-                shapes = columnTabShapes(index, selected),
-                colors = ToggleButtonDefaults.colors(
-                    containerColor = Color.Transparent,
-                    contentColor = colors.onSurface,
-                    checkedContainerColor = colors.primary,
-                    checkedContentColor = colors.onPrimary,
-                ),
-            ) {
-                Icon(type.icon(), contentDescription = if (checked) null else label, modifier = Modifier.size(ToggleButtonDefaults.IconSize))
-                if (checked) {
-                    Spacer(Modifier.width(ToggleButtonDefaults.IconSpacing))
-                    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+    ) { measurables, constraints ->
+        // スワイプ中も指に合わせて幅が移るよう、ページの位置 (小数) から各ボタンの重みを決める。位置は毎フレーム変わるので、
+        // 組み立て (composition) ではなくここ (測る段階) で読む
+        val position = pagerState.currentPage + pagerState.currentPageOffsetFraction
+        val weights = measurables.indices.map { 1f + (SelectedWeight - 1f) * columnCloseness(it, position, visibleColumns) }
+        val gap = ButtonGroupDefaults.ConnectedSpaceBetween.roundToPx()
+        val available = (constraints.maxWidth - gap * (measurables.size - 1)).coerceAtLeast(0)
+        val totalWeight = weights.sum()
+        // 端数は累積で丸めて、幅の合計をちょうど available にする
+        var accumulated = 0f
+        var previousEdge = 0
+        val placeables = measurables.mapIndexed { index, measurable ->
+            accumulated += weights[index]
+            val edge = (available * accumulated / totalWeight).roundToInt()
+            val width = edge - previousEdge
+            previousEdge = edge
+            measurable.measure(Constraints.fixed(width, constraints.maxHeight))
+        }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            var x = 0
+            placeables.forEach {
+                it.placeRelative(x, 0)
+                x += it.width + gap
             }
         }
     }

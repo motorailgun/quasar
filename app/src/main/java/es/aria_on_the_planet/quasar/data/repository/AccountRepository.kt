@@ -238,12 +238,8 @@ class AccountRepository(
     }
 
     /** 自分へのフォローリクエストを送ってきたアカウント。`max_id` はリクエストの ID なので [Page.nextMaxId] を使う。 */
-    suspend fun fetchFollowRequests(maxId: String? = null): Page<User> {
-        val version = cache.issue()
-        val page = api.followRequests(session.serverUrl, session.accessToken, maxId)
-        cache.putAccounts(page.items, version)
-        return Page(page.items.map { it.toDomain() }, page.nextMaxId)
-    }
+    suspend fun fetchFollowRequests(maxId: String? = null): Page<User> =
+        cache.fetchLinkedAccounts { api.followRequests(session.serverUrl, session.accessToken, maxId) }
 
     /** [accountId] がフォローしているアカウント。`max_id` はフォロー関係の ID なので [Page.nextMaxId] を使う。 */
     suspend fun fetchFollowing(accountId: String, maxId: String? = null): Page<User> =
@@ -253,12 +249,8 @@ class AccountRepository(
     suspend fun fetchFollowers(accountId: String, maxId: String? = null): Page<User> =
         fetchRelations(accountId, "followers", maxId)
 
-    private suspend fun fetchRelations(accountId: String, relation: String, maxId: String?): Page<User> {
-        val version = cache.issue()
-        val page = api.accountRelations(session.serverUrl, session.accessToken, accountId, relation, maxId)
-        cache.putAccounts(page.items, version)
-        return Page(page.items.map { it.toDomain() }, page.nextMaxId)
-    }
+    private suspend fun fetchRelations(accountId: String, relation: String, maxId: String?): Page<User> =
+        cache.fetchLinkedAccounts { api.accountRelations(session.serverUrl, session.accessToken, accountId, relation, maxId) }
 
     /** ログイン中ユーザーと [accountId] との関係。 */
     suspend fun fetchRelationship(accountId: String): Relationship? {
@@ -357,3 +349,14 @@ internal fun needsRefreshForFollowNotification(at: Instant, meFetchedAt: Instant
     meFetchedAt != null &&
         at > meFetchedAt - ClockSkewAllowance &&
         (handledAt == null || at > handledAt)
+
+/**
+ * Link ヘッダでページングするアカウントの一覧 (フォロー・フォロワー・フォローリクエスト・ポストにリアクションした人) を
+ * [fetch] で取り、キャッシュに書いて返す。版は取得の前に取る (後から届いた古い応答で上書きしない)。
+ */
+internal suspend fun EntityCache.fetchLinkedAccounts(fetch: suspend () -> LinkedPage<AccountDto>): Page<User> {
+    val version = issue()
+    val page = fetch()
+    putAccounts(page.items, version)
+    return Page(page.items.map { it.toDomain() }, page.nextMaxId)
+}

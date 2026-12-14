@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.material3.DropdownMenuGroup
@@ -40,26 +42,71 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.material3.SwitchColors
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
 
 /*
- * AOSP の設定画面 (Android 16) 風の部品。見出し ([SettingsCategory]) の下に、角丸の面をつなげたまとまり
+ * AOSP の設定画面 (Android 17) 風の部品。見出し ([SettingsCategory]) の下に、角丸の面をつなげたまとまり
  * ([SettingsGroup]) で項目を並べる。まとまりの両端だけ大きく角丸、項目の間は小さい角丸 + 隙間。
+ * 寸法・文字は Android 17 の SettingsLib (android17-release の `-v36` の expressive のもの) と Pixel のエミュレーターで測った値に合わせている。
  */
 
-/** まとまりの両端の角丸。 */
-private val GroupShape = RoundedCornerShape(24.dp)
+/** まとまりの両端の角丸 (`settingslib_preference_corner_radius`)。 */
+private val GroupCorner = 20.dp
+private val GroupShape = RoundedCornerShape(GroupCorner)
 
 /** まとまりの中の項目の角丸 (両端は [GroupShape] で切る)。 */
 private val ItemShape = RoundedCornerShape(4.dp)
 
-/** まとまりの見出し (「Brightness」等)。 */
+/** まとまりの下の隙間 (AOSP は最後の項目の下にも項目の間と同じ隙間がある)。次のまとまりの見出しの上は 2 + 24 = 26dp。 */
+private val GroupBottomGap = ListItemDefaults.SegmentedGap
+
+/** 見出しの無いまとまりの上の余白。 */
+private val UntitledGroupTop = 14.dp
+
+/** 項目の最小の高さ (1 行の項目も 2 行と同じ高さ)。 */
+private val ItemMinHeight = 72.dp
+
+/** 項目の中の余白。 */
+private val ItemPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)
+
+/** 項目の前のアイコンの枠 (AOSP の icon_frame)。アイコンはこの中央。 */
+private val IconFrameSize = 40.dp
+
+/**
+ * 設定の文字。Android の設定 (View の TextView) と同じく字間は 0、行の高さは指定せず書体の高さ + 上下の font padding
+ * (1 行の高さが同じになる。複数行の行送りも書体の高さで、M3 の lineHeight より詰まる)。
+ */
+private fun TextStyle.settingsText(): TextStyle = copy(
+    letterSpacing = 0.sp,
+    lineHeight = TextUnit.Unspecified,
+    platformStyle = PlatformTextStyle(includeFontPadding = true),
+)
+
+/** 項目の題名 (16sp)。 */
+@Composable
+private fun titleStyle(): TextStyle = MaterialTheme.typography.bodyLarge.settingsText()
+
+/** 項目の補足・見出し (14sp)。 */
+@Composable
+private fun summaryStyle(): TextStyle = MaterialTheme.typography.bodyMedium.settingsText()
+
+/** まとまりの見出し (「Brightness」等)。Regular の 14sp、まとまりの面より 8dp 内側から。 */
 @Composable
 fun SettingsCategory(title: String, modifier: Modifier = Modifier) {
     Text(
         title,
-        style = MaterialTheme.typography.labelLarge,
+        style = summaryStyle(),
         color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(start = 16.dp, top = 24.dp, bottom = 12.dp),
+        modifier = modifier.padding(start = 8.dp, top = 24.dp, bottom = 10.dp),
     )
 }
 
@@ -73,13 +120,53 @@ fun SettingsGroup(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.padding(horizontal = 16.dp)) {
-        if (title != null) SettingsCategory(title) else Spacer(Modifier.height(16.dp))
+    Column(modifier.padding(start = 16.dp, end = 16.dp, bottom = GroupBottomGap)) {
+        if (title != null) SettingsCategory(title) else Spacer(Modifier.height(UntitledGroupTop))
         Column(
             Modifier.clip(GroupShape),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             content = content,
         )
+    }
+}
+
+/**
+ * [SettingsGroup] を [LazyListScope] に並べるもの ([SettingsLazyScaffold] 用)。見出しと項目をそれぞれ別の項目にし、見えている
+ * 分だけ組み立てる。見た目は [SettingsGroup] と同じ (まとまりの両端だけ大きく角丸、項目の間は隙間)。[items] が空なら何も出さない。
+ *
+ * @param key まとまりの中で一意なキー。ほかのまとまりと重ならないよう、まとまりの見出しの [groupKey] を前に付ける。
+ */
+fun <T> LazyListScope.settingsGroupItems(
+    groupKey: String,
+    title: String?,
+    items: List<T>,
+    key: (T) -> Any,
+    itemContent: @Composable (T) -> Unit,
+) {
+    if (items.isEmpty()) return
+    item(key = "$groupKey:header", contentType = "settings_category") {
+        Box(Modifier.padding(horizontal = 16.dp)) {
+            if (title != null) SettingsCategory(title) else Spacer(Modifier.height(UntitledGroupTop))
+        }
+    }
+    itemsIndexed(items, key = { _, item -> "$groupKey:${key(item)}" }, contentType = { _, _ -> "settings_item" }) { index, item ->
+        val first = index == 0
+        val last = index == items.lastIndex
+        // まとまり全体を GroupShape で切るのと同じになるよう、両端の項目の外側の角だけ大きく切る
+        val shape = RoundedCornerShape(
+            topStart = if (first) GroupCorner else 0.dp,
+            topEnd = if (first) GroupCorner else 0.dp,
+            bottomStart = if (last) GroupCorner else 0.dp,
+            bottomEnd = if (last) GroupCorner else 0.dp,
+        )
+        Box(
+            Modifier
+                .padding(horizontal = 16.dp)
+                .padding(top = if (first) 0.dp else ListItemDefaults.SegmentedGap, bottom = if (last) GroupBottomGap else 0.dp)
+                .clip(shape),
+        ) {
+            itemContent(item)
+        }
     }
 }
 
@@ -109,16 +196,32 @@ fun SettingsFooter(text: String, modifier: Modifier = Modifier, icon: ImageVecto
 private fun itemShapes(): ListItemShapes = ListItemDefaults.shapes(shape = ItemShape, selectedShape = ItemShape)
 
 /**
+ * 無効の項目の文字・アイコンの濃さ。Android の設定は有効のときの色に `?android:attr/disabledAlpha` を掛ける
+ * (フレームワークの `disabled_alpha_material_light` / `_dark` = 0.26 / 0.30。M3 の 0.38 より薄い)。
+ */
+@Composable
+private fun settingsDisabledAlpha(): Float = if (isSystemInDarkTheme()) 0.30f else 0.26f
+
+/**
  * 項目の色。オンのスイッチの項目 (checked) も同じ色にする (AOSP と同じく、面の色で選択を示さない)。
  * [contentColor] は題名とアイコンの色 (ログアウト等の取り消せない操作は error)。
+ * 無効でも面の色は変えず、文字・アイコンだけを有効のときの色から薄める (AOSP と同じ。M3 の既定は面も変わる)。
  */
 @Composable
 private fun itemColors(contentColor: Color = Color.Unspecified): ListItemColors {
     val colors = MaterialTheme.colorScheme
+    val title = contentColor.takeOrElse { colors.onSurface }
+    val secondary = contentColor.takeOrElse { colors.onSurfaceVariant }
+    val disabledAlpha = settingsDisabledAlpha()
     return ListItemDefaults.segmentedColors(
         containerColor = colors.surfaceBright,
         contentColor = contentColor,
         leadingContentColor = contentColor,
+        disabledContainerColor = colors.surfaceBright,
+        disabledContentColor = title.copy(alpha = disabledAlpha),
+        disabledLeadingContentColor = secondary.copy(alpha = disabledAlpha),
+        disabledTrailingContentColor = colors.onSurfaceVariant.copy(alpha = disabledAlpha),
+        disabledSupportingContentColor = colors.onSurfaceVariant.copy(alpha = disabledAlpha),
         selectedContainerColor = colors.surfaceBright,
         selectedContentColor = colors.onSurface,
         selectedSupportingContentColor = colors.onSurfaceVariant,
@@ -128,9 +231,27 @@ private fun itemColors(contentColor: Color = Color.Unspecified): ListItemColors 
 }
 
 @Composable
-private fun Summary(summary: String?): (@Composable () -> Unit)? = summary?.let { { Text(it) } }
+private fun Summary(summary: String?): (@Composable () -> Unit)? = summary?.let { { Text(it, style = summaryStyle()) } }
 
-/** 押すと別のページ・ダイアログを開く項目。[icon] はトップの一覧用。 */
+@Composable
+private fun Title(title: String) {
+    Text(title, style = titleStyle())
+}
+
+/** 項目の前のアイコン。40dp の枠の中央に置く (アイコンの有無で題名の位置が 52dp ずれる。AOSP と同じ)。 */
+@Composable
+private fun LeadingIcon(icon: ImageVector?): (@Composable () -> Unit)? = icon?.let {
+    {
+        Box(Modifier.size(IconFrameSize), contentAlignment = Alignment.Center) {
+            Icon(it, contentDescription = null)
+        }
+    }
+}
+
+/** 項目に付ける Modifier (最小の高さ)。 */
+private fun Modifier.settingsItem(): Modifier = heightIn(min = ItemMinHeight)
+
+/** 押すと別のページ・ダイアログを開く項目。[icon] はトップの一覧用。Android 17 と同じく右端に › は出さない。 */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsNavigationItem(
@@ -140,22 +261,17 @@ fun SettingsNavigationItem(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
-    showChevron: Boolean = true,
 ) {
     SegmentedListItem(
         onClick = onClick,
         shapes = itemShapes(),
         colors = itemColors(),
-        modifier = modifier,
+        modifier = modifier.settingsItem(),
+        contentPadding = ItemPadding,
         enabled = enabled,
-        leadingContent = icon?.let { { Icon(it, contentDescription = null) } },
+        leadingContent = LeadingIcon(icon),
         supportingContent = Summary(summary),
-        trailingContent = if (showChevron) {
-            { Icon(Symbols.Filled.KeyboardArrowRight, contentDescription = null) }
-        } else {
-            null
-        },
-        content = { Text(title) },
+        content = { Title(title) },
     )
 }
 
@@ -178,19 +294,20 @@ fun SettingsActionItem(
         onClick = onClick,
         shapes = itemShapes(),
         colors = itemColors(contentColor = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified),
-        modifier = modifier,
-        leadingContent = icon?.let { { Icon(it, contentDescription = null) } },
+        modifier = modifier.settingsItem(),
+        contentPadding = ItemPadding,
+        leadingContent = LeadingIcon(icon),
         supportingContent = if (below == null) {
             Summary(summary)
         } else {
             {
                 Column {
-                    summary?.let { Text(it) }
+                    summary?.let { Text(it, style = summaryStyle()) }
                     below()
                 }
             }
         },
-        content = { Text(title) },
+        content = { Title(title) },
     )
 }
 
@@ -226,7 +343,8 @@ fun <T> SettingsDropdownItem(
         onClick = { expanded = true },
         shapes = itemShapes(),
         colors = itemColors(),
-        modifier = modifier,
+        modifier = modifier.settingsItem(),
+        contentPadding = ItemPadding,
         trailingContent = {
             // メニューは右端の値から出す
             Box {
@@ -270,7 +388,7 @@ fun <T> SettingsDropdownItem(
                 }
             }
         },
-        content = { Text(title) },
+        content = { Title(title) },
     )
 }
 
@@ -291,12 +409,13 @@ fun SettingsSwitchItem(
         onCheckedChange = onCheckedChange,
         shapes = itemShapes(),
         colors = itemColors(),
-        modifier = modifier,
+        modifier = modifier.settingsItem(),
+        contentPadding = ItemPadding,
         enabled = enabled,
-        leadingContent = icon?.let { { Icon(it, contentDescription = null) } },
+        leadingContent = LeadingIcon(icon),
         supportingContent = Summary(summary),
         trailingContent = { SettingsSwitch(checked, onCheckedChange = null, enabled = enabled) },
-        content = { Text(title) },
+        content = { Title(title) },
     )
 }
 
@@ -318,25 +437,31 @@ fun SettingsSplitSwitchItem(
         onClick = onClick,
         shapes = itemShapes(),
         colors = itemColors(),
-        modifier = modifier,
+        modifier = modifier.settingsItem(),
+        contentPadding = ItemPadding,
         supportingContent = Summary(summary),
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Symbols.Filled.KeyboardArrowRight, contentDescription = null)
+                // AOSP の ExpressiveTwoTargetDivider: 18dp の ›、8dp 空けて 1dp × 40dp の線、12dp でスイッチ
+                Icon(Symbols.Outlined.ArrowForwardIos, contentDescription = null, modifier = Modifier.size(18.dp))
                 VerticalDivider(
                     Modifier
-                        .padding(horizontal = 16.dp)
+                        .padding(start = 8.dp, end = 12.dp)
                         .height(40.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant,
+                    color = MaterialTheme.colorScheme.outline,
                 )
                 SettingsSwitch(checked, onCheckedChange)
             }
         },
-        content = { Text(title) },
+        content = { Title(title) },
     )
 }
 
-/** AOSP と同じく、つまみに ✓ / ✕ を出すスイッチ。 */
+/**
+ * AOSP と同じく、つまみに ✓ / ✕ を出すスイッチ。オンの ✓ はトラックと同じ primary (M3 の既定は onPrimaryContainer)。
+ * 無効の色は AOSP の `settingslib_expressive_color_switch_*` (v36) に合わせる。半透明の色はスイッチの下の項目の面
+ * (surfaceBright)、つまみはその上のトラックに重ねた色にしておく (重なりで濃さが変わらないように)。
+ */
 @Composable
 fun SettingsSwitch(
     checked: Boolean,
@@ -349,6 +474,7 @@ fun SettingsSwitch(
         onCheckedChange = onCheckedChange,
         modifier = modifier,
         enabled = enabled,
+        colors = settingsSwitchColors(),
         thumbContent = {
             Icon(
                 if (checked) Symbols.Filled.Check else Symbols.Filled.Close,
@@ -356,5 +482,24 @@ fun SettingsSwitch(
                 modifier = Modifier.size(SwitchDefaults.IconSize),
             )
         },
+    )
+}
+
+@Composable
+private fun settingsSwitchColors(): SwitchColors {
+    val colors = MaterialTheme.colorScheme
+    val backdrop = colors.surfaceBright
+    val disabledCheckedTrack = colors.onSurface.copy(alpha = 0.12f).compositeOver(backdrop)
+    val disabledCheckedThumb = colors.surface.copy(alpha = 0.38f).compositeOver(disabledCheckedTrack)
+    val disabledUncheckedTrack = colors.surfaceContainerHighest.copy(alpha = 0.12f).compositeOver(backdrop)
+    return SwitchDefaults.colors(
+        checkedIconColor = colors.primary,
+        disabledCheckedThumbColor = disabledCheckedThumb,
+        disabledCheckedTrackColor = disabledCheckedTrack,
+        disabledCheckedIconColor = colors.onSurface.copy(alpha = 0.12f).compositeOver(disabledCheckedThumb),
+        disabledUncheckedThumbColor = colors.outline.copy(alpha = 0.38f).compositeOver(disabledUncheckedTrack),
+        disabledUncheckedTrackColor = disabledUncheckedTrack,
+        disabledUncheckedBorderColor = colors.outline.copy(alpha = settingsDisabledAlpha()).compositeOver(backdrop),
+        disabledUncheckedIconColor = colors.surfaceContainerHighest,
     )
 }

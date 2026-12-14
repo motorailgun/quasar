@@ -1,13 +1,11 @@
 package es.aria_on_the_planet.quasar.ui.reactions
 
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import es.aria_on_the_planet.quasar.data.account.AccountContext
-import es.aria_on_the_planet.quasar.domain.model.Page
 import es.aria_on_the_planet.quasar.domain.model.User
 import es.aria_on_the_planet.quasar.ui.feed.FeedState
-import es.aria_on_the_planet.quasar.ui.feed.PagedFeed
-import es.aria_on_the_planet.quasar.ui.feed.appendDistinct
+import es.aria_on_the_planet.quasar.ui.feed.TabbedFeedViewModel
+import es.aria_on_the_planet.quasar.ui.feed.userFeed
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -30,32 +28,18 @@ data class PostReactionsState(
 class PostReactionsViewModel(
     account: AccountContext,
     private val statusId: String,
-) : ViewModel() {
+) : TabbedFeedViewModel<PostReactionsTab>() {
     private val repository = account.statusRepository
 
     // max_id はブースト・お気に入りの ID なので、Link ヘッダから得た Page.nextMaxId でページングする
-    private val boosts = userFeed { maxId -> repository.fetchRebloggedBy(statusId, maxId) }
-    private val favourites = userFeed { maxId -> repository.fetchFavouritedBy(statusId, maxId) }
+    private val boosts = userFeed(viewModelScope) { maxId -> repository.fetchRebloggedBy(statusId, maxId) }
+    private val favourites = userFeed(viewModelScope) { maxId -> repository.fetchFavouritedBy(statusId, maxId) }
 
     val state: StateFlow<PostReactionsState> = combine(boosts.state, favourites.state, ::PostReactionsState)
         .stateIn(viewModelScope, SharingStarted.Eagerly, PostReactionsState())
 
-    /** タブを開いたときに呼ぶ。読み込み済みなら何もしない。 */
-    fun ensureLoaded(tab: PostReactionsTab) = feedOf(tab).ensureLoaded()
-
-    fun refresh(tab: PostReactionsTab) = feedOf(tab).refresh()
-
-    fun loadMore(tab: PostReactionsTab) = feedOf(tab).loadMore()
-
-    private fun feedOf(tab: PostReactionsTab) = when (tab) {
+    override fun feedOf(tab: PostReactionsTab) = when (tab) {
         PostReactionsTab.Boosts -> boosts
         PostReactionsTab.Favourites -> favourites
     }
-
-    private fun userFeed(fetch: suspend (maxId: String?) -> Page<User>) =
-        PagedFeed<User, User>(
-            scope = viewModelScope,
-            append = appendDistinct(idOf = { it.inServerId }),
-            fetchPage = fetch,
-        )
 }

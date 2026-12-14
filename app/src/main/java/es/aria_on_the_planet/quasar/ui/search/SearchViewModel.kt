@@ -1,22 +1,20 @@
 package es.aria_on_the_planet.quasar.ui.search
 
-import android.util.Log
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import es.aria_on_the_planet.quasar.data.account.AccountContext
 import es.aria_on_the_planet.quasar.data.repository.SearchRepository
-import es.aria_on_the_planet.quasar.data.repository.withPoll
 import es.aria_on_the_planet.quasar.domain.model.Hashtag
 import es.aria_on_the_planet.quasar.domain.model.Post
 import es.aria_on_the_planet.quasar.domain.model.PostAction
 import es.aria_on_the_planet.quasar.domain.model.User
 import es.aria_on_the_planet.quasar.ui.feed.FeedState
 import es.aria_on_the_planet.quasar.ui.feed.PagedFeed
-import es.aria_on_the_planet.quasar.ui.feed.PostActionController
 import es.aria_on_the_planet.quasar.ui.feed.PostFeed
 import es.aria_on_the_planet.quasar.ui.feed.PostFeedState
+import es.aria_on_the_planet.quasar.ui.feed.PostInteractions
+import es.aria_on_the_planet.quasar.ui.feed.TabbedFeedViewModel
 import es.aria_on_the_planet.quasar.ui.feed.appendDistinct
-import es.aria_on_the_planet.quasar.ui.feed.submitVote
+import es.aria_on_the_planet.quasar.ui.feed.userFeed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -48,7 +46,7 @@ data class SearchState(
  */
 class SearchViewModel(
     account: AccountContext,
-) : ViewModel() {
+) : TabbedFeedViewModel<SearchTab>() {
     private val repository = account.searchRepository
     private val statusRepository = account.statusRepository
 
@@ -57,11 +55,7 @@ class SearchViewModel(
         private val scope: CoroutineScope = viewModelScope + job
 
         // 「max_id」には次の offset が入る (SearchRepository)
-        val accounts = PagedFeed<User, User>(
-            scope = scope,
-            append = appendDistinct(idOf = { it.inServerId }),
-            fetchPage = { offset -> repository.searchAccounts(query, offset) },
-        )
+        val accounts = userFeed(scope) { offset -> repository.searchAccounts(query, offset) }
         val posts = PostFeed.linked(scope) { offset -> repository.searchPosts(query, offset) }
         val hashtags = PagedFeed<Hashtag, Hashtag>(
             scope = scope,
@@ -104,26 +98,16 @@ class SearchViewModel(
         results.value = Results(trimmed)
     }
 
-    fun ensureLoaded(tab: SearchTab) = results.value?.feedOf(tab)?.ensureLoaded()
+    override fun feedOf(tab: SearchTab) = results.value?.feedOf(tab)
 
-    fun refresh(tab: SearchTab) = results.value?.feedOf(tab)?.refresh()
+    private val interactions = PostInteractions(viewModelScope, statusRepository, TAG) { transform ->
+        results.value?.posts?.updatePosts(transform)
+    }
 
-    fun loadMore(tab: SearchTab) = results.value?.feedOf(tab)?.loadMore()
-
-    suspend fun vote(post: Post, choices: List<Int>): Boolean =
-        viewModelScope.submitVote(statusRepository, post, choices) { poll ->
-            results.value?.posts?.updatePosts { it.withPoll(poll) }
-        }
-
-    private val postActions = PostActionController(
-        scope = viewModelScope,
-        send = { statusId, action -> statusRepository.perform(statusId, action) },
-        update = { transform -> results.value?.posts?.updatePosts(transform) },
-        onError = { message, error -> Log.w(TAG, message, error) },
-    )
+    suspend fun vote(post: Post, choices: List<Int>): Boolean = interactions.vote(post, choices)
 
     /** ブースト・お気に入り・ブックマーク (またはその取り消し) を行う。 */
-    fun performAction(post: Post, action: PostAction) = postActions.perform(post, action)
+    fun performAction(post: Post, action: PostAction) = interactions.perform(post, action)
 
     private companion object {
         const val TAG = "SearchViewModel"

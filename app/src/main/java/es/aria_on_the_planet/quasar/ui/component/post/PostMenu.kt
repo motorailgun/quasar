@@ -46,9 +46,9 @@ import es.aria_on_the_planet.quasar.ui.component.account.LocalAccountActions
 import es.aria_on_the_planet.quasar.ui.component.account.OpenInBrowserMenuItems
 import es.aria_on_the_planet.quasar.ui.component.account.ProvisionalRelationship
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
+import es.aria_on_the_planet.quasar.ui.component.text.postHasText
 import es.aria_on_the_planet.quasar.ui.component.text.postPlainText
 import es.aria_on_the_planet.quasar.ui.component.menu.ActionMenu
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.aria_on_the_planet.quasar.domain.model.settings.ConfirmTarget
 import es.aria_on_the_planet.quasar.domain.model.settings.PostMenuItem
 import es.aria_on_the_planet.quasar.domain.model.settings.visiblePostMenuItems
@@ -91,7 +91,7 @@ fun PostMenu(
 ) {
     val actions = LocalAccountActions.current ?: return
     val ownActions = LocalOwnPostActions.current
-    val busy = ownActions?.busyStatusId?.collectAsStateWithLifecycle()?.value == post.statusId
+    val busy = ownActions?.busyStatusId == post.statusId
     val confirmer = LocalActionConfirmer.current
     val author = post.author
     var expanded by remember { mutableStateOf(false) }
@@ -101,8 +101,9 @@ fun PostMenu(
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val hidden = LocalHiddenPostMenuItems.current
-    // 本文の無いポスト (メディアだけ等) には「本文をコピー」を出さない
-    val plainText = remember(post.text) { postPlainText(post.text) }
+    // 本文の無いポスト (メディアだけ等) には「本文をコピー」を出さない。一覧の全ポストで求めるので HTML は変換せずに軽く判定し、
+    // コピーする文字はメニューを開いたときに求める
+    val hasText = remember(post.text) { postHasText(post.text) }
     val remoteUrl = remember(post) { post.remoteWebUrl() }
     // 自分のポストか: 関係を読み込んだ結果、まだなら覚えている自分の ID で決める (自分の ID も分からなければ未定)
     val myId = actions.myAccountId
@@ -113,20 +114,22 @@ fun PostMenu(
         mine = if (state is TargetState.Loaded || myId != null) mine else null,
         canEditOwn = ownActions != null,
         hasRemoteUrl = remoteUrl != null,
-        hasText = plainText.isNotEmpty(),
+        hasText = hasText,
     )
     // 出す項目が 1 つも無ければ︙ごと出さない
     if (visible.isEmpty()) return
 
-    LaunchedEffect(expanded, author) {
-        if (!expanded) return@LaunchedEffect
-        target = try {
-            TargetState.Loaded(actions.target(author))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to load relationship", e)
-            TargetState.Failed
+    // 開くたびに読む。閉じている間は効果も置かない (一覧の全ポストに置かれるので)
+    if (expanded) {
+        LaunchedEffect(author) {
+            target = try {
+                TargetState.Loaded(actions.target(author))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to load relationship", e)
+                TargetState.Failed
+            }
         }
     }
 
@@ -218,7 +221,9 @@ fun PostMenu(
                     showLocal = PostMenuItem.OpenInBrowser in visible,
                     showRemote = PostMenuItem.OpenOnServer in visible,
                 )
-                if (PostMenuItem.CopyText in visible) {
+                // 判定は軽い近似なので、求めてみて空なら出さない
+                val plainText = remember(post.text) { postPlainText(post.text) }
+                if (PostMenuItem.CopyText in visible && plainText.isNotEmpty()) {
                     DropdownMenuItem(
                         text = { MenuItemText(stringResource(R.string.post_copy_text)) },
                         leadingIcon = { Icon(Symbols.Outlined.ContentCopy, contentDescription = null) },

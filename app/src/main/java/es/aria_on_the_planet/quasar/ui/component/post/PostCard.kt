@@ -152,7 +152,7 @@ fun PostCard(
             UserIcon(
                 user = post.author,
                 size = avatarSize,
-                modifier = Modifier.clickable { onUserClick(post.author) },
+                onClick = { onUserClick(post.author) },
             )
             Spacer(Modifier.width(PostCardDefaults.AvatarGap))
             Column(Modifier.weight(1f)) {
@@ -199,7 +199,7 @@ private fun PostCardLabels(post: Post, pinned: Boolean, showReplyIndicator: Bool
             booster,
             Modifier
                 .padding(start = labelStart, bottom = 4.dp)
-                .clickable { onUserClick(booster) },
+                .clickable(role = Role.Button) { onUserClick(booster) },
         )
     }
     if (showReplyIndicator && post.inReplyToId != null) {

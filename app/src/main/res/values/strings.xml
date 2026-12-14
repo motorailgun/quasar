@@ -209,6 +209,7 @@
     <string name="media_sensitive">Sensitive media</string>
     <string name="media_show">Show media</string>
     <string name="media_hide">Hide media</string>
+    <string name="media_open">Open media</string>
     <string name="player_play">Play</string>
     <string name="player_pause">Pause</string>
     <string name="player_play_inline">Play here</string>

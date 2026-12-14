@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.ime
@@ -39,13 +38,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import es.aria_on_the_planet.quasar.ui.component.layout.LocalFloatingPanelInset
+import es.aria_on_the_planet.quasar.ui.component.layout.floatingPanelInsetPadding
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -65,6 +67,8 @@ import es.aria_on_the_planet.quasar.ui.component.media.MediaClick
  *
  * [content] (後ろの一覧) は画面いっぱいに描き、[hazeState] の source にする (バーがぼかす)。最後の項目がバーに
  * 隠れないよう、一覧の下端の余白に [content] の引数 (バーの高さ + 上下の余白。ナビゲーションバーは含まない) を足す。
+ * 引数は高さを返す関数で、バーの伸び縮み・ピルのドラッグの間は毎フレーム変わるので、コンポジションでは呼ばず、測る段階で
+ * 読む ([es.aria_on_the_planet.quasar.ui.component.layout.DeferredPaddingValues] を一覧の `contentPadding` にする)。
  *
  * 投稿できたら ([DraftStore.published]) フル画面を閉じる。送信エラーはフル画面を開いていなければ
  * [snackbarHostState] (バーの上) に出す。
@@ -94,7 +98,7 @@ fun QuickComposerHost(
     mentionSearch: MentionSearch? = null,
     bottomBar: (@Composable () -> Unit)? = null,
     bottomBarHidden: Boolean = false,
-    content: @Composable (barSpace: Dp) -> Unit,
+    content: @Composable (barSpace: () -> Dp) -> Unit,
 ) {
     val session = drafts.current.collectAsStateWithLifecycle().value
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -106,7 +110,6 @@ fun QuickComposerHost(
     val bottomInsets = WindowInsets.ime.union(
         if (bottomBar != null) WindowInsets(bottom = bottomBarHeight) else WindowInsets.navigationBars,
     )
-    val bottomBarSpace = if (bottomBar != null) (bottomBarHeight - systemBottom).coerceAtLeast(0.dp) else 0.dp
     val density = LocalDensity.current
     // 下端に置くものを引っ込めた割合 (0 = 出ている、1 = 自分の高さ分下へずらして画面の外)。描くとき (graphicsLayer) に読む
     val bottomBarHiddenFraction = animateFloatAsState(
@@ -151,21 +154,34 @@ fun QuickComposerHost(
         }
     }
 
+    // 一覧の下端の余白。バーの高さはアニメーションの間毎フレーム変わるので、読むのは測る段階 (一覧の contentPadding) だけ
+    val hasBar by rememberUpdatedState(session != null)
+    val hasBottomBar by rememberUpdatedState(bottomBar != null)
+    val currentSystemBottom by rememberUpdatedState(systemBottom)
+    val barSpace: () -> Dp = remember {
+        {
+            val bar = if (hasBar) barHeight + BarMargin * 2 else 0.dp
+            val bottomBarSpace = if (hasBottomBar) (bottomBarHeight - currentSystemBottom).coerceAtLeast(0.dp) else 0.dp
+            bar + bottomBarSpace
+        }
+    }
+
+    val panelInset = LocalFloatingPanelInset.current
     Box(modifier.fillMaxSize()) {
-        content((if (session != null) barHeight + BarMargin * 2 else 0.dp) + bottomBarSpace)
+        content(barSpace)
         if (entryState.showBar) {
             // バーの下 (余白・ナビゲーションバー) と左右の余白は一覧が見えていても押させない。指が少しずれただけで
             // 後ろのポストが開く・スクロールするのを防ぐ。バーより上 (スナックバー・その上の余白) は覆わない
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(end = LocalFloatingPanelInset.current)
+                    .floatingPanelInsetPadding(panelInset)
                     .widthIn(max = BarMaxWidth)
                     .fillMaxWidth()
                     .graphicsLayer { translationY = barShift() }
                     .blockPointerInput(),
             ) {
-                Spacer(Modifier.height(barHeight + BarMargin))
+                Spacer(Modifier.deferredHeight { (barHeight + BarMargin).roundToPx() })
                 Spacer(Modifier.windowInsetsBottomHeight(bottomInsets))
             }
         }
@@ -185,7 +201,7 @@ fun QuickComposerHost(
             Modifier
                 .align(Alignment.BottomCenter)
                 // 右側を詳細のパネルが覆っている間は、覆われていない所の中央に寄せる
-                .padding(end = LocalFloatingPanelInset.current)
+                .floatingPanelInsetPadding(panelInset)
                 // 幅の広い画面 (タブレット) では全幅に伸ばさず中央に置く
                 .widthIn(max = BarMaxWidth)
                 .fillMaxWidth()
@@ -270,6 +286,13 @@ private fun ComposerEntryArea(
             }
         }
     }
+}
+
+/** 高さを測る段階で [height] (px) にする (毎フレーム変わる高さでも組み立て直しにならない)。 */
+private fun Modifier.deferredHeight(height: Density.() -> Int): Modifier = layout { measurable, constraints ->
+    val h = height().coerceIn(constraints.minHeight, constraints.maxHeight)
+    val placeable = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+    layout(placeable.width, h) { placeable.place(0, 0) }
 }
 
 /** 触れても何も起きない領域にする (後ろの兄弟には届かず、親にも消費済みで渡す)。 */

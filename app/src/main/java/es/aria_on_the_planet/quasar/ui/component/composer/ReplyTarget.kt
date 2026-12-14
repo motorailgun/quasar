@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -105,7 +104,7 @@ private fun TargetPreview(
     modifier: Modifier,
 ) {
     Surface(
-        shape = PreviewShape,
+        shape = MaterialTheme.shapes.large,
         // 下地はバーのぼかし。透明の Surface は文字色を決めないので明示する
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -216,7 +215,6 @@ private fun CancelButton(onClick: () -> Unit, label: String, size: Dp) {
     }
 }
 
-private val PreviewShape = RoundedCornerShape(16.dp)
 private const val BodyMaxLines = 2
 private val PreviewMediaHeight = 48.dp
 

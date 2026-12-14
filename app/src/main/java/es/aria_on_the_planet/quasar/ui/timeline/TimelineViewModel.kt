@@ -6,21 +6,19 @@ import androidx.lifecycle.viewModelScope
 import es.aria_on_the_planet.quasar.data.account.AccountContext
 import es.aria_on_the_planet.quasar.data.remote.MastodonApi
 import es.aria_on_the_planet.quasar.data.repository.PostChange
-import es.aria_on_the_planet.quasar.data.repository.withPoll
 import es.aria_on_the_planet.quasar.data.repository.AccountRepository
 import es.aria_on_the_planet.quasar.data.streaming.StreamEvent
 import es.aria_on_the_planet.quasar.domain.model.NotificationGroup
 import es.aria_on_the_planet.quasar.domain.model.NotificationType
 import es.aria_on_the_planet.quasar.domain.model.Post
 import es.aria_on_the_planet.quasar.domain.model.PostAction
-import es.aria_on_the_planet.quasar.ui.feed.PostActionController
 import es.aria_on_the_planet.quasar.domain.model.TimelineType
 import es.aria_on_the_planet.quasar.ui.feed.FeedState
 import es.aria_on_the_planet.quasar.ui.feed.PagedFeed
 import es.aria_on_the_planet.quasar.ui.feed.PostFeed
 import es.aria_on_the_planet.quasar.ui.feed.PostFeedState
+import es.aria_on_the_planet.quasar.ui.feed.PostInteractions
 import es.aria_on_the_planet.quasar.ui.feed.TimelineItem
-import es.aria_on_the_planet.quasar.ui.feed.submitVote
 import es.aria_on_the_planet.quasar.ui.notification.NotificationEntry
 import es.aria_on_the_planet.quasar.ui.notification.appendNotificationPage
 import es.aria_on_the_planet.quasar.ui.notification.mapGroups
@@ -228,26 +226,16 @@ class TimelineViewModel(
         gapSync.fillGap(type, gap)
     }
 
-    suspend fun vote(post: Post, choices: List<Int>): Boolean =
-        viewModelScope.submitVote(statusRepository, post, choices) { poll ->
-            // 同じポストが複数のカラムに載っていることがあるので全てに反映する
-            feeds.values.forEach { feed -> feed.updatePosts { it.withPoll(poll) } }
-            notifications.updateItems { entry -> entry.mapGroups { it.copy(post = it.post?.withPoll(poll)) } }
-        }
+    // 同じポストが複数のカラム・通知に載っていることがあるので全てに反映する
+    private val interactions = PostInteractions(viewModelScope, statusRepository, TAG) { transform ->
+        feeds.values.forEach { feed -> feed.updatePosts(transform) }
+        notifications.updateItems { entry -> entry.mapGroups { it.copy(post = it.post?.let(transform)) } }
+    }
 
-    private val postActions = PostActionController(
-        scope = viewModelScope,
-        send = { statusId, action -> statusRepository.perform(statusId, action) },
-        // 同じポストが複数のカラム・通知に載っていることがあるので全てに反映する
-        update = { transform ->
-            feeds.values.forEach { feed -> feed.updatePosts(transform) }
-            notifications.updateItems { entry -> entry.mapGroups { it.copy(post = it.post?.let(transform)) } }
-        },
-        onError = { message, error -> Log.w(TAG, message, error) },
-    )
+    suspend fun vote(post: Post, choices: List<Int>): Boolean = interactions.vote(post, choices)
 
     /** ブースト・お気に入り・ブックマーク (またはその取り消し) を行う。 */
-    fun performAction(post: Post, action: PostAction) = postActions.perform(post, action)
+    fun performAction(post: Post, action: PostAction) = interactions.perform(post, action)
 
     private fun stateOf(column: ColumnType): FeedState<*> =
         column.timeline?.let { feeds.getValue(it).state.value } ?: notifications.state.value

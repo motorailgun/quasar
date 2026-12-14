@@ -92,7 +92,7 @@ fun EmojiPicker(
                 autoCorrectEnabled = false,
                 imeAction = ImeAction.Search,
             ),
-            shape = RoundedCornerShape(28.dp),
+            shape = MaterialTheme.shapes.extraLarge,
         )
         LazyVerticalGrid(
             columns = GridCells.Adaptive(CellSize),

@@ -4,6 +4,7 @@ import es.aria_on_the_planet.quasar.ui.component.blur.surfaceBlurBorder
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animate
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,7 +47,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,7 +60,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,7 +74,6 @@ import dev.chrisbanes.haze.HazeState
 import es.aria_on_the_planet.quasar.ui.component.blur.surfaceBlur
 import es.aria_on_the_planet.quasar.ui.component.blur.rememberSurfaceBlurStyle
 import es.aria_on_the_planet.quasar.R
-import es.aria_on_the_planet.quasar.domain.model.Post
 import es.aria_on_the_planet.quasar.domain.model.characterCount
 import es.aria_on_the_planet.quasar.domain.model.isEmpty
 import es.aria_on_the_planet.quasar.domain.model.problems
@@ -96,7 +98,7 @@ import es.aria_on_the_planet.quasar.ui.component.composer.MentionSuggestionMenu
 import es.aria_on_the_planet.quasar.ui.component.composer.rememberMentionSuggestions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.launch
+import es.aria_on_the_planet.quasar.ui.component.layout.rememberLastNonNull
 
 /**
  * メイン画面の下に浮かぶクイック投稿バー。後ろの一覧 ([hazeState] の source) をぼかして重ねる。
@@ -144,7 +146,6 @@ fun QuickPostBar(
     val highlight = rememberPostTextHighlight(state.emojis)
     val openMediaPicker = rememberMediaPicker(session, snackbarHostState)
 
-    var focused by remember { mutableStateOf(false) }
     var emojiPickerOpen by rememberSaveable { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -158,7 +159,7 @@ fun QuickPostBar(
             keyboard?.show()
         }
     }
-    LaunchedEffect(barState, focused) { barState.focused = focused }
+    // フォーカスは barState に直接書く (ComposerEntryState もそれを見る)。バーが外れたら外れたことにする
     DisposableEffect(barState) { onDispose { barState.focused = false } }
     val canAddMedia = composer.poll == null &&
         attachments.size < limits.maxMediaAttachments &&
@@ -172,11 +173,11 @@ fun QuickPostBar(
     var imeShownWhileFocused by remember { mutableStateOf(false) }
     LaunchedEffect(imeVisible) {
         if (imeVisible) {
-            imeShownWhileFocused = focused
+            imeShownWhileFocused = barState.focused
         } else {
             if (imeShownWhileFocused) {
                 delay(WindowFocusSettleMillis)
-                if (focused && windowInfo.isWindowFocused) focusManager.clearFocus()
+                if (barState.focused && windowInfo.isWindowFocused) focusManager.clearFocus()
             }
             imeShownWhileFocused = false
         }
@@ -185,7 +186,7 @@ fun QuickPostBar(
     // ハードウェアキーボード等でキーボードが出ていないときの「戻る」もフォーカスを外すだけ
     NavigationBackHandler(
         state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
-        isBackEnabled = focused,
+        isBackEnabled = barState.focused,
         onBackCompleted = { focusManager.clearFocus() },
     )
 
@@ -200,7 +201,7 @@ fun QuickPostBar(
             // 入力していない間はどこを押しても入力を始める (本文欄だけでは当たり判定が小さい)。
             // 子のボタン等が受けたタップはそちらが優先され、押せないもの (空の送信ボタン等) はここに回る
             .clickable(
-                enabled = enabled && !focused,
+                enabled = enabled && !barState.focused,
                 onClickLabel = startTyping,
                 interactionSource = null,
                 indication = null,
@@ -211,11 +212,10 @@ fun QuickPostBar(
             .animateContentSize(),
     ) {
         ExpandHandle(onExpand = onExpand)
-        // 消えるアニメーションの間も前の返信先を出しておく (表示用に覚えるだけなので State にしない)
-        val lastReplyTarget = remember { arrayOfNulls<Post>(1) }
-        if (replyTarget != null) lastReplyTarget[0] = replyTarget
+        // 消えるアニメーションの間も前の返信先を出しておく
+        val lastReplyTarget = rememberLastNonNull(replyTarget)
         AnimatedVisibility(replyTarget != null) {
-            lastReplyTarget[0]?.let { target ->
+            lastReplyTarget?.let { target ->
                 ReplyTargetPreview(
                     post = target,
                     onCancel = session::cancelReply,
@@ -226,7 +226,7 @@ fun QuickPostBar(
         }
         EmojiSuggestionStrip(suggestions)
         // 入力していない (縮んでいる) 間は出さない。メニューはバー全体の上に開く (バーの中の返信先等を覆わない)
-        val shownMentions = mentionSuggestions.takeIf { focused }
+        val shownMentions = mentionSuggestions.takeIf { barState.focused }
         MentionSuggestionMenu(shownMentions, showAvatars = state.mentionSuggestionAvatars)
         AttachmentStrip(
             attachments = attachments,
@@ -265,15 +265,14 @@ fun QuickPostBar(
                     .weight(1f)
                     .padding(vertical = 8.dp)
                     .focusRequester(focusRequester)
-                    .onFocusChanged { focused = it.isFocused },
+                    .onFocusChanged { barState.focused = it.isFocused },
             )
             Spacer(Modifier.width(8.dp))
             SendButton(enabled = canSubmit && enabled, sending = state.sending, onClick = rememberConfirmedSubmit(session))
         }
-        val lastQuoteTarget = remember { arrayOfNulls<Post>(1) }
-        if (quoteTarget != null) lastQuoteTarget[0] = quoteTarget
+        val lastQuoteTarget = rememberLastNonNull(quoteTarget)
         AnimatedVisibility(quoteTarget != null) {
-            lastQuoteTarget[0]?.let { target ->
+            lastQuoteTarget?.let { target ->
                 QuoteTargetPreview(
                     post = target,
                     onCancel = session::cancelQuote,
@@ -282,7 +281,7 @@ fun QuickPostBar(
                 )
             }
         }
-        AnimatedVisibility(focused || !isEmpty) {
+        AnimatedVisibility(barState.focused || !isEmpty) {
             ComposerToolbar(leading = { CharacterCounter(used = characterCount, max = limits.maxCharacters) }) {
                 VisibilityButton(
                     visibility = composer.visibility,
@@ -355,7 +354,6 @@ fun rememberQuickPostBarState(): QuickPostBarState = remember { QuickPostBarStat
 @Composable
 private fun ExpandHandle(onExpand: () -> Unit) {
     val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
     var drag by remember { mutableFloatStateOf(0f) }
     val expandDistance = with(density) { ExpandDistance.toPx() }
     val description = stringResource(R.string.quick_post_expand)
@@ -367,13 +365,22 @@ private fun ExpandHandle(onExpand: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .height(HandleHeight)
-            .semantics { contentDescription = description }
+            // 支援技術はドラッグできないので、開く操作を semantics の onClick で渡す (指のタップは受けず、バー全体に回る)。
+            // バー全体の clickable に吸収されないよう独立したノードにする
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                role = Role.Button
+                onClick(label = description) { onExpand(); true }
+            }
             .draggable(
                 state = draggableState,
                 orientation = Orientation.Vertical,
                 onDragStopped = { velocity ->
                     if (drag > expandDistance || velocity < -FlingVelocity) onExpand()
-                    scope.launch { animate(drag, 0f) { value, _ -> drag = value } }
+                    // ドラッグと同じ排他の中で戻す (戻る途中で掴み直したら止まって指に付く)
+                    draggableState.drag(MutatePriority.Default) {
+                        animate(drag, 0f) { value, _ -> drag = value }
+                    }
                 },
             ),
         contentAlignment = Alignment.Center,

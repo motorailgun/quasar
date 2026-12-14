@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -74,7 +75,7 @@ internal fun PostTranslationBar(
         style = style,
         color = action,
         maxLines = 1,
-        modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onToggle).padding(horizontal = 2.dp, vertical = 2.dp),
+        modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onToggle).padding(horizontal = 2.dp, vertical = 2.dp),
     )
     val busy = entry.state == PostTranslationState.Queued || entry.state == PostTranslationState.Translating
     // 訳している間は、薄くしたアイコンと「翻訳しています…」の上を濃い帯が流れる (帯の位置は描くときだけ読む)

@@ -40,7 +40,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -53,6 +52,7 @@ import es.aria_on_the_planet.quasar.domain.model.Post
 import es.aria_on_the_planet.quasar.domain.model.Profile
 import es.aria_on_the_planet.quasar.domain.model.User
 import es.aria_on_the_planet.quasar.ui.component.layout.CollapsingHeaderLayout
+import es.aria_on_the_planet.quasar.ui.component.layout.rememberLastNonNull
 import es.aria_on_the_planet.quasar.ui.component.layout.rememberCollapsingHeaderState
 import es.aria_on_the_planet.quasar.ui.component.list.scrollToTop
 import es.aria_on_the_planet.quasar.ui.component.media.MediaClick
@@ -173,8 +173,7 @@ fun ProfileContent(
         )
         // 閉じるアニメーションの間も直前の中身を出す
         val editing = state.edit as? ProfileEdit.Editing
-        var shownEditing by remember { mutableStateOf<ProfileEdit.Editing?>(null) }
-        if (editing != null) shownEditing = editing
+        val shownEditing = rememberLastNonNull(editing)
         val motion = MaterialTheme.motionScheme
         AnimatedVisibility(
             visible = editing != null,
@@ -218,7 +217,7 @@ private fun ProfileBody(
     val scope = rememberCoroutineScope()
     val confirmer = LocalActionConfirmer.current
     val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val tabItems = tabs.map { ConnectedTab(stringResource(it.label()), it.icon(), it.selectedIcon()) }
+    val tabItems = tabs.map { it.toConnectedTab() }
     // ページごとの一覧の位置。タブの背景 (スクロールしたらぼかし) の判定にも使うのでここで持つ
     // タブの数は自分かどうかが分かると変わるので、出しうる全タブ分を持つ
     val listStates = ProfileTab.entries.associateWith { rememberLazyListState() }
@@ -432,25 +431,14 @@ private fun ProfileTabPage(
     )
 }
 
-private fun ProfileTab.label(): Int = when (this) {
-    ProfileTab.Posts -> R.string.profile_tab_posts
-    ProfileTab.Media -> R.string.profile_tab_media
-    ProfileTab.Favourites -> R.string.profile_tab_favourites
-    ProfileTab.Bookmarks -> R.string.profile_tab_bookmarks
-}
-
-private fun ProfileTab.icon(): ImageVector = when (this) {
-    ProfileTab.Posts -> Symbols.Outlined.Article
-    ProfileTab.Media -> Symbols.Outlined.Image
-    ProfileTab.Favourites -> Symbols.Outlined.Star
-    ProfileTab.Bookmarks -> Symbols.Outlined.Bookmark
-}
-
-private fun ProfileTab.selectedIcon(): ImageVector = when (this) {
-    ProfileTab.Posts -> Symbols.Filled.Article
-    ProfileTab.Media -> Symbols.Filled.Image
-    ProfileTab.Favourites -> Symbols.Filled.Star
-    ProfileTab.Bookmarks -> Symbols.Filled.Bookmark
+@Composable
+private fun ProfileTab.toConnectedTab(): ConnectedTab = when (this) {
+    ProfileTab.Posts -> ConnectedTab(stringResource(R.string.profile_tab_posts), Symbols.Outlined.Article, Symbols.Filled.Article)
+    ProfileTab.Media -> ConnectedTab(stringResource(R.string.profile_tab_media), Symbols.Outlined.Image, Symbols.Filled.Image)
+    ProfileTab.Favourites ->
+        ConnectedTab(stringResource(R.string.profile_tab_favourites), Symbols.Outlined.Star, Symbols.Filled.Star)
+    ProfileTab.Bookmarks ->
+        ConnectedTab(stringResource(R.string.profile_tab_bookmarks), Symbols.Outlined.Bookmark, Symbols.Filled.Bookmark)
 }
 
 private fun ProfileTab.emptyMessage(): Int = when (this) {

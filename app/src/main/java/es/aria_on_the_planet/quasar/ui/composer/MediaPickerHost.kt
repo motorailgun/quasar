@@ -51,10 +51,13 @@ fun rememberMediaPicker(session: ComposerSession, snackbarHostState: SnackbarHos
     val limits = state.limits
     // 複数選択は 2 枚以上でしか使えないので、残り 1 枚なら単一選択
     val remaining = limits.maxMediaAttachments - composer.attachments.size
-    val pickMultiple = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(maxItems = remaining.coerceAtLeast(2)),
-    ) { uris -> session.addMedia(uris) }
-    val pickSingle = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    // contract は覚えておく: rememberLauncherForActivityResult は contract をキーに登録し直すので (equals が無い)、
+    // 毎回作ると組み立て直すたびに登録を外して付け直すことになる
+    val maxItems = remaining.coerceAtLeast(2)
+    val multipleContract = remember(maxItems) { ActivityResultContracts.PickMultipleVisualMedia(maxItems = maxItems) }
+    val singleContract = remember { ActivityResultContracts.PickVisualMedia() }
+    val pickMultiple = rememberLauncherForActivityResult(multipleContract) { uris -> session.addMedia(uris) }
+    val pickSingle = rememberLauncherForActivityResult(singleContract) { uri ->
         if (uri != null) session.addMedia(listOf(uri))
     }
     val useEmbedded = LocalEmbeddedMediaPicker.current && isEmbeddedPhotoPickerAvailable()

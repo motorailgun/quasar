@@ -18,6 +18,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import es.aria_on_the_planet.quasar.R
 
@@ -32,7 +36,8 @@ fun ShowMoreToggle(expanded: Boolean, onToggle: () -> Unit, modifier: Modifier =
     )
     Row(
         modifier = modifier
-            .clickable(onClick = onToggle)
+            .clickable(role = Role.Button, onClick = onToggle)
+            .expandCollapseSemantics(expanded, onToggle)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -61,12 +66,21 @@ fun ChevronToggle(expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = 
         label = "chevronRotation",
     )
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        FilledTonalIconButton(onClick = onToggle) {
+        FilledTonalIconButton(onClick = onToggle, modifier = Modifier.expandCollapseSemantics(expanded, onToggle)) {
             Icon(
                 Symbols.Filled.KeyboardArrowRight,
                 contentDescription = stringResource(if (expanded) R.string.collapse else R.string.expand),
                 modifier = Modifier.rotate(rotation),
             )
         }
+    }
+}
+
+/** 支援技術に開閉の状態と操作 (展開 / 折りたたみ) を伝える。 */
+private fun Modifier.expandCollapseSemantics(expanded: Boolean, onToggle: () -> Unit): Modifier = semantics {
+    if (expanded) {
+        collapse { onToggle(); true }
+    } else {
+        expand { onToggle(); true }
     }
 }

@@ -6,8 +6,7 @@ import androidx.lifecycle.viewModelScope
 import es.aria_on_the_planet.quasar.data.account.AccountContext
 import es.aria_on_the_planet.quasar.domain.model.User
 import es.aria_on_the_planet.quasar.ui.feed.FeedState
-import es.aria_on_the_planet.quasar.ui.feed.PagedFeed
-import es.aria_on_the_planet.quasar.ui.feed.appendDistinct
+import es.aria_on_the_planet.quasar.ui.feed.userFeed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,11 +29,7 @@ class FollowRequestsViewModel(
     private val repository = account.accountRepository
 
     // max_id はリクエストの ID なので、Link ヘッダから得た Page.nextMaxId でページングする
-    private val requests = PagedFeed<User, User>(
-        scope = viewModelScope,
-        append = appendDistinct(idOf = { it.inServerId }),
-        fetchPage = { maxId -> repository.fetchFollowRequests(maxId) },
-    )
+    private val requests = userFeed(viewModelScope) { maxId -> repository.fetchFollowRequests(maxId) }
 
     private val answering = MutableStateFlow<Map<String, Boolean>>(emptyMap())
 

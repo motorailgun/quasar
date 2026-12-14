@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
@@ -38,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -58,6 +56,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import es.aria_on_the_planet.quasar.domain.model.settings.PredictiveBackSettings
 import es.aria_on_the_planet.quasar.ui.component.layout.LocalFloatingPanelInset
+import es.aria_on_the_planet.quasar.ui.component.layout.NoFloatingPanelInset
 import es.aria_on_the_planet.quasar.ui.component.scaffold.LocalBackClosesPanel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -252,11 +251,11 @@ private fun <T : Any> DetailPanel(entries: List<NavEntry<T>>, state: DetailPanel
                 .fillMaxHeight()
                 .graphicsLayer { translationX = sign * cardOffset.value * covered.toPx() },
             shape = MaterialTheme.shapes.extraLarge,
-            color = panelSurface(MaterialTheme.colorScheme),
+            color = MaterialTheme.colorScheme.surface,
             shadowElevation = 6.dp,
         ) {
             PanelColors {
-            CompositionLocalProvider(LocalFloatingPanelInset provides 0.dp) {
+            CompositionLocalProvider(LocalFloatingPanelInset provides NoFloatingPanelInset) {
                 Box(Modifier.fillMaxSize().consumeWindowInsets(outer)) {
                     val showBelow by remember(below, push, pop) {
                         derivedStateOf { below != null && (push.value < 1f || pop.value > 0f) }
@@ -298,24 +297,19 @@ private fun <T : Any> PanelEntry(
 }
 
 /**
- * パネルの中の画面の面の色。中の画面は自分の背景 (Scaffold = background、トップバー = surface) で全体を塗るので、
- * カードの色を変えるには中の配色ごと差し替える。
+ * パネルの中の画面の背景をカードの色 (surface) に揃える。中の画面は自分の背景 (Scaffold = background、トップバー = surface)
+ * で全体を塗るので、配色の background を surface に差し替える。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PanelColors(content: @Composable () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val surface = panelSurface(colors)
     MaterialExpressiveTheme(
-        colorScheme = colors.copy(background = surface, surface = surface),
+        colorScheme = MaterialTheme.colorScheme.run { copy(background = surface) },
         motionScheme = MaterialTheme.motionScheme,
         shapes = MaterialTheme.shapes,
         typography = MaterialTheme.typography,
         content = content,
     )
 }
-
-// 試し: 1 = surface (今まで) / 2 = surfaceContainerLow / 3 = surfaceContainer
-private fun panelSurface(colors: ColorScheme): Color = colors.surface
 
 private val Margin = 12.dp

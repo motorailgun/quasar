@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import es.aria_on_the_planet.quasar.ui.component.text.bidiIsolated
 import es.aria_on_the_planet.quasar.ui.component.user.UserName
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
@@ -188,7 +187,7 @@ private fun CompactNotification(
                 UserIcon(
                     user = user,
                     size = CompactAvatarSize,
-                    modifier = Modifier.clickable { onUserClick(user) },
+                    onClick = { onUserClick(user) },
                 )
             }
         }
@@ -221,7 +220,7 @@ private fun AccountReactionsItem(
         UserIcon(
             user = account,
             size = CompactAvatarSize,
-            modifier = Modifier.clickable { onUserClick(account) },
+            onClick = { onUserClick(account) },
         )
     }
 }
@@ -289,7 +288,7 @@ private fun CompactRow(
 @Composable
 private fun MediaThumbnail(media: MediaAttachment, sensitive: Boolean) {
     val placeholder = rememberBlurHashPainter(media.blurhash)
-    val shape = RoundedCornerShape(8.dp)
+    val shape = MaterialTheme.shapes.small
     val thumbModifier = Modifier
         .size(ThumbnailSize)
         .clip(shape)

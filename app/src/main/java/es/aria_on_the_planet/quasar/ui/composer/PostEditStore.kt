@@ -1,6 +1,9 @@
 package es.aria_on_the_planet.quasar.ui.composer
 
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import es.aria_on_the_planet.quasar.data.repository.StatusRepository
 import es.aria_on_the_planet.quasar.domain.model.Post
 import es.aria_on_the_planet.quasar.ui.component.post.OwnPostActions
@@ -46,18 +49,17 @@ class PostEditStore(
     /** 編集中の投稿欄。編集していなければ `null`。 */
     val editor: StateFlow<ComposerSession?> = _editor.asStateFlow()
 
-    private val _busyStatusId = MutableStateFlow<String?>(null)
-
-    /** 編集の準備 (原文の取得)・削除の最中のポスト。その間は次の操作を受けない。 */
-    override val busyStatusId: StateFlow<String?> = _busyStatusId.asStateFlow()
+    /** 編集の準備 (原文の取得)・削除の最中のポスト。その間は次の操作を受けない。Main でだけ書く。 */
+    override var busyStatusId: String? by mutableStateOf(null)
+        private set
 
     private val _failures = MutableSharedFlow<PostEditFailure>(extraBufferCapacity = 8)
     val failures: SharedFlow<PostEditFailure> = _failures.asSharedFlow()
 
     /** [post] (自分のポスト) の編集を始める。原文 (HTML ではない本文) を取ってから投稿欄を開く。 */
     override fun edit(post: Post) {
-        if (_busyStatusId.value != null || _editor.value != null) return
-        _busyStatusId.value = post.statusId
+        if (busyStatusId != null || _editor.value != null) return
+        busyStatusId = post.statusId
         scope.launch {
             try {
                 val source = statusRepository.fetchSource(post.statusId)
@@ -74,7 +76,7 @@ class PostEditStore(
                 Log.w(TAG, "Failed to load the post source", e)
                 _failures.tryEmit(PostEditFailure.EditLoad(e.message ?: e.toString()))
             } finally {
-                _busyStatusId.value = null
+                busyStatusId = null
             }
         }
     }
@@ -93,8 +95,8 @@ class PostEditStore(
 
     /** [post] (自分のポスト) を削除する。確認は呼び出し側で済ませてから呼ぶ。 */
     override fun delete(post: Post) {
-        if (_busyStatusId.value != null) return
-        _busyStatusId.value = post.statusId
+        if (busyStatusId != null) return
+        busyStatusId = post.statusId
         scope.launch {
             try {
                 statusRepository.delete(post.statusId)
@@ -104,7 +106,7 @@ class PostEditStore(
                 Log.w(TAG, "Failed to delete the post", e)
                 _failures.tryEmit(PostEditFailure.Delete(e.message ?: e.toString()))
             } finally {
-                _busyStatusId.value = null
+                busyStatusId = null
             }
         }
     }

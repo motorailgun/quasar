@@ -22,7 +22,11 @@ import es.aria_on_the_planet.quasar.ui.feed.TimelineItem
 import es.aria_on_the_planet.quasar.ui.notification.NotificationEntry
 import es.aria_on_the_planet.quasar.ui.notification.appendNotificationPage
 import es.aria_on_the_planet.quasar.ui.notification.mapGroups
+import es.aria_on_the_planet.quasar.ui.notification.newestNotificationId
 import es.aria_on_the_planet.quasar.ui.notification.nextNotificationMaxId
+import es.aria_on_the_planet.quasar.ui.pullnotification.NotificationReadPosition
+import es.aria_on_the_planet.quasar.ui.pullnotification.NotificationReadTracker
+import es.aria_on_the_planet.quasar.ui.pullnotification.PullNotificationPoster
 import es.aria_on_the_planet.quasar.domain.model.settings.AccountSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.NotificationApi
 import es.aria_on_the_planet.quasar.domain.model.settings.StreamingSettings
@@ -67,6 +71,8 @@ class TimelineViewModel(
     account: AccountContext,
     /** このアカウントの設定 (読み込み後の値の流れ)。自動更新するカラムと通知の取得 API を決める。 */
     private val settings: Flow<AccountSettings>,
+    /** 通知のカラムで読んだ分の Android の通知を消す。 */
+    pullNotificationPoster: PullNotificationPoster,
 ) : ViewModel() {
     private val repository = account.timelineRepository
     private val statusRepository = account.statusRepository
@@ -175,7 +181,34 @@ class TimelineViewModel(
     /** [column] の一覧の先頭を表示しているか (先頭にいる間だけ、新着で伸びた一覧を最大件数に切り詰める)。 */
     fun setAtTop(column: ColumnType, atTop: Boolean) {
         val type = column.timeline
-        if (type != null) feeds.getValue(type).setAtTop(atTop) else notifications.setAtTop(atTop)
+        if (type != null) {
+            feeds.getValue(type).setAtTop(atTop)
+        } else {
+            notifications.setAtTop(atTop)
+            notificationsAtTop.value = atTop
+        }
+    }
+
+    /** 通知の一覧の先頭を表示しているか (読んだ位置を決める)。 */
+    private val notificationsAtTop = MutableStateFlow(true)
+
+    private val readTracker = NotificationReadTracker(
+        key = account.key,
+        markers = account.notificationMarkers,
+        store = account.notificationReads,
+        poster = pullNotificationPoster,
+    )
+
+    /**
+     * 通知のカラムが見えている間 (画面が前面にある間) 呼んでおく: 先頭を表示しているときの一番新しい通知までを読んだことにし、
+     * 条件を満たせばサーバ (Mastodon Web と共有の読んだ位置) にも送る ([NotificationReadTracker])。
+     */
+    suspend fun trackNotificationsRead() {
+        readTracker.trackWhileVisible(
+            combine(notificationsAtTop, notifications.state.map { newestNotificationId(it.items) }) { atTop, newest ->
+                NotificationReadPosition(atTop, newest)
+            }.distinctUntilChanged(),
+        )
     }
 
     fun loadMore(column: ColumnType = selected.value) {

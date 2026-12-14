@@ -29,6 +29,11 @@ data class AccountSettings(
     val stripImageMetadata: Boolean = false,
     /** 投稿欄の `@user` の補完の候補 (`@acct` のメニュー) にアカウントのアイコンを出すか。 */
     val mentionSuggestionAvatars: Boolean = true,
+    /**
+     * 通知を定期的に確認して、未読 (Mastodon Web と共有の読んだ位置より新しい) のものを Android の通知に出すか。
+     * 間隔は端末共通 ([DeviceSettings.notificationCheckInterval])。既定はオフ。
+     */
+    val pullNotifications: Boolean = false,
 )
 
 /** 通知の取得に使う API。 */

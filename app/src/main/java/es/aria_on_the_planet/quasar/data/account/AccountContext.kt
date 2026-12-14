@@ -2,6 +2,8 @@ package es.aria_on_the_planet.quasar.data.account
 
 import es.aria_on_the_planet.quasar.data.cache.CacheDatabase
 import es.aria_on_the_planet.quasar.data.cache.EntityCache
+import es.aria_on_the_planet.quasar.data.notification.NotificationMarkers
+import es.aria_on_the_planet.quasar.data.notification.NotificationReadStore
 import es.aria_on_the_planet.quasar.data.remote.MastodonApi
 import es.aria_on_the_planet.quasar.data.repository.AccountRepository
 import es.aria_on_the_planet.quasar.data.repository.InstanceRepository
@@ -45,6 +47,8 @@ class AccountContext(
     okHttpClient: OkHttpClient,
     json: Json,
     instanceRepository: InstanceRepository,
+    /** 通知の読んだ位置・Android の通知に出した位置 (`AppContainer` がキーごとに 1 つ持ち、裏の確認と共有する)。 */
+    val notificationReads: NotificationReadStore,
 ) {
     /** このアカウントのコルーチン ([close] で止める)。 */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -57,6 +61,7 @@ class AccountContext(
     val searchRepository = SearchRepository(session, api, cache)
     val mediaRepository = MediaRepository(session, api)
     val streamingClient = StreamingClient(session, okHttpClient, json, instanceRepository, cache)
+    val notificationMarkers = NotificationMarkers(session, api)
 
     init {
         scope.launch { cache.trim() }

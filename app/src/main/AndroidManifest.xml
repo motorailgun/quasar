@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <!-- 端末のアドレス (サブネット) を見て、サーバが同じサブネットか (上の権限が要るか) を決める。インストール時に付く -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 通知を定期的に確認して Android の通知に出す (ui/pullnotification/)。求めるのは設定でオンにしたとき -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".QuasarApplication"

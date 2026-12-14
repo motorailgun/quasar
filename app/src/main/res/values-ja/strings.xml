@@ -254,6 +254,20 @@
     </plurals>
     <string name="account_reactions_empty">ポストは削除されたか、表示できません</string>
     <string name="notification_unknown">%1$sさんからの通知</string>
+    <string name="pull_channel_mention">メンション</string>
+    <string name="pull_channel_quote">引用</string>
+    <string name="pull_channel_reblog">ブースト</string>
+    <string name="pull_channel_favourite">お気に入り</string>
+    <string name="pull_channel_follow">新しいフォロワー</string>
+    <string name="pull_channel_follow_request">フォローリクエスト</string>
+    <string name="pull_channel_status">新しい投稿</string>
+    <string name="pull_channel_poll">アンケート</string>
+    <string name="pull_channel_update">編集</string>
+    <string name="pull_channel_other">その他</string>
+    <string name="pull_notification_media_only">メディアを送信しました</string>
+    <plurals name="pull_notification_summary">
+        <item quantity="other">%1$d件の新しい通知</item>
+    </plurals>
     <string name="compose">新しいポスト</string>
     <string name="composer_placeholder">いまどうしてる？</string>
     <string name="composer_cw_placeholder">ここに警告を書いてください</string>
@@ -361,7 +375,22 @@
     <string name="settings_display">表示</string>
     <string name="settings_display_summary">テーマ・レイアウト・長いポスト・アイコンの形・ぼかし・アニメーション</string>
     <string name="settings_timelines">タイムライン</string>
-    <string name="settings_timelines_summary">自動更新・通知</string>
+    <string name="settings_timelines_summary">自動更新・通知のまとめ方</string>
+    <string name="settings_notifications_summary">新しい通知をこの端末に表示</string>
+    <string name="settings_pull_notifications">新しい通知を表示</string>
+    <string name="settings_pull_notifications_summary">このアカウントの通知を定期的に確認して、未読のものを表示します。Mastodon (Web やこのアプリ) で既読にしたものは表示しません</string>
+    <string name="settings_pull_interval">確認する間隔</string>
+    <plurals name="settings_pull_interval_minutes">
+        <item quantity="other">%1$d分</item>
+    </plurals>
+    <plurals name="settings_pull_interval_hours">
+        <item quantity="other">%1$d時間</item>
+    </plurals>
+    <string name="settings_pull_notifications_blocked">通知がオフになっています</string>
+    <string name="settings_pull_notifications_blocked_summary">Android の設定で Quasar の通知を許可してください</string>
+    <string name="settings_pull_channels">通知の種類</string>
+    <string name="settings_pull_channels_summary">Android の設定で種類ごとに音や表示を変えられます</string>
+    <string name="settings_pull_notifications_footer">確認する間隔はすべてのアカウントで共通です。端末を使っていない間は、Android の都合で確認が遅れることがあります。Quasar を開いている間は表示しません。</string>
     <string name="settings_posting">投稿</string>
     <string name="settings_posting_summary">既定の公開範囲・言語・画像</string>
     <string name="settings_confirmations">確認</string>

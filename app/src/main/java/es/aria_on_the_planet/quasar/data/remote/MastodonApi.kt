@@ -7,6 +7,7 @@ import es.aria_on_the_planet.quasar.data.remote.dto.CustomEmojiDto
 import es.aria_on_the_planet.quasar.data.remote.dto.FamiliarFollowersDto
 import es.aria_on_the_planet.quasar.data.remote.dto.GroupedNotificationsResultsDto
 import es.aria_on_the_planet.quasar.data.remote.dto.InstanceDto
+import es.aria_on_the_planet.quasar.data.remote.dto.MarkerDto
 import es.aria_on_the_planet.quasar.data.remote.dto.MediaAttachmentDto
 import es.aria_on_the_planet.quasar.data.remote.dto.NotificationDto
 import es.aria_on_the_planet.quasar.data.remote.dto.PollDto
@@ -132,6 +133,24 @@ class MastodonApi(
         sinceId?.let { addQueryParameter("since_id", it) }
         addQueryParameter("limit", limit.toString())
     }
+
+    /**
+     * 通知の読んだ位置 (https://docs.joinmastodon.org/methods/markers/#get、要認証)。まだ一度も保存されていなければ `null`
+     * (応答に `notifications` が無い)。
+     */
+    suspend fun notificationMarker(serverUrl: String, accessToken: String): MarkerDto? =
+        get<Map<String, MarkerDto>>(serverUrl, accessToken, "api/v1/markers") {
+            addQueryParameter("timeline[]", NotificationsTimeline)
+        }[NotificationsTimeline]
+
+    /**
+     * 通知の読んだ位置を [lastReadId] にする (https://docs.joinmastodon.org/methods/markers/#create、要認証)。
+     * 同時に書かれると 409 になる (呼び出し側で扱う)。
+     */
+    suspend fun saveNotificationMarker(serverUrl: String, accessToken: String, lastReadId: String): MarkerDto? =
+        post<Map<String, MarkerDto>>(serverUrl, accessToken, "api/v1/markers") {
+            add("$NotificationsTimeline[last_read_id]", lastReadId)
+        }[NotificationsTimeline]
 
     /** https://docs.joinmastodon.org/methods/polls/#vote (要認証) */
     suspend fun votePoll(serverUrl: String, accessToken: String, pollId: String, choices: List<Int>): PollDto =
@@ -549,5 +568,8 @@ class MastodonApi(
 
     companion object {
         const val DEFAULT_LIMIT = 40
+
+        /** markers の通知の欄の名前。 */
+        private const val NotificationsTimeline = "notifications"
     }
 }

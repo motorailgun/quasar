@@ -315,6 +315,11 @@ private fun DeviceSettingFields(): List<SettingField<DeviceSettings, *, *>> = li
         { s, v -> s.copy(unknownMedia = s.unknownMedia.copy(dataSaverMaxSizeMegabytes = v)) },
     ),
     boolean<DeviceSettings>("embedded_media_picker", { it.embeddedMediaPicker }) { s, v -> s.copy(embeddedMediaPicker = v) },
+    enum(
+        "notification_check_interval",
+        { it.notificationCheckInterval },
+        { s, v -> s.copy(notificationCheckInterval = v) },
+    ),
     float(
         "predictive_back_max_drag_fraction",
         PredictiveBackSettings.MaxDragFractionRange,
@@ -382,4 +387,5 @@ private fun AccountSettingFields(): List<SettingField<AccountSettings, *, *>> = 
     boolean<AccountSettings>("mention_suggestion_avatars", { it.mentionSuggestionAvatars }) { s, v ->
         s.copy(mentionSuggestionAvatars = v)
     },
+    boolean<AccountSettings>("pull_notifications", { it.pullNotifications }) { s, v -> s.copy(pullNotifications = v) },
 )

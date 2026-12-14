@@ -166,6 +166,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     // 設定の保存
     implementation(libs.androidx.datastore.preferences)
+    // 通知の定期的な確認 (ui/pullnotification/)
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.exifinterface)
     // 編集履歴の版どうしの差分 (domain/model/VersionDiff.kt)
     implementation(libs.java.diff.utils)

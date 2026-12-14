@@ -23,6 +23,8 @@ import es.aria_on_the_planet.quasar.data.media.MediaDownloader
 import es.aria_on_the_planet.quasar.data.media.SystemMediaDownloader
 import es.aria_on_the_planet.quasar.data.media.UnknownMediaResolver
 import es.aria_on_the_planet.quasar.data.media.UploadSource
+import es.aria_on_the_planet.quasar.data.notification.NotificationMarkers
+import es.aria_on_the_planet.quasar.data.notification.NotificationReadStore
 import es.aria_on_the_planet.quasar.data.remote.MastodonApi
 import es.aria_on_the_planet.quasar.data.repository.EmojiRepository
 import es.aria_on_the_planet.quasar.data.repository.InstanceRepository
@@ -42,6 +44,9 @@ import es.aria_on_the_planet.quasar.ui.account.AccountManager
 import es.aria_on_the_planet.quasar.ui.account.AccountUiContext
 import es.aria_on_the_planet.quasar.ui.composer.ComposerSession
 import es.aria_on_the_planet.quasar.ui.composer.EditTarget
+import es.aria_on_the_planet.quasar.ui.pullnotification.PullNotificationChecker
+import es.aria_on_the_planet.quasar.ui.pullnotification.PullNotificationPoster
+import es.aria_on_the_planet.quasar.ui.pullnotification.PullNotificationScheduler
 import es.aria_on_the_planet.quasar.ui.shortcut.AccountShortcuts
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -95,6 +100,8 @@ class AppContainer(context: Context) {
         val keys = accountStore.state.value.accounts.mapTo(HashSet()) { it.key.value }
         CacheDatabase.deleteOthers(context, keep = keys)
         SettingsStore.accountNames(context).filter { it !in keys }.forEach { SettingsStore.deleteAccountFiles(context, it) }
+        NotificationReadStore.accountNames(context).filter { it !in keys }
+            .forEach { NotificationReadStore.delete(context, AccountKey(it)) }
     }
 
     val instanceRepository = InstanceRepository(api)
@@ -119,6 +126,19 @@ class AppContainer(context: Context) {
 
     /** 種類の分からない添付メディアの種類を調べる (メディアビューア)。 */
     val unknownMediaResolver = UnknownMediaResolver(okHttpClient)
+
+    /** 通知の読んだ位置・Android の通知に出した位置 (キーごとに 1 つ。通知のカラムと裏の確認が同じものを使う)。 */
+    private val notificationReadStores = HashMap<AccountKey, NotificationReadStore>()
+
+    private fun notificationReadStore(key: AccountKey): NotificationReadStore = synchronized(notificationReadStores) {
+        notificationReadStores.getOrPut(key) { NotificationReadStore(appContext, key) }
+    }
+
+    /** 通知の読んだ位置 (`/api/v1/markers`) と新しい通知の取得。キャッシュの DB を開かない。 */
+    private fun notificationMarkers(account: StoredAccount) = NotificationMarkers(account.session, api)
+
+    /** 通知の確認の結果を Android の通知に出す。 */
+    val pullNotificationPoster = PullNotificationPoster(appContext)
 
     /** アカウントごとの設定 (キーごとに 1 つ。DataStore は同じファイルに 1 つしか作れない)。値はそのコルーチンと組。 */
     private val accountSettings = HashMap<AccountKey, Pair<AccountSettingsStore, CoroutineScope>>()
@@ -152,6 +172,7 @@ class AppContainer(context: Context) {
             okHttpClient = okHttpClient,
             json = json,
             instanceRepository = instanceRepository,
+            notificationReads = notificationReadStore(key),
         )
         return AccountUiContext(account) { scope, editing, onPublished -> composerSession(account, scope, editing, onPublished) }
     }
@@ -164,9 +185,12 @@ class AppContainer(context: Context) {
         // 書き込みを止めてから消す (止めるのは待たない。書きかけで残った書き込みの途中のファイルも消す。それでも後から書かれて
         // 残った分は次の起動で消える。キーは使い回さないので、残っていても他のアカウントが読むことはない)
         settings?.second?.cancel()
+        synchronized(notificationReadStores) { notificationReadStores.remove(key) }
+        pullNotificationPoster.cancelAll(key)
         appScope.launch(Dispatchers.IO) {
             CacheDatabase.delete(appContext, key.value)
             SettingsStore.deleteAccountFiles(appContext, key.value)
+            NotificationReadStore.delete(appContext, key)
         }
     }
 
@@ -210,6 +234,30 @@ class AppContainer(context: Context) {
         logoutAccount = oauthLogin::logout,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     )
+
+    /** 通知の確認 1 回分 (裏の確認 `PullNotificationWorker` が呼ぶ)。 */
+    val pullNotificationChecker = PullNotificationChecker(
+        accounts = { accountStore.state.value.accounts },
+        isEnabled = { key -> accountSettingsStore(key, migrateLegacy = false).current().pullNotifications },
+        readStore = ::notificationReadStore,
+        markersOf = ::notificationMarkers,
+        poster = pullNotificationPoster,
+    )
+
+    init {
+        // 設定に合わせて確認の予定と通知チャンネルを整える。使っているアカウントの設定は accountManager が先に開いている
+        // (分ける前の設定はそちらに移る) ので、ここで開く他のアカウントの設定は移さない
+        PullNotificationScheduler(
+            context = appContext,
+            accounts = accountStore.state,
+            deviceSettings = deviceSettings,
+            accountSettings = { key -> accountSettingsStore(key, migrateLegacy = false) },
+            readStore = ::notificationReadStore,
+            markersOf = ::notificationMarkers,
+            poster = pullNotificationPoster,
+            scope = appScope,
+        ).start()
+    }
 
     /** ホームの画面のショートカット (アカウントごとにそのアカウントのホームを開く。最後に使った順の 4 つ)。 */
     @Suppress("unused")

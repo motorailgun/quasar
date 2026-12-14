@@ -273,6 +273,22 @@
     </plurals>
     <string name="account_reactions_empty">These posts are no longer available</string>
     <string name="notification_unknown">Notification from %1$s</string>
+    <!-- 通知の確認 (Android の通知) -->
+    <string name="pull_channel_mention">Mentions</string>
+    <string name="pull_channel_quote">Quotes</string>
+    <string name="pull_channel_reblog">Boosts</string>
+    <string name="pull_channel_favourite">Favourites</string>
+    <string name="pull_channel_follow">New followers</string>
+    <string name="pull_channel_follow_request">Follow requests</string>
+    <string name="pull_channel_status">New posts</string>
+    <string name="pull_channel_poll">Polls</string>
+    <string name="pull_channel_update">Edits</string>
+    <string name="pull_channel_other">Other</string>
+    <string name="pull_notification_media_only">Sent media</string>
+    <plurals name="pull_notification_summary">
+        <item quantity="one">%1$d new notification</item>
+        <item quantity="other">%1$d new notifications</item>
+    </plurals>
     <string name="compose">New post</string>
     <string name="composer_placeholder">What\'s happening?</string>
     <string name="composer_cw_placeholder">Content warning</string>
@@ -386,7 +402,24 @@
     <string name="settings_display">Display</string>
     <string name="settings_display_summary">Theme, layout, long posts, avatar shape, blur, animation</string>
     <string name="settings_timelines">Timelines</string>
-    <string name="settings_timelines_summary">Auto-update, notifications</string>
+    <string name="settings_timelines_summary">Auto-update, notification grouping</string>
+    <string name="settings_notifications_summary">Show new notifications on this device</string>
+    <string name="settings_pull_notifications">Show new notifications</string>
+    <string name="settings_pull_notifications_summary">Checks this account regularly and shows unread notifications. Ones you\'ve read on Mastodon (web or here) aren\'t shown</string>
+    <string name="settings_pull_interval">Check every</string>
+    <plurals name="settings_pull_interval_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="settings_pull_interval_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <string name="settings_pull_notifications_blocked">Notifications are off</string>
+    <string name="settings_pull_notifications_blocked_summary">Allow notifications for Quasar in Android settings</string>
+    <string name="settings_pull_channels">Notification categories</string>
+    <string name="settings_pull_channels_summary">Change sounds and alerts for each kind in Android settings</string>
+    <string name="settings_pull_notifications_footer">The check interval is shared by all accounts. Android may delay checks while the device is idle. Nothing is shown while Quasar is open.</string>
     <string name="settings_posting">Posting</string>
     <string name="settings_posting_summary">Default visibility, language, images</string>
     <string name="settings_confirmations">Confirmations</string>

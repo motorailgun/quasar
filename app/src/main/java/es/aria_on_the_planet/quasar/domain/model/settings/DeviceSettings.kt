@@ -25,7 +25,19 @@ data class DeviceSettings(
      * なので後から対応した (SDK 拡張が上がった) 端末では、変えていなければそのまま埋め込みになる。
      */
     val embeddedMediaPicker: Boolean = true,
+    /** 通知を確認する間隔 (確認をオンにしたアカウント全部で共通。オン / オフはアカウントごとの `AccountSettings.pullNotifications`)。 */
+    val notificationCheckInterval: NotificationCheckInterval = NotificationCheckInterval.Minutes30,
 )
+
+/**
+ * 通知を確認する間隔。Android (WorkManager) の定期実行は最短 15 分で、Doze 等でそれより遅れることがある (時刻どおりには動かない)。
+ */
+enum class NotificationCheckInterval(val minutes: Long) {
+    Minutes15(15),
+    Minutes30(30),
+    Minutes60(60),
+    Minutes120(120),
+}
 
 /**
  * 種類の分からない (`type: unknown`) 添付メディアの扱い (実験的機能)。接続中のサーバーに取り直しを頼むのは設定に関わらず行い、

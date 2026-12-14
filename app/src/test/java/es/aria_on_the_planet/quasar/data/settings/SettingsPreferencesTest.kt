@@ -20,6 +20,7 @@ import es.aria_on_the_planet.quasar.domain.model.settings.DefaultConfirmations
 import es.aria_on_the_planet.quasar.domain.model.settings.DeviceSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.DisplaySettings
 import es.aria_on_the_planet.quasar.domain.model.settings.NotificationApi
+import es.aria_on_the_planet.quasar.domain.model.settings.NotificationCheckInterval
 import es.aria_on_the_planet.quasar.domain.model.settings.PostMenuItem
 import es.aria_on_the_planet.quasar.domain.model.settings.PredictiveBackSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.StreamingSettings
@@ -72,6 +73,7 @@ class SettingsPreferencesTest {
             dataSaverMaxSizeMegabytes = 1,
         ),
         embeddedMediaPicker = false,
+        notificationCheckInterval = NotificationCheckInterval.Minutes120,
     )
 
     /** 全項目を既定値から変えた設定 (アカウントごと)。 */
@@ -83,6 +85,7 @@ class SettingsPreferencesTest {
         compressOversizedImages = true,
         stripImageMetadata = true,
         mentionSuggestionAvatars = false,
+        pullNotifications = true,
     )
 
     private fun written(before: DeviceSettings, after: DeviceSettings) =
@@ -139,7 +142,7 @@ class SettingsPreferencesTest {
                 "notification_api", "stream_home", "stream_notifications", "stream_local", "stream_global",
                 "default_visibility", "default_language", "compress_oversized_images", "strip_image_metadata",
                 // ここから下は分けた後に足したもの
-                "mention_suggestion_avatars",
+                "mention_suggestion_avatars", "pull_notifications",
             ),
             account,
         )

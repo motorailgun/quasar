@@ -140,6 +140,16 @@ data class NotificationDto(
     val status: StatusDto? = null,
 )
 
+/**
+ * https://docs.joinmastodon.org/entities/Marker/ (読んだ位置。Mastodon 3.0+)。`last_read_id` は数値で返す実装に備えて
+ * 文字列でも数値でも受ける。
+ */
+@Serializable
+data class MarkerDto(
+    @SerialName("last_read_id") @Serializable(with = StringOrNumberSerializer::class) val lastReadId: String,
+    val version: Int = 0,
+)
+
 /** https://docs.joinmastodon.org/methods/grouped_notifications/#GroupedNotificationsResults */
 @Serializable
 data class GroupedNotificationsResultsDto(

@@ -19,7 +19,10 @@ import es.aria_on_the_planet.quasar.ui.openlink.isOpenLinkShare
 import es.aria_on_the_planet.quasar.ui.openlink.readOpenLinkQuery
 import es.aria_on_the_planet.quasar.ui.shortcut.accountHomeShortcutKey
 import es.aria_on_the_planet.quasar.ui.shortcut.reportAccountShortcutUsed
+import es.aria_on_the_planet.quasar.ui.pullnotification.NotificationOpenRequest
+import es.aria_on_the_planet.quasar.ui.pullnotification.notificationOpenRequest
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
@@ -29,6 +32,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * Custom Tab はこの Activity の上に積まれるので、戻ると閉じて [onNewIntent] に届く)。
  * 他のアプリから「Quasar で開く」(manifest の別名 `OpenLink`) に共有された URL もここで受け、今の画面の上に開く。
  * ホームの画面のアカウントのショートカット (`AccountShortcuts`) もここで受け、そのアカウントに切り替えてホームを開く。
+ * 通知の確認で出した Android の通知のタップ (`PullNotificationPoster`) もここで受け、そのアカウントに切り替えて対象を開く。
  */
 class MainActivity : ComponentActivity() {
     private val container get() = (application as QuasarApplication).container
@@ -44,6 +48,9 @@ class MainActivity : ComponentActivity() {
     private val homeRequests = Channel<AccountKey>(Channel.CONFLATED)
     private val homeRequestFlow = homeRequests.receiveAsFlow()
 
+    /** 通知のタップで開くもの。そのアカウントの画面が受け取ったら `null` に戻す (切り替えの前の画面は受け取らない)。 */
+    private val notificationOpens = MutableStateFlow<NotificationOpenRequest?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -56,7 +63,7 @@ class MainActivity : ComponentActivity() {
                 val accountKeys = remember(accounts) { accounts.accounts.mapTo(HashSet()) { it.key.value } }
                 // 使っているアカウントが変わったら画面を作り直す (タイムラインから。前のアカウントの画面・ViewModel は捨てる)
                 AccountScope(active, accountKeys, accountStores) { account ->
-                    QuasarNavHost(container, account, externalLinkFlow, homeRequestFlow, onExit = ::finish)
+                    QuasarNavHost(container, account, externalLinkFlow, homeRequestFlow, notificationOpens, onExit = ::finish)
                 }
             }
         }
@@ -70,6 +77,10 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent) {
         intent.accountHomeShortcutKey()?.let {
             openAccountHome(it)
+            return
+        }
+        intent.notificationOpenRequest()?.let {
+            openNotification(it)
             return
         }
         if (intent.isOpenLinkShare()) {
@@ -97,5 +108,15 @@ class MainActivity : ComponentActivity() {
         container.accountManager.switchTo(key)
         homeRequests.trySend(key)
         reportAccountShortcutUsed(this, key)
+    }
+
+    /** 通知のタップから: そのアカウントに切り替えて (使っているアカウントなら切り替えずに) 対象を開く。 */
+    private fun openNotification(request: NotificationOpenRequest) {
+        if (container.accountStore.state.value.find(request.key) == null) {
+            Toast.makeText(this, R.string.shortcut_account_logged_out, Toast.LENGTH_SHORT).show()
+            return
+        }
+        container.accountManager.switchTo(request.key)
+        notificationOpens.value = request
     }
 }

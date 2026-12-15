@@ -85,6 +85,12 @@ fun SettingsTopPage(
                     onClick = { onNavigate(Route.SettingsTimelines) },
                 )
                 SettingsNavigationItem(
+                    title = stringResource(R.string.settings_notifications),
+                    summary = stringResource(R.string.settings_notifications_summary),
+                    icon = Symbols.Outlined.Notifications,
+                    onClick = { onNavigate(Route.SettingsNotifications) },
+                )
+                SettingsNavigationItem(
                     title = stringResource(R.string.settings_posting),
                     summary = stringResource(R.string.settings_posting_summary),
                     icon = Symbols.Outlined.Edit,

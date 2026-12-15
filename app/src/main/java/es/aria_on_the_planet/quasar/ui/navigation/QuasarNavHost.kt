@@ -42,6 +42,8 @@ import es.aria_on_the_planet.quasar.domain.model.settings.ColumnLayout
 import androidx.compose.ui.unit.Dp
 import es.aria_on_the_planet.quasar.ui.component.layout.LocalFloatingPanelInset
 import es.aria_on_the_planet.quasar.ui.timeline.visibleColumnCount
+import es.aria_on_the_planet.quasar.ui.pullnotification.NotificationOpenRequest
+import es.aria_on_the_planet.quasar.ui.pullnotification.PullNotificationTarget
 import es.aria_on_the_planet.quasar.ui.component.media.MediaClick
 import es.aria_on_the_planet.quasar.ui.component.post.LocalOwnPostActions
 import es.aria_on_the_planet.quasar.ui.composer.ComposerScreen
@@ -82,6 +84,7 @@ import es.aria_on_the_planet.quasar.ui.reactions.PostReactionsViewModel
 import es.aria_on_the_planet.quasar.ui.settings.AnimationSettingsPage
 import es.aria_on_the_planet.quasar.ui.settings.ConfirmationSettingsPage
 import es.aria_on_the_planet.quasar.ui.settings.DisplaySettingsPage
+import es.aria_on_the_planet.quasar.ui.settings.NotificationSettingsPage
 import es.aria_on_the_planet.quasar.ui.settings.ExperimentalSettingsPage
 import es.aria_on_the_planet.quasar.ui.settings.UnknownMediaSettingsPage
 import es.aria_on_the_planet.quasar.ui.settings.LicenseDetailPage
@@ -94,11 +97,13 @@ import es.aria_on_the_planet.quasar.ui.settings.TimelineSettingsPage
 import es.aria_on_the_planet.quasar.ui.settings.UpdateAccountSettings
 import es.aria_on_the_planet.quasar.ui.settings.PostMenuSettingsPage
 import es.aria_on_the_planet.quasar.ui.timeline.toDrawerAccounts
+import es.aria_on_the_planet.quasar.ui.timeline.ColumnType
 import es.aria_on_the_planet.quasar.ui.timeline.TimelineScreen
 import es.aria_on_the_planet.quasar.ui.timeline.TimelineViewModel
 import es.aria_on_the_planet.quasar.data.account.AccountKey
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 
@@ -120,6 +125,9 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * @param homeRequests ホームの画面のショートカットで開くアカウント (MainActivity が切り替え済み)。[account] のものなら
  *   タイムラインだけに戻してホームのカラムを出す。別のアカウントのもの (切り替えで作り直される前の画面に届いた) は無視する
  *   (作り直した画面はタイムラインのホームから始まる)。
+ * @param notificationOpens Android の通知 (通知の確認) をタップして開くもの (MainActivity が切り替え済み)。[account] のものなら
+ *   タイムラインの上にポスト・プロフィールを開く (通知のカラムならタイムラインに戻してそのカラム)。受け取ったら `null` にする。
+ *   別のアカウントのもの (切り替えで作り直される前の画面に届いた) は残しておき、作り直した画面が受け取る。
  * @param onExit 一番下の画面で「戻る」(Activity を閉じる)。
  */
 @Composable
@@ -128,6 +136,7 @@ fun QuasarNavHost(
     account: AccountUiContext?,
     externalLinks: Flow<String> = emptyFlow(),
     homeRequests: Flow<AccountKey> = emptyFlow(),
+    notificationOpens: MutableStateFlow<NotificationOpenRequest?> = remember { MutableStateFlow(null) },
     onExit: () -> Unit,
 ) {
     val backStack = rememberNavBackStack(if (account == null) Route.Login else Route.Timeline)
@@ -155,14 +164,26 @@ fun QuasarNavHost(
             }
         }
     }
-    // タイムラインにホームのカラムを出させる。タイムラインを作り直す前に届いても受け取れるよう溜めておく
-    val showHome = remember { Channel<Unit>(Channel.CONFLATED) }
-    val showHomeFlow = remember(showHome) { showHome.receiveAsFlow() }
+    // タイムラインにカラム (ショートカットならホーム) を出させる。タイムラインを作り直す前に届いても受け取れるよう溜めておく
+    val showColumn = remember { Channel<ColumnType>(Channel.CONFLATED) }
+    val showColumnFlow = remember(showColumn) { showColumn.receiveAsFlow() }
     LaunchedEffect(homeRequests) {
         homeRequests.collect { key ->
             if (account == null || account.account.key != key) return@collect
             if (backStack.toList() != listOf(Route.Timeline)) backStack.resetTo(Route.Timeline)
-            showHome.trySend(Unit)
+            showColumn.trySend(ColumnType.Home)
+        }
+    }
+    LaunchedEffect(notificationOpens, account) {
+        notificationOpens.collect { request ->
+            if (request == null || account == null || account.account.key != request.key) return@collect
+            if (!notificationOpens.compareAndSet(request, null)) return@collect
+            if (backStack.toList() != listOf(Route.Timeline)) backStack.resetTo(Route.Timeline)
+            when (val target = request.target) {
+                is PullNotificationTarget.Post -> backStack.add(Route.Post(target.statusId))
+                is PullNotificationTarget.Profile -> backStack.add(Route.Profile(target.accountId))
+                PullNotificationTarget.Notifications -> showColumn.trySend(ColumnType.Notifications)
+            }
         }
     }
     // 幅の広い画面では、ポスト・プロフィール等をタイムラインの上に浮かぶパネルで開く (docs/tablet-layout.md)
@@ -230,7 +251,7 @@ fun QuasarNavHost(
                     }
                     entry<Route.Timeline> {
                         WithSession(account) {
-                            TimelineEntry(container, it, showHomeFlow, onAddAccount = { backStack.add(Route.Login) })
+                            TimelineEntry(container, it, showColumnFlow, onAddAccount = { backStack.add(Route.Login) })
                         }
                     }
                     entry<Route.Profile>(metadata = DetailPanelSceneStrategy.panel()) { key -> WithSession(account) { ProfileEntry(container, it, key, navigator) } }
@@ -379,10 +400,12 @@ private inline fun <reified VM : ViewModel> entryViewModel(crossinline create: (
 private fun TimelineEntry(
     container: AppContainer,
     account: AccountUiContext,
-    showHomeRequests: Flow<Unit>,
+    showColumnRequests: Flow<ColumnType>,
     onAddAccount: () -> Unit,
 ) {
-    val viewModel = entryViewModel { TimelineViewModel(account.account, account.account.settings.loaded) }
+    val viewModel = entryViewModel {
+        TimelineViewModel(account.account, account.account.settings.loaded, container.pullNotificationPoster)
+    }
     // ドロワーのアカウントの切り替え (保存している表示用の情報で描く)
     val stored by container.accountStore.state.collectAsStateWithLifecycle()
     val accountManager = container.accountManager
@@ -397,7 +420,7 @@ private fun TimelineEntry(
         viewModel = viewModel,
         drafts = account.draftStore,
         accounts = switcher,
-        showHomeRequests = showHomeRequests,
+        showColumnRequests = showColumnRequests,
     )
 }
 
@@ -700,6 +723,19 @@ private fun EntryProviderScope<NavKey>.settingsEntries(
     entry<Route.SettingsTimelines> {
         WithAccountSettings(account) { settings, updateAccount ->
             TimelineSettingsPage(settings, updateAccount, onBack = navigator::back)
+        }
+    }
+    entry<Route.SettingsNotifications> {
+        WithAccountSettings(account) { settings, updateAccount ->
+            WithDeviceSettings(container) { device ->
+                NotificationSettingsPage(
+                    settings = settings,
+                    update = updateAccount,
+                    interval = device.notificationCheckInterval,
+                    updateInterval = { interval -> update { it.copy(notificationCheckInterval = interval) } },
+                    onBack = navigator::back,
+                )
+            }
         }
     }
     entry<Route.SettingsPostMenu> {

@@ -92,7 +92,7 @@ fun TimelineScreen(
     viewModel: TimelineViewModel,
     drafts: DraftStore,
     accounts: DrawerAccounts? = null,
-    showHomeRequests: Flow<Unit> = emptyFlow(),
+    showColumnRequests: Flow<ColumnType> = emptyFlow(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -141,6 +141,14 @@ fun TimelineScreen(
             viewModel.select(ColumnType.entries[start])
             scope.launch { pagerState.animateScrollToPage(start, animationSpec = pageSpring) }
         }
+    }
+
+    // 通知のカラムが見えている間 (画面が前面にある間)、先頭を表示していれば読んだことにする (Android の通知を消し、
+    // 条件を満たせば Mastodon Web と共有の読んだ位置も送る)
+    val notificationsVisible =
+        ColumnType.Notifications.ordinal - startOf(pagerState.settledPage) in 0 until visibleColumns
+    LaunchedEffect(viewModel, lifecycleOwner, notificationsVisible) {
+        if (notificationsVisible) lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.trackNotificationsRead() }
     }
 
     // スワイプで切り替わったら選択に反映する (ボタンで選んだときは先に select 済み)。1 ⇔ 2 カラムの切り替えでも追従する
@@ -241,11 +249,12 @@ fun TimelineScreen(
         onBackCompleted = { scope.launch { drawerState.close() } },
     )
     // ホームの画面のショートカットで開かれた: ドロワーを閉じてホームのカラムへ (一覧の位置はそのまま)
-    LaunchedEffect(showHomeRequests) {
-        showHomeRequests.collect {
+    LaunchedEffect(showColumnRequests) {
+        showColumnRequests.collect { column ->
             drawerState.snapTo(DrawerValue.Closed)
-            viewModel.select(ColumnType.Home)
-            pagerState.scrollToPage(startOf(ColumnType.Home.ordinal))
+            val start = startOf(column.ordinal)
+            viewModel.select(ColumnType.entries[start])
+            pagerState.scrollToPage(start)
         }
     }
     // 開くのはボタンだけ (左右のスワイプはカラムの切り替え)。開いている間はスワイプでも閉じられる

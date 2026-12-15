@@ -13,6 +13,7 @@ API リファレンス: https://docs.joinmastodon.org/api/ , https://docs.joinma
 | 状態管理 | `androidx.lifecycle` ViewModel + `StateFlow` |
 | 設定 | Preferences DataStore (`androidx.datastore:datastore-preferences`) |
 | キャッシュ | Room 2.8 (KSP。API の結果の JSON を持つ。`data/cache/`) |
+| 裏での定期実行 | WorkManager (`androidx.work:work-runtime-ktx`。通知の確認だけ。`ui/pullnotification/`) |
 | 画面遷移 | Navigation 3 (`androidx.navigation3` + `lifecycle-viewmodel-navigation3`)。Activity は MainActivity 1 つ (他アプリからの共有の受け口 `ShareActivity` だけ別) |
 | 通信 | OkHttp + kotlinx.serialization (薄い自前 API クライアント) |
 | 画像 | Coil 3 (`coil-compose`, `coil-network-okhttp`, `coil-gif`)。APNG は LINE の apng-drawable (`com.linecorp:apng`) |
@@ -50,6 +51,8 @@ es.aria_on_the_planet.quasar
 │   ├── licenses/                   設定の「ライセンス」(LicenseRepository。依存の一覧 = AboutLibraries のプラグインが作る raw の JSON を
 │   │                               parseLibraryDefinitions で読む + BundledComponent = POM の無いもの。本文は assets/licenses/。
 │   │                               llama.cpp・libc++・PLaMo はフレーバー full の FlavorLicenses)
+│   ├── notification/               通知の読んだ位置 (NotificationReadStore = 手元で読んだ位置・サーバの位置・Android の通知に出した位置。
+│   │                               アカウントごとの SharedPreferences / NotificationMarkers = `/api/v1/markers` と新しい通知の取得。DB を開かない)
 │   ├── translation/                オンデバイス翻訳 (PlamoPrompt = PLaMo 3 Translate の PFML3 の組み立て・言語コード /
 │   │                               TranslatableHtml = 本文の HTML と訳させる形の変換・訳文の検査 / PostTranslator =
 │   │                               ポストを訳す + translationOfferFor / TranslationModelFiles = モデルのダウンロード・削除 /
@@ -134,6 +137,10 @@ es.aria_on_the_planet.quasar
     ├── post/                       ポスト詳細 (Screen / ViewModel / ReplyList) / 編集履歴の版 (PostHistoryScreen / ViewModel)
     ├── composer/                   投稿 (ComposerSession / DraftStore / ComposerScreen / QuickPostBar /
     │                               QuickComposerHost / ComposerEntry = バー / 投稿ボタンの状態 / AttachmentUploads / MediaPickerHost)
+    ├── pullnotification/           通知の確認 → Android の通知 (PullNotifications = 判断の純粋関数 / PullNotificationChecker = 確認 1 回分 /
+    │                               PullNotificationWorker = WorkManager / PullNotificationScheduler = 設定に合わせて予定・チャンネルを整える /
+    │                               PullNotificationPoster = 通知の組み立て・チャンネル / NotificationReadTracker = 通知のカラムで読んだ位置 /
+    │                               PullNotificationIntents = タップで開くもの)
     ├── translation/                ポストの訳の状態 (PostTranslationStore。アプリ全体で 1 つ、LocalPostTranslations) / 言語の表示名
     ├── reactions/                  通知のユーザー単位のまとめの中身 (AccountReactionsScreen / ViewModel) /
     │                               ポストをブースト・お気に入りにしたユーザーの一覧 (PostReactionsScreen / ViewModel)
@@ -347,7 +354,8 @@ data class Timeline(val type: TimelineType, val posts: List<Post>)  // タイム
 | 相手からのフォローリクエストの承認 / 拒否 | `POST /api/v1/follow_requests/:account_id/authorize` / `reject` (応答は Relationship) |
 | 自分がフォローしている人のうちのフォロワー | `GET /api/v1/accounts/familiar_followers?id[]=:id` |
 | 通知 (グループ) | `GET /api/v2/notifications` (Mastodon 4.3+、既定) |
-| 通知 (個別) | `GET /api/v1/notifications` (max_id ページング。`NotificationApi.Ungrouped` 時) |
+| 通知 (個別) | `GET /api/v1/notifications` (max_id ページング。`NotificationApi.Ungrouped` 時。通知の確認は設定に関わらずこれを `since_id` で) |
+| 通知の読んだ位置 | `GET /api/v1/markers?timeline[]=notifications` / `POST /api/v1/markers` (form `notifications[last_read_id]`。Mastodon Web と共有。3.0+。`NotificationMarkers`) |
 | ハッシュタグのタイムライン | `GET /api/v1/timelines/tag/:hashtag` (max_id ページング) |
 | ポスト | `GET /api/v1/statuses/:id` (まとめの中身は 1 件ずつ・同時 4 件まで。`StatusRepository.fetchPosts`) |
 | 編集履歴 | `GET /api/v1/statuses/:id/history` (StatusEdit の配列。今の版も含む。`StatusRepository.fetchHistory`。最近 8 件分をプロセス内で覚える = `cachedHistory`) |
@@ -1317,6 +1325,42 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
   ハッシュタグの補完、
   最後に選んだ言語を覚えること (今は下書きごとに設定の既定の言語から)、予約投稿。
 
+## 通知の確認 (Android の通知。`ui/pullnotification/`)
+
+Web Push は無く、WorkManager の定期実行 (アプリ全体で 1 つ、`PullNotificationWorker`) で通知を取りに行き、未読のものを Android の通知に出す。
+設定はアカウントの設定の「通知」(`Route.SettingsNotifications`): オン / オフはアカウントごと (`AccountSettings.pullNotifications`、既定オフ。
+オンにするときに `POST_NOTIFICATIONS` を求め、断られたらオンにしない)、間隔は端末共通 (`DeviceSettings.notificationCheckInterval`: 15 / 30 / 60 / 120 分)。
+
+* **未読 = Mastodon Web と共有の読んだ位置 (`/api/v1/markers` の `notifications`) より新しいもの**。Web が読んだ位置を書くのは、タブが見えていて
+  通知の欄の先頭を表示しているとき (5 分おき + 閉じるとき。`main` の `actions/markers.ts`・`reducers/notification_groups.ts` で確認)。
+  Web で読んでから消えるまで最大 5 分 + 確認の間隔だけ遅れる。
+* 状態はアカウントごとの `NotificationReadStore` (`notification_read_<AccountKey>`。`AppContainer` がキーごとに 1 つ持ち、画面と Worker が共有。
+  ログアウト・起動時に一覧に無いものは消す): Quasar の中で読んだ位置 (`localReadId`)・サーバの位置として最後に知った値 (`serverReadId`)・
+  Android の通知に出した一番新しい通知 (`notifiedId`)・最後に位置を送った時刻。読んだ位置は `localReadId` と `serverReadId` の新しい方。
+* **確認 1 回分** (`PullNotificationChecker`。アプリが前面 = `ProcessLifecycleOwner` が STARTED なら何もしない): marker を読む → 読んだ位置までの
+  Android の通知を消す → 読んだ位置と `notifiedId` より新しい通知を v1 の `since_id` で 40 件まで取り、10 個まで出す。使っていないアカウントの
+  依存 (`AccountContext` = キャッシュの DB) は作らない。オンにした時点の一番新しい通知を `notifiedId` の基準にし (前からある未読はまとめて出さない)、
+  オフにしたら基準を消す (`PullNotificationScheduler`)。失敗はログだけで次の回に任せる。
+* **通知のカラムで読んだ位置** (`NotificationReadTracker`、`TimelineViewModel.trackNotificationsRead`。カラムが見えていて画面が前面の間だけ):
+  Web と同じく一覧の先頭を表示しているときの一番新しい通知までを読んだことにし、手元の値を進めてその位置までの Android の通知を消す。サーバに送るのは、
+  カラムを開いたとき (開いている間に先頭に来たときも) に 1 回だけ、まず marker を読んでそれより進んでいて、前に送ってから 5 分以上のとき
+  (`shouldSendMarker`)。Worker は手元の値も見るので、送る前に裏に回っても Quasar で見た通知は出ない。
+* **見た目** (`PullNotificationPoster`。X のアプリの記憶から。細部は今後詰める): 大きいアイコンはした人のアイコン (丸く切る)、補足 (subText) は自分の
+  `@user@host`。メンションは題名が名前・本文がポスト、それ以外は題名が通知のカラムと同じ文 (`notification_*`)・本文が対象のポストの抜粋 (CW があれば
+  警告文)。同じポストへのお気に入り・ブーストとフォローは 1 つにまとめ (`groupForSystem`)、後の確認で来た分も同じ通知に足す (した人の ID を通知の
+  extras に持つ)。アカウントごとに通知のグループ + まとめの通知 (InboxStyle)。小さいアイコンは `ic_notification` (ランチャーの単色アイコンの余白を除いたもの)。
+  * まとめの通知の中身は手元で求める (`notify` / `cancel` の直後は `activeNotifications` にまだ反映されていないことがある)。
+* **チャンネル**: アカウントごとの `NotificationChannelGroup` (ID `pull:<AccountKey>`、名前 `@user@host`) に種類ごと (`PullNotificationKind`: メンション /
+  引用 / ブースト / お気に入り / フォロー / フォローリクエスト / 投稿 / アンケート / 編集 / その他) のチャンネル。確認をオンにしているアカウントの分だけ作り、
+  オフ・ログアウトしたら消す (中の通知も消える。同じ ID で作り直すとユーザーが変えた設定は戻る)。重要度はメンションだけ高 (画面の上に出す)、編集・その他は低。
+* **タップ**: `ActionOpenNotification` の intent で MainActivity へ。そのアカウントに切り替え、`[Timeline, Post / Profile]` にする (複数人のフォロー・まとめの通知は
+  通知のカラム)。要求は MainActivity の `MutableStateFlow` に置き、そのアカウントの `QuasarNavHost` が受け取ったら `null` にする (切り替えで作り直される前の
+  画面は受け取らない)。
+* 確かめ方 (エミュレーター): WorkManager は定期の作業を予定より前には動かさないので、`adb root` → `settings put global auto_time 0` → `date @<31 分後>` →
+  `adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler <pkg> <job id>` (job id は `dumpsys jobscheduler` の `#PullNotificationWorker` の行)。
+  出た通知は `dumpsys notification --noredact` の `tag=pull:...`。終わったら `auto_time 1` に戻す。
+* 未実装: 通知のアクション (返信・お気に入り等のボタン)、X の見た目の細部の確認、Web Push。
+
 ## オンデバイス翻訳 (実験的機能。`:llama` + `data/translation/`)
 
 PLaMo 3 Translate 0.8B (GGUF Q4_0) を llama.cpp で端末内で動かす。フレーバー `full` だけ (v1.4 から配布)
@@ -1467,8 +1511,9 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
     予測型「戻る」の動き (`PredictiveBackSettings`: 引いたときの最大のずれ・
     log の曲がり具合・遷移の長さ。保存・読み込みはできるが設定画面には出しておらず、今は既定値のみ。上級者向けの設定で出す想定)・
     種類の分からないメディア (`UnknownMediaSettings`: 投稿元のサーバーから直接読むか・大きさの上限 (従量制でない / 従量制 / データセーバー中)。実験的機能)・
-    埋め込みのメディアのピッカーを使うか (`embeddedMediaPicker`、既定オン (使える端末だけ効く)。実験的機能)。
-  * アカウントごと: 通知の取得 API・カラムごとの自動更新 (`StreamingSettings`)・新しい投稿の公開範囲 (`defaultVisibility`、`null` =
+    埋め込みのメディアのピッカーを使うか (`embeddedMediaPicker`、既定オン (使える端末だけ効く)。実験的機能)・
+    通知を確認する間隔 (`notificationCheckInterval`)。
+  * アカウントごと: 通知の取得 API・カラムごとの自動更新 (`StreamingSettings`)・通知の確認 (`pullNotifications`。下記「通知の確認」)・新しい投稿の公開範囲 (`defaultVisibility`、`null` =
     アカウントの既定 `source.privacy`。ダイレクトは選べない)・新しい投稿の言語 (`defaultLanguage`、`null` = Auto)・大きな画像の圧縮・
     画像のメタデータの削除・メンションの候補のアイコン (`mentionSuggestionAvatars`)。
 * 保存は `SettingsStore<S>` (`data/settings/`、Preferences DataStore)。端末共通は `AppContainer.deviceSettings` (`settings` のファイル)、
@@ -1529,7 +1574,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
 * **設定画面** (`Route.Settings` ほか、`Navigator.openSettings()`。入口はタイムラインのドロワー): AOSP
   (Android 17) の設定画面の形。ページ (`Route.Settings` / `SettingsDisplay` / `SettingsAnimation` / `SettingsTimelines` / `SettingsPostMenu` /
   `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、埋め込みピッカーを利用する (スイッチ。使えない端末ではグレーアウト)、タイムラインのタブの位置 (`timelineNavigation`)・投稿ボタンとバー (`composerEntry`)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
-  トップは「アカウントの設定 (@acct@host)」(Timelines = 自動更新・通知 API / Posting = 公開範囲・言語・画像の扱い・メンションの候補のアイコン。使っているアカウントの設定を
+  トップは「アカウントの設定 (@acct@host)」(Timelines = 自動更新・通知 API / Notifications = 通知の確認 (間隔は端末共通だがここで変える) / Posting = 公開範囲・言語・画像の扱い・メンションの候補のアイコン。使っているアカウントの設定を
   読み書きする。末尾にログインし直す・ログアウト。ログアウト中は出さない) と「アプリの設定」(Display / Post menu / Confirmations / 実験的機能。端末共通) に分け、
   その下にライセンス。ページの中身はエントリの中で読む (`WithDeviceSettings` / `WithAccountSettings`)。
   変更は `SettingsStore.launchUpdate` (ストアのスコープで書くので画面を閉じても止まらない)。
@@ -1862,7 +1907,7 @@ Android 17 の端末で targetSdk 37 のアプリにだけ効く変更のうち�
   ([docs/media-viewer.md](docs/media-viewer.md) の「未実装」)。audio はまだ実機で確認していない。
 * **設定**: サーバ側の既定の公開範囲 (`update_credentials`) との同期は無い。
   v2 通知は Mastodon 4.3+ 前提で、互換サーバ (Pleroma / GoToSocial 等) やバージョン判定はまだ無い。
-* **自動更新**: 通知の gap は無い (1 ページ埋まったら読み直し)、背面での受信 (Web Push) 無し、
+* **自動更新**: 通知の gap は無い (1 ページ埋まったら読み直し)、背面での受信 (Web Push) 無し (代わりに定期的な確認。上記「通知の確認」)、
   通知の削除イベント未対応。
 * **プロフィール**: 返信のタブ、プロフィール編集のスイッチ類 (鍵・bot 等)・画像の削除と切り抜き、一覧の行ごとのフォローボタン、フォロー失敗時の UI 通知。
 * **通知**: ユーザー単位のまとめに時間の窓が無い (同じユーザーなら古いリアクションも同じ行に入る)。

@@ -1616,6 +1616,10 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
 ## テーマ / 色
 
 * `QuasarTheme` は dynamic color + `MaterialExpressiveTheme`。
+* **色はできる限り Material 3 に合わせる**。M3 の部品は既定の色のまま使い、`colors = ...` を渡さない (既定と同じ値を書き直すだけでも
+  渡さない)。見た目が浮いて見えるときは、まず M3 の仕様 (material3 の `tokens/*Tokens`) を確かめる。仕様どおりならそのままにする
+  (例: メニューの選択中の項目 `SelectableDropdownMenuItem` は tertiaryContainer で、アプリの他の選択の表示 (primary) と色味が違うが仕様どおり)。
+  色を指定するのは、M3 の部品に無い意味 (下記の extendedColors・投稿欄のオン / オフ `ComposerIconColors`) や M3 に部品が無い所だけ。
 * ライト / ダークは設定 (Display →「テーマ」、`DisplaySettings.themeMode`: `System` (既定) / `Light` / `Dark`)。`QuasarTheme` の引数ではなく、
   `syncThemeMode` (`data/settings/ThemeModeSync.kt`、`AppContainer` が起動時から設定を見る) が `UiModeManager.setApplicationNightMode` で
   アプリの night mode として OS に渡す。Configuration の uiMode ごと変わるので、`isSystemInDarkTheme`・`values-night` のテーマ

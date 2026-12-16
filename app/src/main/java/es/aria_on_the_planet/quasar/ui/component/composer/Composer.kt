@@ -56,6 +56,8 @@ import es.aria_on_the_planet.quasar.domain.model.characterCount
  *
  * @param account 投稿するアカウント。取得前は `null` (アイコンはプレースホルダ)。
  * @param onAttachMedia メディア追加ボタン (端末のメディアを選ぶ画面を開く)。
+ * @param mediaPickerOpen 埋め込みのメディアのピッカー (キーボードの代わりに下端に出るパネル) を開いているか。開いている間は
+ *   メディア追加ボタンをオンの色にし、押すと本文欄に戻ってキーボードを出す (キーボードが出たらパネルは閉じる)。
  * @param onRemoveAttachment 添付の ✕ (アップロードを止めて外す)。
  * @param onRetryAttachment 通信エラーで失敗した添付のタップ。
  * @param onAttachmentDescriptionChange 代替テキストのダイアログで保存したとき。
@@ -82,6 +84,7 @@ fun Composer(
     visibilityEditable: Boolean = true,
     autoFocus: Boolean = false,
     onAttachMedia: () -> Unit = {},
+    mediaPickerOpen: Boolean = false,
     onRemoveAttachment: (DraftAttachment) -> Unit,
     onRetryAttachment: (DraftAttachment) -> Unit = {},
     onAttachmentDescriptionChange: (DraftAttachment, String) -> Unit = { attachment, description ->
@@ -127,6 +130,8 @@ fun Composer(
     val canAddMedia = poll == null && attachments.size < limits.maxMediaAttachments && attachments.none { it.isVideoLike }
     val videoWithOthers = attachments.size > 1 && attachments.any { it.isVideoLike }
     val keyboard = LocalSoftwareKeyboardController.current
+    // Embedded のパネルに触った後の 1 回目のタップでもキーボードを出す
+    val refocusKeyboard = showKeyboardOnTapAfterWindowRefocus(mediaPickerOpen)
 
     Column(modifier) {
         Column(
@@ -147,7 +152,8 @@ fun Composer(
                         outputTransformation = highlight,
                         modifier = Modifier
                             .focusRequester(contentWarningFocusRequester)
-                            .onFocusChanged { if (it.hasFocus) activeField = state.contentWarning },
+                            .onFocusChanged { if (it.hasFocus) activeField = state.contentWarning }
+                            .then(refocusKeyboard),
                     )
                     // メニューの候補は打っている `@` の位置に付けて開く
                     Box {
@@ -161,6 +167,7 @@ fun Composer(
                             modifier = Modifier
                                 .focusRequester(focusRequester)
                                 .onFocusChanged { if (it.isFocused) activeField = state.text }
+                                .then(refocusKeyboard)
                                 .padding(top = TextTopPadding),
                             onTextLayout = { textLayout = it },
                         )
@@ -237,8 +244,15 @@ fun Composer(
             )
             // メディアと投票は同時に付けられない (使えない方は無効の色)
             AttachMediaButton(
-                onClick = onAttachMedia,
-                active = attachments.isNotEmpty(),
+                onClick = {
+                    if (mediaPickerOpen) {
+                        focusRequester.requestFocus()
+                        keyboard?.show()
+                    } else {
+                        onAttachMedia()
+                    }
+                },
+                active = attachments.isNotEmpty() || mediaPickerOpen,
                 enabled = enabled && canAddMedia,
             )
             PollButton(

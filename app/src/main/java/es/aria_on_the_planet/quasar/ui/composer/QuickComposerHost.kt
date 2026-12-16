@@ -1,6 +1,7 @@
 package es.aria_on_the_planet.quasar.ui.composer
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -106,8 +107,12 @@ fun QuickComposerHost(
     // 下端に置くもの (システムのナビゲーションバーの分を含む) の高さ。無ければ 0
     var bottomBarHeight by remember { mutableStateOf(0.dp) }
     val systemBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    // バーを乗せる下端: キーボードと、下端に置くもの (無ければシステムのナビゲーションバー) の高い方
-    val bottomInsets = WindowInsets.ime.union(
+    // 埋め込みのメディアのピッカー (キーボードの代わりに下端に出るパネル)。バーはキーボードと同じくその上に乗る
+    val mediaPicker = if (session != null) rememberMediaPicker(session, snackbarHostState) else null
+    // 下端のキーボード (またはパネル)
+    val ime = WindowInsets.ime.union(mediaPicker?.panelInsets ?: WindowInsets(0))
+    // バーを乗せる下端: キーボード (パネル) と、下端に置くもの (無ければシステムのナビゲーションバー) の高い方
+    val bottomInsets = ime.union(
         if (bottomBar != null) WindowInsets(bottom = bottomBarHeight) else WindowInsets.navigationBars,
     )
     val density = LocalDensity.current
@@ -117,7 +122,6 @@ fun QuickComposerHost(
         MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "bottomBarHidden",
     )
-    val ime = WindowInsets.ime
     // 引っ込めたときにバー (と覆い) を下げる量 (px): 乗せる下端が「キーボードとナビゲーションバーの高い方」から
     // 「キーボードとシステムのナビゲーションバーの高い方」に変わる分
     val barShift: Density.() -> Float = {
@@ -211,7 +215,7 @@ fun QuickComposerHost(
                 .padding(horizontal = BarMargin, vertical = BarMargin),
         ) {
             SnackbarHost(snackbarHostState)
-            if (session != null) {
+            if (session != null && mediaPicker != null) {
                 ComposerEntryArea(
                     state = entryState,
                     modifier = Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } },
@@ -220,7 +224,7 @@ fun QuickComposerHost(
                         session = session,
                         hazeState = hazeState,
                         onExpand = { expanded = true },
-                        snackbarHostState = snackbarHostState,
+                        mediaPicker = mediaPicker,
                         barState = barState,
                         onMediaClick = onMediaClick,
                         mentionSearch = mentionSearch ?: session::searchMentions,
@@ -239,6 +243,7 @@ fun QuickComposerHost(
             session?.let {
                 ComposerScreen(
                     session = it,
+                    active = transition.targetState == EnterExitState.Visible,
                     onClose = { expanded = false },
                     onFinish = {
                         expanded = false
@@ -249,6 +254,9 @@ fun QuickComposerHost(
                 )
             }
         }
+        // 埋め込みのメディアのピッカー。キーボードと同じく画面の下端に全幅で出る (下端に置くもの・バーの下の覆いより上)
+        // フル画面を開いたらバーのパネルはすぐ閉じる (ピッカーはウィンドウより上に描かれ、フル画面に重なってしまう)
+        mediaPicker?.let { MediaPickerPanelSlot(it, enabled = !expanded) }
     }
 }
 

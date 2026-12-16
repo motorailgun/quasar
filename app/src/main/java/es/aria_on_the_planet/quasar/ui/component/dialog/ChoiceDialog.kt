@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import es.aria_on_the_planet.quasar.R
+import es.aria_on_the_planet.quasar.ui.theme.DisabledContentAlpha
 
 /**
  * 選択肢から 1 つ選ぶラジオボタンのダイアログ (AOSP の設定の「Screen timeout」の形)。選んだ時点で [onSelect]
@@ -29,6 +30,7 @@ import es.aria_on_the_planet.quasar.R
  * @param groups 選択肢のまとまり。まとまりの間に区切り線を引く。
  * @param label 選択肢の表示名。
  * @param description 選択肢の補足。
+ * @param enabled 選べるか。選べないものはグレーアウトして押せない (この端末で使えない選択肢等。理由は [description] に書く)。
  */
 @Composable
 fun <T> ChoiceDialog(
@@ -39,6 +41,7 @@ fun <T> ChoiceDialog(
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
     description: (@Composable (T) -> String?)? = null,
+    enabled: (T) -> Boolean = { true },
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -52,6 +55,7 @@ fun <T> ChoiceDialog(
                             label = label(option),
                             description = description?.invoke(option),
                             selected = option == selected,
+                            enabled = enabled(option),
                             onClick = { onSelect(option) },
                         )
                     }
@@ -65,22 +69,28 @@ fun <T> ChoiceDialog(
 }
 
 @Composable
-private fun ChoiceRow(label: String, description: String?, selected: Boolean, onClick: () -> Unit) {
+private fun ChoiceRow(label: String, description: String?, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    // 選べない選択肢の文字は無効の色 (RadioButton は enabled = false で M3 の無効の色になる)
+    val contentAlpha = if (enabled) 1f else DisabledContentAlpha
     Row(
         Modifier
             .fillMaxWidth()
-            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .selectable(selected = selected, enabled = enabled, onClick = onClick, role = Role.RadioButton)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null)
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
         Column(Modifier.padding(start = 16.dp)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
+            )
             if (description != null) {
                 Text(
                     description,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
                 )
             }
         }

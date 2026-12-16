@@ -25,6 +25,7 @@ import es.aria_on_the_planet.quasar.ui.component.dialog.ChoiceDialog
  *
  * @param label 選択肢の表示名。
  * @param description 選択肢の補足 (ダイアログの中だけ)。
+ * @param optionEnabled 選択肢を選べるか (選べないものはダイアログでグレーアウト)。
  * @param icon 左のアイコン (実験的機能のページ等、アイコンを並べるページで)。
  */
 @Composable
@@ -37,6 +38,7 @@ fun <T> SettingsChoiceItem(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     description: (@Composable (T) -> String?)? = null,
+    optionEnabled: (T) -> Boolean = { true },
     icon: ImageVector? = null,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
@@ -55,6 +57,7 @@ fun <T> SettingsChoiceItem(
             selected = selected,
             label = label,
             description = description,
+            enabled = optionEnabled,
             onSelect = {
                 open = false
                 onSelect(it)

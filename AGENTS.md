@@ -1082,9 +1082,10 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
   * バーの下 (余白・ナビゲーションバー) と左右の余白は一覧が透けて見えるが、タップ・スクロールを受けて捨てる
     (`QuickComposerHost` の `blockPointerInput`。指が少しずれただけで後ろのポストが開くのを防ぐ)。バーより上は覆わない。
   * 「戻る」でキーボードだけ閉じられたらフォーカスも外して縮める (`WindowInsets.isImeVisible` が出ていた → 消えたとき)。
-    公開範囲のメニュー・絵文字 / メディアのピッカー・OS 標準のピッカーは別ウィンドウ (別画面) に移ってキーボードが閉じるので、
-    閉じてから少し待って、まだこの画面のウィンドウにフォーカスがある (`LocalWindowInfo.isWindowFocused`) ときだけ縮める。キーボードが出ていないときの「戻る」もフォーカスを外すだけ。バーからの投稿の結果・エラーはタイムラインのスナックバー。
-  * メディアのピッカー (`rememberMediaPicker`、埋め込み / OS 標準) と絵文字の挿入 (`TextFieldState.insertEmoji`) はフル画面と共通。
+    公開範囲のメニュー・絵文字 / メディア (In-app) のピッカー・OS 標準のピッカーは別ウィンドウ (別画面) に移ってキーボードが閉じるので、
+    閉じてから少し待って、まだこの画面のウィンドウにフォーカスがある (`LocalWindowInfo.isWindowFocused`) ときだけ縮める。
+    Embedded のメディアのピッカー (キーボードと入れ替わりに下端に出るパネル) を開いている間も縮めない。キーボードが出ていないときの「戻る」もフォーカスを外すだけ。バーからの投稿の結果・エラーはタイムラインのスナックバー。
+  * メディアのピッカー (`rememberMediaPicker`、In-app / Embedded / Legacy。Embedded のパネルは `QuickComposerHost` が下端に置く) と絵文字の挿入 (`TextFieldState.insertEmoji`) はフル画面と共通。
 * 画面 (フル): 下記は `ComposerScreen` の説明。
   X の投稿画面 (`x_posting.jpg`) を参考に、トップバー (× / Post)・アイコン + 本文・下端のツールバー
   (左端に残り文字数、右寄せで公開範囲 / 絵文字 / メディア / 投票 / CW)。
@@ -1170,31 +1171,82 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     上に入って画面の外になる)。補完の帯と同じく検索語をキーにすれば直るが、語を変えるたびに先頭へ戻る挙動になるので見送った。
 * **メディアの添付**:
   * 選ぶのは Photo Picker。**権限は宣言しない** (`READ_MEDIA_*` は使わない)。返る `content://` は一時的な許可なので、選んだらすぐ送る。
-    使える端末では埋め込み版、それ以外は OS 標準版。埋め込み版は実験的機能 (設定の「実験的機能」→「埋め込みピッカーを利用する」、
-    `DeviceSettings.embeddedMediaPicker`、既定オン。`QuasarAppContent` が `LocalEmbeddedMediaPicker` で渡す)。端末が対応しているかは
-    保存せず使うとき (と設定画面) に `isEmbeddedPhotoPickerAvailable()` で調べる (後から SDK 拡張が上がった端末も追従する)。入口は `rememberMediaPicker(session, snackbarHostState)` (`MediaPickerHost.kt`)。
-    * 埋め込み版 (`MediaPickerSheet`、`androidx.photopicker:photopicker-compose`。**alpha**): 設定でオンにしていて、Android 14 + SDK 拡張 15 以上
-      (`isEmbeddedPhotoPickerAvailable()`。使えない端末では設定のスイッチをグレーアウトし、オンでも OS 標準版) のとき使う。`ModalBottomSheet` に載せ、最初は半分の高さ (ピッカーは簡易表示)、
-      引き上げると全体表示 (タブ・Done バー付き) に切り替える (`isExpanded` をシートの状態に合わせる)。
-      選択はその場で反映 (選ぶ → `addMedia`、外す → `removeMedia`。URI は `DraftAttachment.previewUri` で対応付け)。
-      添付済みのものは `initialMediaSelection` で選択済みとして出す。Done (`onSelectionComplete`) で閉じる。
-      半分の高さでは Done バーが画面外なので、閉じるのは下へのスワイプか外側のタップ (選択は反映済みなので問題ない)。
-      セッションのエラー (`onSessionError`) はシートを閉じてスナックバー「Failed to open media picker. Try using default picker」で知らせ、
+    ピッカーの種類は実験的機能 (設定の「実験的機能」→「メディアピッカーの種類」、`DeviceSettings.mediaPickerType`: `MediaPickerType.Legacy` /
+    `InApp` (既定) / `Embedded`。`QuasarAppContent` が `LocalMediaPickerType` で渡す)。以前の「埋め込みピッカーを利用する」(boolean の
+    `embedded_media_picker`) をオフにしていたら Legacy として読む (`SettingsPreferences.kt`、書き戻さない)。端末が対応しているかは保存せず
+    使うとき (と設定画面) に調べ (`MediaPickerAvailability.kt`: In-app は SDK 拡張 15 以上 = `isEmbeddedPhotoPickerAvailable()`、Embedded は
+    23 以上 = `isCollapsedScrollingPhotoPickerAvailable()`。`@ChecksSdkIntAtLeast(extension = ...)` で lint に伝え、呼ぶ所は `SDK_INT >= 34` も
+    書く)、使えない種類は近い方に落とす (`MediaPickerType.effective()`: Embedded → In-app → Legacy)。設定のダイアログでは使えない種類を
+    グレーアウト (`SettingsChoiceItem(optionEnabled)` / `ChoiceDialog(enabled)`)。入口は `rememberMediaPicker(session, snackbarHostState)`
+    (`MediaPickerHost.kt`) が返す `MediaPicker` (`open()`)。
+    * 埋め込みの 2 種類 (In-app / Embedded) 共通: `androidx.photopicker:photopicker-embedded-compose` (**alpha**。alpha02 までは
+      `photopicker-compose` という名前だった)。選択はその場で反映 (選ぶ → `addMedia`、外す → `removeMedia`。URI は
+      `DraftAttachment.previewUri` で対応付け)。添付済みのものは `initialMediaSelection` で選択済みとして出す。
+      セッションのエラー (`onError`) は閉じてスナックバー「Failed to open media picker. Try using default picker」で知らせ、
       「設定を開く」で `Route.SettingsExperimental` へ (`LocalOpenMediaPickerSettings`。`QuasarNavHost` が提供。共有・ギャラリーでは無いので
-      ボタンを出さない)。代わりに OS 標準版を開くことはしない。alpha の API 変更はこのファイルで吸収する。
-      見た目はピッカー側 (別プロセス) が描くので、アプリから変えられるのはアクセントカラーとダーク / ライトのみ。
+      ボタンを出さない)。代わりに OS 標準版を開くことはしない。alpha の API 変更は `MediaPickerSheet.kt` / `MediaPickerPanel.kt` で吸収する。
+      見た目はピッカー側 (別プロセス) が描く。
+      * ピッカーに渡せるもの (`EmbeddedPhotoPickerFeatureInfo`、API 37.2 の SDK と AOSP `android17-qpr2-release` で確認): 種類・枚数・
+        選択済み・選んだ順・ダーク / ライト・アクセントカラー (拡張 15)、全体表示で開く (21)、サイズ・解像度・動画の長さの絞り込み (22)、
+        **簡易表示のままスクロール `setCollapsedModeScrollingEnabled` / 全体表示で Done の行を出さない
+        `EmbeddedPhotoPickerUiCustomizationParams.setSelectionBarVisibleInExpandedMode(false)` / 開くタブ `setLaunchTab` (23)**。開いた後は
+        `isExpanded`・大きさ・表示中か・選択の取り消しだけ。**タブ (Photos / Collections) を出さない設定は無い** (全体表示 = `isExpanded` で
+        必ず出る)。簡易表示では Done の行もタブも出ない。
+      * ピッカー (MediaProvider の photopicker、`PhotoGrid.kt` / `MediaGrid.kt` / `extensions/Modifier.kt`) は、既定では**簡易表示のグリッドの
+        スクロールを切り**、縦に touch slop を超えたスワイプを `SurfaceControlViewHost.transferTouchGestureToHost()` でホストのウィンドウに
+        渡す (下からのシートを引き上げる前提。渡されたスワイプはホストのその位置に `Press` から届く)。全体表示でもグリッドが先頭のときの
+        下向き・タブの行の縦のスワイプは渡してくる。`setCollapsedModeScrollingEnabled(true)` (拡張 23、ピッカー側の
+        `EMBEDDED_PICKER_V2_ENABLED` も要る) なら簡易表示でもピッカーの中でスクロールし、渡してこない。
       * **アクセントカラーは渡さない**。渡さなければピッカーは OS の dynamic color で描き、Quasar と同じ配色になる (エミュレーターの
         既定のテーマのライト / ダークで、選択中のタブ・Done・チェックが primary と同じ色であることを確認。面の色味も Quasar に近い)。
         渡すと: ピッカーはアクセントの上の文字色を輝度で決める (0.6 以上で黒、未満で白。AOSP の `AccentColorHelper`) ので、ダークの
         primary (トーン 80) に白文字が載って読みにくい。受け付けるのは輝度 0.05 以上 0.9 未満で、**範囲外を渡すとピッカーのプロセスで
-        `IllegalArgumentException` になってセッションが開かず、`onSessionError` も呼ばれない** (空のシートが残る。`setAccentColor` 自身は
+        `IllegalArgumentException` になってセッションが開かず、`onError` も呼ばれない** (空の面が残る。`setAccentColor` 自身は
         検査しない)。dynamic color のモノクロのテーマでは primary が白・黒に寄るので起きる (エミュレーターのモノクロ・ダークで `#F9F9F9`)。
         API は 1 色 (ライト / ダーク共通のブランドカラー) を想定しており、テーマごとに変わる primary を渡すのは合っていない。
-      * `setThemeNightMode` は明示する (アプリのテーマの設定に合わせる。渡さないとダークのシートにライトの面が出た)。
+      * `setThemeNightMode` は明示する (アプリのテーマの設定に合わせる。渡さないとダークの面にライトのピッカーが出た)。
       * タブ (Photos / Collections) が右に寄るのはピッカー側のレイアウト。シートを外して置いても同じだった (シートや絵文字
         ピッカーとは無関係)。AOSP main の `NavigationBar.kt` は左右対称なので、端末に入っている Photo Picker の版の問題と
         思われる。アプリからは直せない。
-    * OS 標準版 (`PickMultipleVisualMedia` / 残り 1 枚なら `PickVisualMedia`): 埋め込み版をオフにしたとき・使えない端末。開き方 (高さ) は
+    * In-app (`MediaPickerSheet`、`rememberMediaPicker` が描く): `ModalBottomSheet` (別ウィンドウ) に載せ、最初は半分の高さ (ピッカーは簡易表示)、
+      引き上げると全体表示 (タブ・Done バー付き) に切り替える (`isExpanded` をシートの状態に合わせる)。簡易表示でのグリッドの縦のスワイプは
+      ピッカーがシートに渡し、シートが広がる (グリッドのスクロールは全体表示になってから)。Done (`onSelectionComplete`) で閉じる。
+      半分の高さでは Done バーが画面外なので、閉じるのは下へのスワイプか外側のタップ (選択は反映済みなので問題ない)。
+    * Embedded (`MediaPickerPanel`): **キーボードの代わりに画面の下端に出るパネル**で、投稿欄 (バー・フル画面のツールバー) はキーボードと同じく
+      その上に乗り、選びながら見える。`setCollapsedModeScrollingEnabled(true)` で簡易表示のままスクロールさせる (なので拡張 23 以上)。
+      パネルは投稿欄の画面いっぱいに、投稿欄より後に `MediaPickerPanelSlot` で置く (クイック投稿バーは `QuickComposerHost`、フル画面は `ComposerScreen`)。
+      投稿欄は `MediaPicker.panelInsets` (下端から見えている高さ) を `WindowInsets.ime` と `union` して避ける。
+      * 高さは最後に出たキーボードの高さ (`LastKeyboardHeight`、プロセスの間だけ。まだ分からなければ画面の 40%、240dp〜60%)。
+        キーボードと入れ替わる: 開くとキーボードを閉じ、パネルはその裏にすぐ出る (キーボードが出ていなければ下から伸ばす)。開いている間に
+        キーボードが出たら (本文欄のタップ・メディアのボタンをもう一度押す)、出し終えたところで (`imeAnimationTarget` と今の値が揃ったら) 閉じる。
+        出し始めに閉じると投稿欄が一度下がる。本文欄のフォーカスは開いている間も残す (バーの「キーボードが閉じたら縮める」もパネルの間は効かせない)。
+      * 上端の持ち手 (自前の Compose) を引き上げる (またはタップ) と全体表示 (タブ・Done バー付き。`isExpanded`) で画面を覆い、後ろに覆い
+        (押すと戻す)。持ち手を引き下げると簡易表示 → 閉じる。「戻る」・Done (`onSelectionComplete`) でも閉じる。動きは `MediaPickerPanelState`
+        の `DraggableState` の排他の中。ピッカーが渡してくるスワイプ (全体表示でグリッドが先頭のときの下向き) は受けない。
+      * 開いている間に投稿欄の ✕ で外したものはピッカーでも `deselectUris` で外す (前に添付にあって今は無いものだけ。選んでから添付に入るまでは
+        裏の読み込みで少しかかるので)。
+      * **ピッカーは SurfaceView** (`setZOrderOnTop(true)`。中身は別プロセスが `SurfaceControlViewHost` で描く): ウィンドウより上に描かれ、
+        Compose の部品は上に重ねられない・`clip` (角丸・`AnimatedVisibility` の縮み) も透明度も効かない。位置 (`graphicsLayer` の
+        translation) には付いてくる。なので**大きさは毎フレーム変えず位置だけを動かす** (大きさが変わるたびに `notifyResized` でピッカーの
+        プロセスが描き直す。全体表示へは引き上げ始めに 1 回だけ大きさを変える)。投稿欄ごと閉じる (フル画面の × / 投稿・編集の閉じる
+        アニメーションの始まり = `ComposerScreen(active = false)`) ・バーの上にフル画面を開くときは、その場でピッカーを外す
+        (`MediaPickerPanelSlot(enabled = false)`)。外さないと、閉じていく画面の上 (縮む方向の反対側) にピッカーだけが残って見えた。
+      * **ピッカーに触ると入力のフォーカスがピッカー側に移る** (`dumpsys input` の FocusedWindows・`dumpsys window` の
+        `mImeInputTarget` が `Embedded{...}`)。Compose の本文欄のフォーカスは外れず、アプリの側に触れば戻る (本文欄のタップでキーボードも
+        出る)。フォーカスがピッカーにある間の「戻る」もパネルが受けて閉じ、外したらフォーカスはアプリに戻る (API 37 のエミュレーターで確認)。
+        ハードウェアキーボードの入力はその間ピッカーへ行く。**フォーカスがピッカーにある間の本文欄の 1 回目のタップではキーボードが出ない**
+        (タップの時点ではまだこちらのウィンドウにフォーカスが無く、キーボードの要求が無視される。2 回目で出る) ので、パネルを開いている間は
+        `showKeyboardOnTapAfterWindowRefocus` (`KeyboardOnTap.kt`) がウィンドウのフォーカスが戻るのを待って出し直す (バーの本文欄・
+        フル画面の本文欄 / CW 欄)。
+      * 確認: AVD `android17_1` (`system-images;android-37.1;google_apis_ps16k;x86_64`、SDK 拡張 23) で、簡易表示のまま慣性スクロール
+        (200px のフリック 3 回で 47 枚の末尾まで) し、パネルは広がらないこと・選択・キーボードとの入れ替わり・全体表示・「戻る」・フル画面を確認。
+        ギャラリーの quick-post-bar に `--es media_picker_type Embedded` で種類を上書きできる (ログインしていない AVD でも試せる)。
+        In-app のシートの簡易表示での縦のスワイプは、端末のピッカーの版で動きが違う (どちらもアプリのコードは同じ):
+        * `android17_1` (拡張 23): ピッカーがスワイプをシートに渡し、シートが全体表示まで広がる (200px を 100〜1500ms で確認)。グリッドの
+          スクロールは全体表示になってから (慣性あり)。adb の 40〜60ms のごく速いはじきだけは、シートが広がらずグリッドが指の分だけ動いた。
+        * `pixel_11` (拡張 22): シートは広がらず、シートの中でグリッドがスクロールする (40ms のはじきで慣性あり)。同じ端末の Embedded の
+          パネル (当時は `setCollapsedModeScrollingEnabled` 無し) ではスワイプがホストに渡されてスクロールしなかったのに対し、理由は分かっていない。
+    * Legacy = OS 標準版 (`PickMultipleVisualMedia` / 残り 1 枚なら `PickVisualMedia`): 選んだとき・埋め込みが使えない端末。開き方 (高さ) は
       OS が決めるので調整できない。既に画像があれば画像だけを選ばせる。
   * 段取りは `AttachmentUploads` (`ui/composer/`、テストは `AttachmentUploadsTest`): 追加 → 送る前の検査 (`checkUpload`:
     `supported_mime_types`・`image_size_limit` / `video_size_limit`) → 送信中 (進み具合) → 変換待ち (`Processing`) → 完了 / 失敗。
@@ -1511,7 +1563,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
     予測型「戻る」の動き (`PredictiveBackSettings`: 引いたときの最大のずれ・
     log の曲がり具合・遷移の長さ。保存・読み込みはできるが設定画面には出しておらず、今は既定値のみ。上級者向けの設定で出す想定)・
     種類の分からないメディア (`UnknownMediaSettings`: 投稿元のサーバーから直接読むか・大きさの上限 (従量制でない / 従量制 / データセーバー中)。実験的機能)・
-    埋め込みのメディアのピッカーを使うか (`embeddedMediaPicker`、既定オン (使える端末だけ効く)。実験的機能)・
+    メディアのピッカーの種類 (`mediaPickerType`: Legacy / In-app (既定) / Embedded。使えない種類は近い方に落とす。実験的機能)・
     通知を確認する間隔 (`notificationCheckInterval`)。
   * アカウントごと: 通知の取得 API・カラムごとの自動更新 (`StreamingSettings`)・通知の確認 (`pullNotifications`。下記「通知の確認」)・新しい投稿の公開範囲 (`defaultVisibility`、`null` =
     アカウントの既定 `source.privacy`。ダイレクトは選べない)・新しい投稿の言語 (`defaultLanguage`、`null` = Auto)・大きな画像の圧縮・
@@ -1573,7 +1625,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   (`appliedVisibility`) から変わっていたら (ユーザーが選び直した・返信で狭めた) 触らない。設定を変えたときも同様に追従する。
 * **設定画面** (`Route.Settings` ほか、`Navigator.openSettings()`。入口はタイムラインのドロワー): AOSP
   (Android 17) の設定画面の形。ページ (`Route.Settings` / `SettingsDisplay` / `SettingsAnimation` / `SettingsTimelines` / `SettingsPostMenu` /
-  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、埋め込みピッカーを利用する (スイッチ。使えない端末ではグレーアウト)、タイムラインのタブの位置 (`timelineNavigation`)・投稿ボタンとバー (`composerEntry`)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
+  `SettingsPosting` / `SettingsConfirmations` / `SettingsExperimental` (実験的機能。翻訳の入口 (翻訳のあるビルド)、種類の分からないメディア (`SettingsUnknownMedia`。投稿元のサーバーから直接読むか + 大きさの上限のスライダー (従量制でない / 従量制 / データセーバー中) + 警告)、メディアピッカーの種類 (Legacy / In-app / Embedded のダイアログ。使えない種類はグレーアウト)、タイムラインのタブの位置 (`timelineNavigation`)・投稿ボタンとバー (`composerEntry`)、ローカルネットワークへのアクセス (Android 17 以上。下記「targetSdk 37 (Android 17)」))) は他の画面と同じバックスタックに積む。
   トップは「アカウントの設定 (@acct@host)」(Timelines = 自動更新・通知 API / Notifications = 通知の確認 (間隔は端末共通だがここで変える) / Posting = 公開範囲・言語・画像の扱い・メンションの候補のアイコン。使っているアカウントの設定を
   読み書きする。末尾にログインし直す・ログアウト。ログアウト中は出さない) と「アプリの設定」(Display / Post menu / Confirmations / 実験的機能。端末共通) に分け、
   その下にライセンス。ページの中身はエントリの中で読む (`WithDeviceSettings` / `WithAccountSettings`)。
@@ -1709,7 +1761,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
       --es scenario animated-emoji [--ez animate_images false] [--ez animate_avatars false] [--ei max_fps 60] [--ef ui_scale 1.2] [--ez menu_blur false]
   ```
   `scenario` 無しなら一覧。シナリオ: animated-emoji / animated-avatars / emoji-stress / emoji-picker /
-  picker-sheets (投稿欄の絵文字ピッカー・埋め込みの Photo Picker のシートをボタンで開く。選んだ数を出すだけ) / profile / post-variety (︙でポストのメニューも開ける。長文 + 添付・CW + 閲覧注意の添付も入っている) /
+  picker-sheets (投稿欄の絵文字ピッカーのシート・埋め込みの Photo Picker の In-app のシート / Embedded のパネルをボタンで開く。選んだ数を出すだけ。投稿欄の中での動きは quick-post-bar) / profile / post-variety (︙でポストのメニューも開ける。長文 + 添付・CW + 閲覧注意の添付も入っている) /
   reply (返信先の 2 つの表示。データは post-variety を使い回す) / quick-post-bar (クイック投稿バーを一覧の上に浮かべる。本物と同じ `QuickComposerHost` で組む。ピルを引き上げるとフルの投稿画面。返信ボタンで返信を書き始められる (投稿の入口の設定ごとの行き先の確認用)。`@al` 等でメンションの補完が一覧のポストの投稿者から出る (0.3 秒待たせる)。下書きは本物の `ComposerSession` (ギャラリーのアカウント `rememberGalleryAccount`) だがサーバは `.invalid` で、アイコンは取得前のプレースホルダ・送信は失敗する) / follow-request (フォローリクエストのカード。押すと 2 秒送信中になって消える) / account-reactions (通知のまとめの中身。データは profile を
   使い回し、`AccountReactionsContent` を骨組みごと出す) / my-profile・other-profile (タブ付きのプロフィールを `ProfileContent` で骨組みごと出す。自分なら Favourites・Bookmarks のタブが出る。そのデータは post-variety。my-profile は Edit profile で編集もでき、原文の読み込みは 0.6 秒・保存は 2 秒待ってから表示に当てるだけ)。 / timeline-settings (設定のトップと、そこから開く Timelines / Posting / Post menu のページ。Post menu は本物の端末共通の設定に書くので、ポストのメニューの項目を変えて post-variety の︙で確かめられる。Timelines・Posting はギャラリーのアカウント (`rememberGalleryAccount`、`AccountKey("gallery")`・`.invalid`。ファイルは次の起動で消える) の設定。Posting の既定の言語は同じプロセスの quick-post-bar の投稿画面に効く) /
   post-detail (ポスト詳細の本体を
@@ -1719,7 +1771,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
   translation-languages (翻訳の設定の言語ごとの扱い。設定は手元だけ) /
   account-switcher (ドロワーのアカウントの切り替え。`account-switcher.json` の保存しているアカウントで本物の `TimelineDrawerSheet`。
   チップで 1 / 2 / 全部のアカウント、切り替えは手元だけ。長い名前・絵文字・表示用の情報の無いアカウントを含む)。
-  表示設定の extra (`GalleryExtras`、`QuasarAppContent(display = ...)` に渡す) は指定した項目だけを上書きし (`--ei max_fps 0` で上限なし、`--ef ui_scale 1.2` / `--ef font_scale 1.1` で倍率、`--ef action_row_scale 1.5` / `--ef author_line_scale 1.2` でアクション行・投稿者の行の倍率、`--ei long_post_max_lines 3` で長文の折りたたみの行数、`--es avatar_shape RoundedSquare` でアイコンの形、`--es timeline_navigation Bottom` で quick-post-bar の下にタイムラインのナビゲーションバー、`--es composer_entry ButtonOpensBar` で投稿ボタン)、ビルドし直さずに比べられる。
+  表示設定の extra (`GalleryExtras`、`QuasarAppContent(display = ...)` に渡す) は指定した項目だけを上書きし (`--ei max_fps 0` で上限なし、`--ef ui_scale 1.2` / `--ef font_scale 1.1` で倍率、`--ef action_row_scale 1.5` / `--ef author_line_scale 1.2` でアクション行・投稿者の行の倍率、`--ei long_post_max_lines 3` で長文の折りたたみの行数、`--es avatar_shape RoundedSquare` でアイコンの形、`--es timeline_navigation Bottom` で quick-post-bar の下にタイムラインのナビゲーションバー、`--es composer_entry ButtonOpensBar` で投稿ボタン、`--es media_picker_type Embedded` でメディアのピッカーの種類 (`LocalMediaPickerType` を上書き))、ビルドし直さずに比べられる。
 * 固定データ: `assets/gallery/*.json` は API と同じ形 (Status / Account / CustomEmoji) で、本番と同じ DTO と mapper で読む
   (`GalleryFixtures`)。画像の URL は `file:///android_asset/gallery/images/...` (Coil が assets から読む。`RemoteImage` と
   APNG のデコーダもそのまま通る)。手で編集せず `python3 scripts/gallery/generate.py` で作り直す (中身は毎回同じ)。

@@ -20,14 +20,29 @@ data class DeviceSettings(
     val translation: TranslationSettings = TranslationSettings(),
     val unknownMedia: UnknownMediaSettings = UnknownMediaSettings(),
     /**
-     * 投稿の添付を埋め込みの Photo Picker (アプリの中のシート) で選ぶ (実験的機能)。オフなら OS 標準の Photo Picker (別画面)。
-     * 既定はオン。端末が対応しているかは保存せず使うときに調べ、使えない端末ではオンでも OS 標準 (設定のスイッチはグレーアウト)。
-     * なので後から対応した (SDK 拡張が上がった) 端末では、変えていなければそのまま埋め込みになる。
+     * 投稿の添付を選ぶピッカーの種類 (実験的機能)。既定は [MediaPickerType.InApp]。端末が対応しているかは保存せず使うときに
+     * 調べ、使えない種類を選んでいても使える方に落とす (設定のその選択肢はグレーアウト)。なので後から対応した (SDK 拡張が
+     * 上がった) 端末では、選んでいた種類がそのまま使われる。
      */
-    val embeddedMediaPicker: Boolean = true,
+    val mediaPickerType: MediaPickerType = MediaPickerType.InApp,
     /** 通知を確認する間隔 (確認をオンにしたアカウント全部で共通。オン / オフはアカウントごとの `AccountSettings.pullNotifications`)。 */
     val notificationCheckInterval: NotificationCheckInterval = NotificationCheckInterval.Minutes30,
 )
+
+/** 投稿の添付を選ぶピッカーの種類 ([DeviceSettings.mediaPickerType])。 */
+enum class MediaPickerType {
+    /** OS 標準の Photo Picker (別画面)。どの端末でも使える。 */
+    Legacy,
+
+    /** 埋め込みの Photo Picker を下からのシート (別ウィンドウ) に載せる。Android 14 + SDK 拡張 15 以上。 */
+    InApp,
+
+    /**
+     * 埋め込みの Photo Picker をキーボードの代わりに投稿欄の下 (同じウィンドウ) に出す。簡易表示のままスクロールできる
+     * (`setCollapsedModeScrollingEnabled`) ことが前提なので SDK 拡張 23 以上。
+     */
+    Embedded,
+}
 
 /**
  * 通知を確認する間隔。Android (WorkManager) の定期実行は最短 15 分で、Doze 等でそれより遅れることがある (時刻どおりには動かない)。

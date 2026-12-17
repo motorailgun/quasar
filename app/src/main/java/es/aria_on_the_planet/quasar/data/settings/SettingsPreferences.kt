@@ -15,6 +15,7 @@ import es.aria_on_the_planet.quasar.domain.model.settings.DefaultConfirmations
 import es.aria_on_the_planet.quasar.domain.model.settings.DefaultVisibilityChoices
 import es.aria_on_the_planet.quasar.domain.model.settings.DeviceSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.DisplaySettings
+import es.aria_on_the_planet.quasar.domain.model.settings.MediaPickerType
 import es.aria_on_the_planet.quasar.domain.model.settings.PostMenuItem
 import es.aria_on_the_planet.quasar.domain.model.settings.PredictiveBackSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.TranslationMode
@@ -314,7 +315,15 @@ private fun DeviceSettingFields(): List<SettingField<DeviceSettings, *, *>> = li
         { it.unknownMedia.dataSaverMaxSizeMegabytes },
         { s, v -> s.copy(unknownMedia = s.unknownMedia.copy(dataSaverMaxSizeMegabytes = v)) },
     ),
-    boolean<DeviceSettings>("embedded_media_picker", { it.embeddedMediaPicker }) { s, v -> s.copy(embeddedMediaPicker = v) },
+    // 以前の「埋め込みピッカーを利用する」(オン / オフ)。オフにしていたら Legacy として読む (書かない。新しいキーがあればそちらが勝つ)
+    SettingField<DeviceSettings, Boolean?, Boolean>(
+        booleanPreferencesKey("embedded_media_picker"),
+        get = { null },
+        set = { s, v -> if (v == false) s.copy(mediaPickerType = MediaPickerType.Legacy) else s },
+        encode = { it ?: true },
+        decode = { Decoded(it) },
+    ),
+    enum("media_picker_type", { it.mediaPickerType }) { s, v -> s.copy(mediaPickerType = v) },
     enum(
         "notification_check_interval",
         { it.notificationCheckInterval },

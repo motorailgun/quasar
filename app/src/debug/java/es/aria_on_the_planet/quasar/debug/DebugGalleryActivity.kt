@@ -1,9 +1,14 @@
 package es.aria_on_the_planet.quasar.debug
 
 import es.aria_on_the_planet.quasar.ui.personal.PersonalPostList
+import android.os.Build
 import android.content.Context
 import es.aria_on_the_planet.quasar.ui.component.composer.isEmbeddedPhotoPickerAvailable
+import es.aria_on_the_planet.quasar.ui.component.composer.MediaPickerPanel
+import es.aria_on_the_planet.quasar.ui.component.composer.MediaPickerPanelState
 import es.aria_on_the_planet.quasar.ui.component.composer.MediaPickerSheet
+import es.aria_on_the_planet.quasar.ui.composer.LocalMediaPickerType
+import es.aria_on_the_planet.quasar.ui.component.composer.isCollapsedScrollingPhotoPickerAvailable
 import es.aria_on_the_planet.quasar.ui.component.composer.EmojiPickerSheet
 import es.aria_on_the_planet.quasar.domain.model.CustomEmoji
 import androidx.compose.material3.Button
@@ -136,6 +141,7 @@ class DebugGalleryActivity : ComponentActivity() {
         val container = (application as QuasarApplication).container
         val scenario = GalleryScenario.of(intent.getStringExtra(GalleryExtras.Scenario))
         val overrides = intent.extras
+        val pickerType = mediaPickerTypeOf(overrides)
         setContent {
             // 表示設定の上書き (倍率を含む) は QuasarAppContent に渡す
             QuasarAppContent(container, display = { it.overriddenBy(overrides) }) {
@@ -151,6 +157,8 @@ class DebugGalleryActivity : ComponentActivity() {
                     LocalNavigator provides navigator,
                     LocalAccountActions provides accountActions,
                     LocalOwnPostActions provides ownPostActions,
+                    // メディアのピッカーの種類の上書き (指定が無ければアプリの設定のまま)
+                    LocalMediaPickerType provides (pickerType ?: LocalMediaPickerType.current),
                 ) {
                     NavDisplay(
                         backStack = backStack,
@@ -585,30 +593,49 @@ private fun PostDetailGallery(text: String, onBack: () -> Unit) {
     }
 }
 
-/** 投稿欄と同じシートを開く。選んだ絵文字・メディアは数えて出すだけ (アップロードはしない)。 */
+/**
+ * 投稿欄と同じ絵文字のシート・メディアのピッカー (In-app のシート / Embedded の下端のパネル) を開く。選んだ絵文字・メディアは
+ * 数えて出すだけ (アップロードはしない)。投稿欄の中での動き (キーボードとの入れ替わり) は quick-post-bar で確かめる。
+ */
 @Composable
 private fun PickerSheets(emojis: List<CustomEmoji>) {
     var emojiOpen by remember { mutableStateOf(false) }
-    var mediaOpen by remember { mutableStateOf(false) }
+    var mediaSheetOpen by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(listOf<String>()) }
     var media by remember { mutableStateOf(setOf<Uri>()) }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(onClick = { emojiOpen = true }) { Text("Emoji sheet") }
-        Button(onClick = { mediaOpen = true }, enabled = isEmbeddedPhotoPickerAvailable()) { Text("Media sheet") }
-        Text("Emoji: ${picked.joinToString(" ") { ":$it:" }}")
-        Text("Media: ${media.size}")
+    val scope = rememberCoroutineScope()
+    val panel = remember { MediaPickerPanelState(scope) }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = { emojiOpen = true }) { Text("Emoji sheet") }
+            Button(onClick = { mediaSheetOpen = true }, enabled = isEmbeddedPhotoPickerAvailable()) { Text("Media sheet (In-app)") }
+            Button(onClick = { panel.open() }, enabled = isCollapsedScrollingPhotoPickerAvailable()) { Text("Media panel (Embedded)") }
+            Text("Emoji: ${picked.joinToString(" ") { ":$it:" }}")
+            Text("Media: ${media.size}")
+        }
+        if (panel.isOpen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isCollapsedScrollingPhotoPickerAvailable()) {
+            MediaPickerPanel(
+                state = panel,
+                attached = media,
+                maxItems = 4,
+                onSelect = { media = media + it },
+                onDeselect = { media = media - it.toSet() },
+                onDone = { panel.close() },
+                onError = { panel.close(animate = false) },
+            )
+        }
     }
     if (emojiOpen) {
         EmojiPickerSheet(emojis = emojis, onSelect = { picked = picked + it.shortcode }, onDismiss = { emojiOpen = false })
     }
-    if (mediaOpen) {
+    if (mediaSheetOpen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isEmbeddedPhotoPickerAvailable()) {
         MediaPickerSheet(
             selected = media,
             maxItems = 4,
             onSelect = { media = media + it },
             onDeselect = { media = media - it.toSet() },
-            onDismiss = { mediaOpen = false },
-            onError = { mediaOpen = false },
+            onDismiss = { mediaSheetOpen = false },
+            onError = { mediaSheetOpen = false },
         )
     }
 }

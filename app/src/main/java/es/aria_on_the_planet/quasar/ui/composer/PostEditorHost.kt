@@ -2,6 +2,7 @@ package es.aria_on_the_planet.quasar.ui.composer
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -42,6 +43,7 @@ fun PostEditorHost(store: PostEditStore) {
         lastEditor?.let { session ->
             ComposerScreen(
                 session = session,
+                active = transition.targetState == EnterExitState.Visible,
                 onClose = store::close,
                 onFinish = store::close,
                 keepDraftOnClose = false,

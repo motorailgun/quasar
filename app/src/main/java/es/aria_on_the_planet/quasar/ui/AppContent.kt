@@ -19,7 +19,7 @@ import es.aria_on_the_planet.quasar.ui.component.post.LocalHiddenPostMenuItems
 import es.aria_on_the_planet.quasar.ui.component.player.rememberInlinePlayback
 import es.aria_on_the_planet.quasar.ui.component.time.LocalNow
 import es.aria_on_the_planet.quasar.ui.component.time.rememberTickingNow
-import es.aria_on_the_planet.quasar.ui.composer.LocalEmbeddedMediaPicker
+import es.aria_on_the_planet.quasar.ui.composer.LocalMediaPickerType
 import es.aria_on_the_planet.quasar.ui.settings.LocalDisplaySettings
 import es.aria_on_the_planet.quasar.ui.theme.QuasarTheme
 import es.aria_on_the_planet.quasar.ui.theme.SyncWindowBackground
@@ -54,7 +54,7 @@ fun QuasarAppContent(
                 LocalNow provides now,
                 LocalUriHandler provides rememberNewTaskUriHandler(),
                 LocalHiddenPostMenuItems provides loaded.hiddenPostMenuItems,
-                LocalEmbeddedMediaPicker provides loaded.embeddedMediaPicker,
+                LocalMediaPickerType provides loaded.mediaPickerType,
             ) {
                 // 設定とバッテリーセーバーから決まる。バッテリーセーバー中はどちらもぼかさない
                 val blurAllowed = !rememberPowerSaveMode()

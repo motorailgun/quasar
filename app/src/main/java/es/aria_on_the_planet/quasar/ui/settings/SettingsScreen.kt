@@ -18,6 +18,7 @@ import es.aria_on_the_planet.quasar.domain.model.settings.AvatarShape
 import es.aria_on_the_planet.quasar.domain.model.settings.ColumnLayout
 import es.aria_on_the_planet.quasar.domain.model.settings.TimelineNavigation
 import es.aria_on_the_planet.quasar.domain.model.settings.ComposerEntry
+import es.aria_on_the_planet.quasar.domain.model.settings.MediaPickerType
 import es.aria_on_the_planet.quasar.domain.model.settings.ThemeMode
 import es.aria_on_the_planet.quasar.domain.model.settings.UnknownMediaSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.ConfirmTarget
@@ -28,7 +29,8 @@ import es.aria_on_the_planet.quasar.domain.model.settings.NotificationApi
 import es.aria_on_the_planet.quasar.domain.model.settings.PostMenuItem
 import es.aria_on_the_planet.quasar.domain.model.settings.StreamingSettings
 import es.aria_on_the_planet.quasar.ui.component.composer.LanguageDialog
-import es.aria_on_the_planet.quasar.ui.component.composer.isEmbeddedPhotoPickerAvailable
+import es.aria_on_the_planet.quasar.ui.component.composer.effective
+import es.aria_on_the_planet.quasar.ui.component.composer.isAvailable
 import es.aria_on_the_planet.quasar.ui.component.dialog.ConfirmDialog
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import es.aria_on_the_planet.quasar.ui.component.permission.hasLocalNetworkAccess
@@ -169,6 +171,7 @@ private val AvatarShapeChoices = AvatarShape.entries
 private val ColumnLayoutChoices = ColumnLayout.entries
 private val TimelineNavigationChoices = TimelineNavigation.entries
 private val ComposerEntryChoices = ComposerEntry.entries
+private val MediaPickerTypeChoices = MediaPickerType.entries
 private val ThemeModeChoices = ThemeMode.entries
 
 /** 表示: テーマ・UI・文字の倍率・カラムの並べ方・スクロールでタブを隠す・長文の折りたたみ・アイコンの形・ぼかし・アニメーション。 */
@@ -600,7 +603,7 @@ fun ConfirmationSettingsPage(confirmations: Set<ConfirmTarget>, update: UpdateDe
 
 /**
  * 実験的機能: 試作の機能の入口 + 末尾の注意書き。種類の分からないメディア、端末内の翻訳 (翻訳の入ったビルドだけ)、
- * 埋め込みのメディアのピッカー (使えない端末ではグレーアウト)、タイムラインのタブの位置 (上 / 下のナビゲーションバー。値は
+ * メディアのピッカーの種類 (Legacy / In-app / Embedded。使えない種類はグレーアウト)、タイムラインのタブの位置 (上 / 下のナビゲーションバー。値は
  * [DisplaySettings.timelineNavigation])、投稿ボタンとバー (クイック投稿バー / 右下の投稿ボタン)、ローカルネットワークへのアクセス (Android 17 以上だけ。Android の設定のこのアプリの
  * ページを開く)。
  */
@@ -628,19 +631,34 @@ fun ExperimentalSettingsPage(
                     onClick = { onNavigate(Route.SettingsTranslation) },
                 )
             }
-            val embeddedPickerAvailable = isEmbeddedPhotoPickerAvailable()
-            SettingsSwitchItem(
-                title = stringResource(R.string.settings_embedded_media_picker),
-                summary = stringResource(
-                    if (embeddedPickerAvailable) {
-                        R.string.settings_embedded_media_picker_summary
-                    } else {
-                        R.string.settings_embedded_media_picker_unavailable
-                    },
-                ),
-                checked = settings.embeddedMediaPicker && embeddedPickerAvailable,
-                onCheckedChange = { checked -> update { it.copy(embeddedMediaPicker = checked) } },
-                enabled = embeddedPickerAvailable,
+            SettingsChoiceItem(
+                title = stringResource(R.string.settings_media_picker_type),
+                options = MediaPickerTypeChoices,
+                // 使えない種類を選んでいたら、実際に使う方を出す
+                selected = settings.mediaPickerType.effective(),
+                label = { type ->
+                    stringResource(
+                        when (type) {
+                            MediaPickerType.Legacy -> R.string.settings_media_picker_legacy
+                            MediaPickerType.InApp -> R.string.settings_media_picker_in_app
+                            MediaPickerType.Embedded -> R.string.settings_media_picker_embedded
+                        },
+                    )
+                },
+                description = { type ->
+                    stringResource(
+                        when {
+                            type == MediaPickerType.Legacy -> R.string.settings_media_picker_legacy_summary
+                            !type.isAvailable() && type == MediaPickerType.InApp ->
+                                R.string.settings_media_picker_in_app_unavailable
+                            !type.isAvailable() -> R.string.settings_media_picker_embedded_unavailable
+                            type == MediaPickerType.InApp -> R.string.settings_media_picker_in_app_summary
+                            else -> R.string.settings_media_picker_embedded_summary
+                        },
+                    )
+                },
+                optionEnabled = { it.isAvailable() },
+                onSelect = { type -> update { it.copy(mediaPickerType = type) } },
                 icon = Symbols.Outlined.AddPhotoAlternate,
             )
             SettingsChoiceItem(

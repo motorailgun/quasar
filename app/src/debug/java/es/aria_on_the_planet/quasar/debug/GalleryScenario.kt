@@ -3,6 +3,7 @@ package es.aria_on_the_planet.quasar.debug
 import android.os.Bundle
 import androidx.annotation.StringRes
 import es.aria_on_the_planet.quasar.R
+import es.aria_on_the_planet.quasar.domain.model.settings.MediaPickerType
 import es.aria_on_the_planet.quasar.domain.model.settings.AvatarShape
 import es.aria_on_the_planet.quasar.domain.model.settings.ComposerEntry
 import es.aria_on_the_planet.quasar.domain.model.settings.TimelineNavigation
@@ -98,7 +99,14 @@ internal object GalleryExtras {
 
     /** 投稿の入口 (`--es composer_entry ButtonOpensBar`。`ComposerEntry` の名前)。quick-post-bar に効く。 */
     const val ComposerEntry = "composer_entry"
+
+    /** メディアのピッカーの種類 (`--es media_picker_type Embedded`。`MediaPickerType` の名前)。quick-post-bar に効く。 */
+    const val MediaPickerType = "media_picker_type"
 }
+
+/** [extras] で指定されたメディアのピッカーの種類。無ければ `null` (アプリの設定のまま)。 */
+internal fun mediaPickerTypeOf(extras: Bundle?): MediaPickerType? =
+    extras?.getString(GalleryExtras.MediaPickerType)?.let { name -> MediaPickerType.entries.firstOrNull { it.name == name } }
 
 /** [extras] で指定された項目だけ上書きする (指定の無い項目はアプリの設定のまま)。 */
 internal fun DisplaySettings.overriddenBy(extras: Bundle?): DisplaySettings {

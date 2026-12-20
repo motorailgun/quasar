@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,6 +59,7 @@ import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import es.aria_on_the_planet.quasar.R
 import es.aria_on_the_planet.quasar.domain.model.MediaAttachment
+import es.aria_on_the_planet.quasar.ui.component.modifier.contentShadow
 import kotlinx.coroutines.delay
 
 /**
@@ -88,9 +88,10 @@ fun BoxScope.InlineControls(player: Player, media: MediaAttachment) {
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .padding(6.dp)
-            .size(32.dp)
-            .background(MediaOverlayColors.Scrim, CircleShape),
+            .size(32.dp),
         iconSize = 18.dp,
+        // 下地を敷かず、アイコンの形の影で明るい映像の上でも見えるようにする
+        iconModifier = Modifier.contentShadow(MediaOverlayColors.IconShadow, radius = 3.dp, offsetY = 1.dp),
     )
 }
 
@@ -335,6 +336,7 @@ private fun MuteToggle(
     player: Player,
     modifier: Modifier = Modifier,
     iconSize: Dp = 24.dp,
+    iconModifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
     val hasAudio by rememberHasAudio(player)
@@ -352,7 +354,7 @@ private fun MuteToggle(
             imageVector = if (state.showMuted) Symbols.Outlined.VolumeOff else Symbols.Outlined.VolumeUp,
             contentDescription = stringResource(if (state.showMuted) R.string.player_unmute else R.string.player_mute),
             tint = MediaOverlayColors.Content,
-            modifier = Modifier.size(iconSize),
+            modifier = iconModifier.size(iconSize),
         )
     }
 }

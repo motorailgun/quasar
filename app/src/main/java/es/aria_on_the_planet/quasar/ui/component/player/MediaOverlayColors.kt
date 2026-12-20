@@ -14,6 +14,9 @@ object MediaOverlayColors {
     /** 操作部分の下に敷く半透明の黒 (アイコンの丸い下地・ラベル等)。 */
     val Scrim = Color.Black.copy(alpha = 0.5f)
 
+    /** 下地を敷かないアイコンの後ろに描く影 (インライン再生のミュートボタン)。 */
+    val IconShadow = Color.Black.copy(alpha = 0.9f)
+
     /** シークバー等の、まだ進んでいない側。 */
     val ContentInactive = Color.White.copy(alpha = 0.35f)
 

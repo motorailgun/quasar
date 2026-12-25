@@ -62,18 +62,30 @@ fun ComposerToolbar(
 }
 
 /**
- * メディアを添付するボタン。
+ * メディアを添付するボタン。ピッカーがキーボードの代わりに出ている間は、押すとキーボードに戻す (これ以上足せなくても押せる)。
  *
- * @param active 添付があるか (オンの色で示す)。
+ * @param onAttach ピッカーを開く。
+ * @param onReturnToKeyboard 入力していた欄に戻してキーボードを出す。
+ * @param pickerOpen ピッカーがキーボードの代わりに出ているか (オンの色で示す)。
+ * @param hasAttachments 添付があるか (オンの色で示す)。
+ * @param canAdd まだ添付を足せるか。
  */
 @Composable
 fun AttachMediaButton(
-    onClick: () -> Unit,
+    onAttach: () -> Unit,
+    onReturnToKeyboard: () -> Unit,
     modifier: Modifier = Modifier,
-    active: Boolean = false,
+    pickerOpen: Boolean = false,
+    hasAttachments: Boolean = false,
+    canAdd: Boolean = true,
     enabled: Boolean = true,
 ) {
-    IconButton(onClick = onClick, modifier = modifier, enabled = enabled, colors = composerIconColors(active)) {
+    IconButton(
+        onClick = if (pickerOpen) onReturnToKeyboard else onAttach,
+        modifier = modifier,
+        enabled = enabled && (canAdd || pickerOpen),
+        colors = composerIconColors(active = hasAttachments || pickerOpen),
+    ) {
         Icon(Symbols.Outlined.Image, contentDescription = stringResource(R.string.composer_add_media))
     }
 }
@@ -212,7 +224,7 @@ private fun ComposerToolbarPreview() {
     QuasarTheme {
         ComposerToolbar(leading = { CharacterCounter(used = 488, max = 500) }) {
             VisibilityButton(PostVisibility.Public, onChange = {})
-            AttachMediaButton(onClick = {}, enabled = false)
+            AttachMediaButton(onAttach = {}, onReturnToKeyboard = {}, canAdd = false)
             PollButton(checked = true, onCheckedChange = {})
             ContentWarningButton(checked = false, onCheckedChange = {})
         }

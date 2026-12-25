@@ -13,13 +13,15 @@ import es.aria_on_the_planet.quasar.ui.component.blur.LocalSurfaceBlurEnabled
 import es.aria_on_the_planet.quasar.ui.component.blur.BackdropBlurHost
 import es.aria_on_the_planet.quasar.ui.component.blur.rememberPowerSaveMode
 import es.aria_on_the_planet.quasar.ui.component.dialog.ActionConfirmationHost
+import es.aria_on_the_planet.quasar.ui.component.layout.LocalKeyboardHeight
+import es.aria_on_the_planet.quasar.ui.component.layout.rememberKeyboardHeight
 import es.aria_on_the_planet.quasar.ui.component.link.rememberNewTaskUriHandler
 import es.aria_on_the_planet.quasar.ui.component.player.LocalInlinePlayback
 import es.aria_on_the_planet.quasar.ui.component.post.LocalHiddenPostMenuItems
 import es.aria_on_the_planet.quasar.ui.component.player.rememberInlinePlayback
 import es.aria_on_the_planet.quasar.ui.component.time.LocalNow
 import es.aria_on_the_planet.quasar.ui.component.time.rememberTickingNow
-import es.aria_on_the_planet.quasar.ui.composer.LocalEmbeddedMediaPicker
+import es.aria_on_the_planet.quasar.ui.composer.LocalMediaPickerType
 import es.aria_on_the_planet.quasar.ui.settings.LocalDisplaySettings
 import es.aria_on_the_planet.quasar.ui.theme.QuasarTheme
 import es.aria_on_the_planet.quasar.ui.theme.SyncWindowBackground
@@ -42,6 +44,7 @@ fun QuasarAppContent(
     val settings by container.deviceSettings.settings.collectAsStateWithLifecycle()
     val playback = rememberInlinePlayback(container.okHttpClient)
     val now by rememberTickingNow()
+    val keyboardHeight = rememberKeyboardHeight()
     QuasarTheme {
         SyncWindowBackground()
         val loaded = settings
@@ -54,7 +57,8 @@ fun QuasarAppContent(
                 LocalNow provides now,
                 LocalUriHandler provides rememberNewTaskUriHandler(),
                 LocalHiddenPostMenuItems provides loaded.hiddenPostMenuItems,
-                LocalEmbeddedMediaPicker provides loaded.embeddedMediaPicker,
+                LocalMediaPickerType provides loaded.mediaPickerType,
+                LocalKeyboardHeight provides keyboardHeight,
             ) {
                 // 設定とバッテリーセーバーから決まる。バッテリーセーバー中はどちらもぼかさない
                 val blurAllowed = !rememberPowerSaveMode()

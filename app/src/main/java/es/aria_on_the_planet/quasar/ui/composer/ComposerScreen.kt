@@ -1,5 +1,6 @@
 package es.aria_on_the_planet.quasar.ui.composer
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,6 +62,9 @@ import es.aria_on_the_planet.quasar.ui.navigation.LocalNavigator
  *   `false` なら変更があるとき ([ComposerSession.hasChanges]) は破棄の確認を出す (下書きを残さない使い方。編集・共有)。
  * @param notice スナックバーで知らせること (共有で添付できなかったメディアの件数等)。出したら [onNoticeShown]。
  * @param mentionSearch `@user` の補完の候補を引く (既定はサーバ。ギャラリーが差し替える)。
+ *
+ * アニメーションで出入りさせるときは [es.aria_on_the_planet.quasar.ui.component.layout.ForegroundScope] で包み、閉じ始めたことを
+ * 伝える (メディアのピッカーが閉じていく画面の上に残らないように)。
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -101,7 +106,7 @@ fun ComposerScreen(
         }
     }
 
-    val openMediaPicker = rememberMediaPicker(session, snackbarHostState)
+    val mediaPicker = rememberMediaPicker(session, snackbarHostState)
     val replyTarget = composer.inReplyTo
     val quoteTarget = composer.quote
 
@@ -115,91 +120,94 @@ fun ComposerScreen(
         onBackCompleted = requestClose,
     )
 
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = requestClose, enabled = !state.sending) {
-                        Icon(Symbols.Filled.Close, contentDescription = stringResource(R.string.composer_close))
-                    }
-                },
-                actions = {
-                    LanguageButton(
-                        language = composer.language,
-                        onChange = { composer.language = it },
-                        accountDefault = state.defaultLanguage,
-                        enabled = !state.sending,
-                        modifier = Modifier.padding(end = 4.dp),
-                    )
-                    Button(
-                        onClick = rememberConfirmedSubmit(session),
-                        enabled = canSubmit && !state.sending,
-                        modifier = Modifier.padding(end = 8.dp),
-                    ) {
-                        if (state.sending) {
-                            LoadingIndicator(
-                                modifier = Modifier.size(24.dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        } else {
-                            Text(stringResource(if (editing) R.string.composer_save else R.string.composer_post))
+    Box(modifier) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {},
+                    navigationIcon = {
+                        IconButton(onClick = requestClose, enabled = !state.sending) {
+                            Icon(Symbols.Filled.Close, contentDescription = stringResource(R.string.composer_close))
                         }
+                    },
+                    actions = {
+                        LanguageButton(
+                            language = composer.language,
+                            onChange = { composer.language = it },
+                            accountDefault = state.defaultLanguage,
+                            enabled = !state.sending,
+                            modifier = Modifier.padding(end = 4.dp),
+                        )
+                        Button(
+                            onClick = rememberConfirmedSubmit(session),
+                            enabled = canSubmit && !state.sending,
+                            modifier = Modifier.padding(end = 8.dp),
+                        ) {
+                            if (state.sending) {
+                                LoadingIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                Text(stringResource(if (editing) R.string.composer_save else R.string.composer_post))
+                            }
+                        }
+                    },
+                )
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            // キーボード (代わりに出るメディアのピッカー) を含めて避け、ツールバーをその直上に置く
+            contentWindowInsets = WindowInsets.safeDrawing.union(mediaPicker.bottomInsets),
+        ) { padding ->
+            Composer(
+                state = composer,
+                account = state.account,
+                limits = limits,
+                emojis = state.emojis,
+                mentionSearch = mentionSearch,
+                mentionSuggestionAvatars = state.mentionSuggestionAvatars,
+                enabled = !state.sending,
+                visibilityEditable = !editing,
+                autoFocus = true,
+                onAttachMedia = mediaPicker::open,
+                mediaPickerOpen = mediaPicker.replacesKeyboard,
+                onRemoveAttachment = { session.removeAttachment(it.localId) },
+                onRetryAttachment = { session.retryAttachment(it.localId) },
+                onAttachmentDescriptionChange = { attachment, description ->
+                    session.setAttachmentDescription(attachment.localId, description)
+                },
+                header = replyTarget?.let { target ->
+                    {
+                        ReplyContext(
+                            post = target,
+                            myAcct = state.account?.screenName,
+                            onCancel = session::cancelReply,
+                            onMediaClick = LocalNavigator.current::openMedia,
+                        )
                     }
                 },
+                belowText = quoteTarget?.let { target ->
+                    {
+                        QuoteTargetPreview(
+                            post = target,
+                            onCancel = session::cancelQuote,
+                            bodyMaxLines = FullQuoteBodyMaxLines,
+                            mediaHeight = FullQuoteMediaHeight,
+                            contentPadding = FullQuoteContentPadding,
+                            onMediaClick = LocalNavigator.current::openMedia,
+                        )
+                    }
+                },
+                placeholder = stringResource(
+                    if (replyTarget != null) R.string.composer_reply_placeholder else R.string.composer_placeholder,
+                ),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .consumeWindowInsets(padding),
             )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        // キーボードを含めて避け、ツールバーをキーボードの直上に置く
-        contentWindowInsets = WindowInsets.safeDrawing,
-    ) { padding ->
-        Composer(
-            state = composer,
-            account = state.account,
-            limits = limits,
-            emojis = state.emojis,
-            mentionSearch = mentionSearch,
-            mentionSuggestionAvatars = state.mentionSuggestionAvatars,
-            enabled = !state.sending,
-            visibilityEditable = !editing,
-            autoFocus = true,
-            onAttachMedia = openMediaPicker,
-            onRemoveAttachment = { session.removeAttachment(it.localId) },
-            onRetryAttachment = { session.retryAttachment(it.localId) },
-            onAttachmentDescriptionChange = { attachment, description ->
-                session.setAttachmentDescription(attachment.localId, description)
-            },
-            header = replyTarget?.let { target ->
-                {
-                    ReplyContext(
-                        post = target,
-                        myAcct = state.account?.screenName,
-                        onCancel = session::cancelReply,
-                        onMediaClick = LocalNavigator.current::openMedia,
-                    )
-                }
-            },
-            belowText = quoteTarget?.let { target ->
-                {
-                    QuoteTargetPreview(
-                        post = target,
-                        onCancel = session::cancelQuote,
-                        bodyMaxLines = FullQuoteBodyMaxLines,
-                        mediaHeight = FullQuoteMediaHeight,
-                        contentPadding = FullQuoteContentPadding,
-                        onMediaClick = LocalNavigator.current::openMedia,
-                    )
-                }
-            },
-            placeholder = stringResource(
-                if (replyTarget != null) R.string.composer_reply_placeholder else R.string.composer_placeholder,
-            ),
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .consumeWindowInsets(padding),
-        )
+        }
+        mediaPicker.Content()
     }
 
     if (confirmingDiscard) {

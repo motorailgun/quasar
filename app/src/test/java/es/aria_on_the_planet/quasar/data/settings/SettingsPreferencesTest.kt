@@ -19,6 +19,7 @@ import es.aria_on_the_planet.quasar.domain.model.settings.ConfirmTarget
 import es.aria_on_the_planet.quasar.domain.model.settings.DefaultConfirmations
 import es.aria_on_the_planet.quasar.domain.model.settings.DeviceSettings
 import es.aria_on_the_planet.quasar.domain.model.settings.DisplaySettings
+import es.aria_on_the_planet.quasar.domain.model.settings.MediaPickerType
 import es.aria_on_the_planet.quasar.domain.model.settings.NotificationApi
 import es.aria_on_the_planet.quasar.domain.model.settings.NotificationCheckInterval
 import es.aria_on_the_planet.quasar.domain.model.settings.PostMenuItem
@@ -72,7 +73,7 @@ class SettingsPreferencesTest {
             meteredMaxSizeMegabytes = 13,
             dataSaverMaxSizeMegabytes = 1,
         ),
-        embeddedMediaPicker = false,
+        mediaPickerType = MediaPickerType.Embedded,
         notificationCheckInterval = NotificationCheckInterval.Minutes120,
     )
 
@@ -221,6 +222,21 @@ class SettingsPreferencesTest {
         // まとめたキーだけを保存していた (追加より前の) ユーザーにも既定値でオンになる
         val legacy = mutablePreferencesOf(stringSetPreferencesKey("confirm_targets") to setOf("Post"))
         assertEquals(setOf(ConfirmTarget.Post) + DefaultConfirmations, legacy.device().confirmations)
+    }
+
+    @Test
+    fun legacyEmbeddedMediaPickerSwitchIsReadAsPickerType() {
+        // 以前の「埋め込みピッカーを利用する」をオフにしていたら Legacy、オンなら既定 (In-app) のまま
+        val off = mutablePreferencesOf(booleanPreferencesKey("embedded_media_picker") to false)
+        assertEquals(MediaPickerType.Legacy, off.device().mediaPickerType)
+        val on = mutablePreferencesOf(booleanPreferencesKey("embedded_media_picker") to true)
+        assertEquals(MediaPickerType.InApp, on.device().mediaPickerType)
+        // 新しいキーで選び直したらそちらが勝つ (古いキーは書き換えない)
+        val chosen = off.toMutablePreferences().also {
+            DeviceSettingsSchema.writeChanges(it, it.device(), it.device().copy(mediaPickerType = MediaPickerType.Embedded))
+        }
+        assertEquals(MediaPickerType.Embedded, chosen.device().mediaPickerType)
+        assertEquals(setOf("embedded_media_picker", "media_picker_type"), chosen.keyNames())
     }
 
     @Test

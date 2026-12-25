@@ -36,7 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -48,6 +47,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,7 +119,7 @@ import es.aria_on_the_planet.quasar.ui.component.layout.rememberLastNonNull
  * @param barState 外から入力を始めさせる (返信ボタン等。[QuickPostBarState.requestInput])。
  * @param onMediaClick 返信先のメディアのタップ。
  * @param mentionSearch `@user` の補完の候補を引く (既定はサーバ。ギャラリーが差し替える)。
- * @param snackbarHostState 埋め込みのメディアのピッカーが開けなかったことを知らせる先 (バーの上のスナックバー)。
+ * @param mediaPicker メディアのピッカー ([rememberMediaPicker])。中身 ([MediaPicker.Content]) は [QuickComposerHost] が置く。
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -127,7 +127,7 @@ fun QuickPostBar(
     session: ComposerSession,
     hazeState: HazeState,
     onExpand: () -> Unit,
-    snackbarHostState: SnackbarHostState,
+    mediaPicker: MediaPicker,
     modifier: Modifier = Modifier,
     barState: QuickPostBarState = rememberQuickPostBarState(),
     onMediaClick: (MediaClick) -> Unit = {},
@@ -144,7 +144,6 @@ fun QuickPostBar(
     val suggestions by rememberEmojiSuggestions(composer.text, state.emojis)
     val mentionSuggestions by rememberMentionSuggestions(composer.text, mentionSearch)
     val highlight = rememberPostTextHighlight(state.emojis)
-    val openMediaPicker = rememberMediaPicker(session, snackbarHostState)
 
     var emojiPickerOpen by rememberSaveable { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -153,11 +152,14 @@ fun QuickPostBar(
     val attachments = composer.attachments
     val replyTarget = composer.inReplyTo
     val quoteTarget = composer.quote
+    // 本文欄にフォーカスしてキーボードを出す
+    val startInput: () -> Unit = {
+        focusRequester.requestFocus()
+        keyboard?.show()
+    }
+    val currentStartInput by rememberUpdatedState(startInput)
     LaunchedEffect(barState) {
-        for (request in barState.focusRequests) {
-            focusRequester.requestFocus()
-            keyboard?.show()
-        }
+        for (request in barState.focusRequests) currentStartInput()
     }
     // フォーカスは barState に直接書く (ComposerEntryState もそれを見る)。バーが外れたら外れたことにする
     DisposableEffect(barState) { onDispose { barState.focused = false } }
@@ -166,8 +168,9 @@ fun QuickPostBar(
         attachments.none { it.isVideoLike }
 
     // 「戻る」等でキーボードだけ閉じられたら、フォーカスも外して縮める。キーボードが一度出てから閉じたときだけ反応する。
-    // 公開範囲のメニュー・絵文字 / メディアのピッカー・OS 標準のピッカーは別ウィンドウ (別画面) に移るためにキーボードが
-    // 閉じるので、閉じた後もこの画面のウィンドウにフォーカスがあるときだけ縮める (移るのを少し待ってから見る)
+    // 公開範囲のメニュー・絵文字 / メディア (In-app) のピッカー・OS 標準のピッカーは別ウィンドウ (別画面) に移るためにキーボードが
+    // 閉じるので、閉じた後もこの画面のウィンドウにフォーカスがあるときだけ縮める (移るのを少し待ってから見る)。
+    // Embedded のメディアのピッカー (キーボードと入れ替わりに下端に出るパネル) を開いている間も縮めない
     val imeVisible = WindowInsets.isImeVisible
     val windowInfo = LocalWindowInfo.current
     var imeShownWhileFocused by remember { mutableStateOf(false) }
@@ -177,7 +180,7 @@ fun QuickPostBar(
         } else {
             if (imeShownWhileFocused) {
                 delay(WindowFocusSettleMillis)
-                if (barState.focused && windowInfo.isWindowFocused) focusManager.clearFocus()
+                if (barState.focused && windowInfo.isWindowFocused && !mediaPicker.replacesKeyboard) focusManager.clearFocus()
             }
             imeShownWhileFocused = false
         }
@@ -205,10 +208,8 @@ fun QuickPostBar(
                 onClickLabel = startTyping,
                 interactionSource = null,
                 indication = null,
-            ) {
-                focusRequester.requestFocus()
-                keyboard?.show()
-            }
+                onClick = startInput,
+            )
             .animateContentSize(),
     ) {
         ExpandHandle(onExpand = onExpand)
@@ -235,7 +236,7 @@ fun QuickPostBar(
             onEditDescription = { onExpand() },
             onRetry = { session.retryAttachment(it.localId) },
             canAddMore = enabled && canAddMedia,
-            onAdd = openMediaPicker,
+            onAdd = mediaPicker::open,
             height = AttachmentHeight,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
         )
@@ -298,9 +299,12 @@ fun QuickPostBar(
                     enabled = enabled && state.emojis.isNotEmpty(),
                 )
                 AttachMediaButton(
-                    onClick = openMediaPicker,
-                    active = attachments.isNotEmpty(),
-                    enabled = enabled && canAddMedia,
+                    onAttach = mediaPicker::open,
+                    onReturnToKeyboard = startInput,
+                    pickerOpen = mediaPicker.replacesKeyboard,
+                    hasAttachments = attachments.isNotEmpty(),
+                    canAdd = canAddMedia,
+                    enabled = enabled,
                 )
             }
         }
@@ -312,8 +316,7 @@ fun QuickPostBar(
             onSelect = { composer.text.insertEmoji(it) },
             onDismiss = {
                 emojiPickerOpen = false
-                focusRequester.requestFocus()
-                keyboard?.show()
+                startInput()
             },
         )
     }

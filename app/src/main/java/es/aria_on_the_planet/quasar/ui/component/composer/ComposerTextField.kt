@@ -52,7 +52,7 @@ fun ComposerTextField(
     val color = MaterialTheme.colorScheme.onSurface
     BasicTextField(
         state = state,
-        modifier = modifier.fillMaxWidth().heightIn(min = minHeight),
+        modifier = modifier.showKeyboardAfterWindowRefocus(enabled).fillMaxWidth().heightIn(min = minHeight),
         enabled = enabled,
         // アラビア語等は右から左で打てるよう、段落の向きは中身から決める (プレースホルダは UI の文なので画面の向き)
         textStyle = textStyle.copy(color = color).withContentDirection(),

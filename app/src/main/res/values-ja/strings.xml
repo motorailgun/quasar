@@ -291,6 +291,8 @@
     <string name="composer_post_failed">投稿できませんでした: %1$s</string>
     <string name="media_picker_failed">メディアピッカーを開けませんでした。標準のピッカーを試してください</string>
     <string name="media_picker_open_settings">設定を開く</string>
+    <string name="media_picker_expand">すべてのメディアを表示</string>
+    <string name="media_picker_collapse">縮める</string>
     <string name="composer_save">更新</string>
     <string name="composer_save_failed">更新できませんでした: %1$s</string>
     <string name="composer_poll_option">選択肢%1$d</string>
@@ -518,9 +520,15 @@
     <string name="settings_local_network_allowed">許可されています。Android の設定で変更できます</string>
     <string name="settings_local_network_not_allowed">この端末と同じネットワークにあるサーバーを使うのに必要です</string>
     <string name="settings_experimental_note">これらの機能は試験的なもので、正しく動作しないことがあります。今後のアップデートで変更・削除される可能性があります。</string>
-    <string name="settings_embedded_media_picker">埋め込みピッカーを利用する</string>
-    <string name="settings_embedded_media_picker_summary">OS 標準のピッカーの代わりに、アプリ内のシートでメディアを選びます</string>
-    <string name="settings_embedded_media_picker_unavailable">Android 14 以上 (SDK 拡張 15 以上) が必要です</string>
+    <string name="settings_media_picker_type">メディアピッカーの種類</string>
+    <string name="settings_media_picker_legacy">Legacy</string>
+    <string name="settings_media_picker_legacy_summary">OS 標準のピッカーを別画面で開きます</string>
+    <string name="settings_media_picker_in_app">In-app</string>
+    <string name="settings_media_picker_in_app_summary">アプリ内のシートで選びます</string>
+    <string name="settings_media_picker_in_app_unavailable">Android 14 以上 (SDK 拡張 15 以上) が必要です</string>
+    <string name="settings_media_picker_embedded">Embedded</string>
+    <string name="settings_media_picker_embedded_summary">キーボードの代わりに投稿欄の下のパネルで選びます</string>
+    <string name="settings_media_picker_embedded_unavailable">Android 14 以上 (SDK 拡張 23 以上) が必要です</string>
     <string name="settings_unknown_media">不明なメディア</string>
     <string name="settings_unknown_media_fetch_remote">投稿元のサーバーから読み込む</string>
     <string name="settings_unknown_media_fetch_remote_summary">Mastodonが種類を判別できなかったメディアをリモートから取得する</string>

@@ -16,6 +16,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
+import es.aria_on_the_planet.quasar.ui.component.layout.ForegroundScope
 import es.aria_on_the_planet.quasar.ui.component.layout.DeferredPaddingValues
 import es.aria_on_the_planet.quasar.ui.component.icon.Symbols
 import androidx.compose.material3.DrawerState
@@ -297,98 +298,101 @@ fun TimelineScreen(
             )
         },
     ) {
-        QuickComposerHost(
-            drafts = drafts,
-            hazeState = hazeState,
-            snackbarHostState = snackbarHostState,
-            barState = barState,
-            onMediaClick = navigator::openMedia,
-            bottomBar = if (bottomNavigation) {
-                {
-                    TimelineNavigationBar(
-                        selected = ColumnType.entries[pagerState.targetPage],
-                        hazeState = hazeState,
-                        onSelect = selectColumn,
-                    )
-                }
-            } else {
-                null
-            },
-            bottomBarHidden = bottomNavigation && tabsScrolledAway,
-        ) { barSpace ->
-            // 一覧の上端はヘッダ (ステータスバーを含む) の分だけ空ける。一覧自体は画面の最上端から描き、スクロールすると
-            // ステータスバーやヘッダの裏に入る。タブを下に置くときはステータスバーの分だけ (先頭ではヘッダ (≡) を出さない)
-            val topPadding = if (bottomNavigation) statusBarHeight else headerHeight
-            // 一覧の下端はバー (と下の余白・ナビゲーションバー) の分だけ空け、最後の項目がバーに隠れないようにする。
-            // バーの高さは毎フレーム変わりうるので、一覧が測るときに読む
-            val navigationBars = WindowInsets.navigationBars.asPaddingValues()
-            val contentPadding = remember(topPadding, navigationBars, barSpace) {
-                DeferredPaddingValues(top = topPadding) { navigationBars.calculateBottomPadding() + barSpace() }
-            }
-            // トップバーは置かず、ヘッダ (アイコン + タブ) を一覧の上に浮かべる
-            Scaffold { _ ->
-                Box(Modifier.fillMaxSize()) {
-                    val pageSize = remember(visibleColumns) {
-                        if (visibleColumns == 1) PageSize.Fill else ColumnsPageSize(visibleColumns)
-                    }
-                    val dividerColor = MaterialTheme.colorScheme.outlineVariant
-                    HorizontalPager(
-                        state = pagerState,
-                        // 上下ともヘッダ・バーの後ろまで描き (ぼかしの元)、余白は一覧の contentPadding で取る
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .nestedScroll(scrollDirection)
-                            .surfaceBlurSource(hazeState, LocalSurfaceBlurEnabled.current),
-                        key = { ColumnType.entries[it] },
-                        // 2 カラムでは 1 ページを幅の半分にして 2 ページを同時に見せる (スワイプでは 1 カラムずつずれる)
-                        pageSize = pageSize,
-                        // 指を離した後はテーマの spring で吸着させる (Expressive では少し行き過ぎて戻る)
-                        flingBehavior = PagerDefaults.flingBehavior(state = pagerState, snapAnimationSpec = pageSpring),
-                    ) { page ->
-                        val column = ColumnType.entries[page]
-                        // 隣のカラムは指で引き出し始めた時点で読み込む。ボタンで遠くへ飛ぶときに通過するカラムは読まない
-                        val start = startOf(pagerState.settledPage)
-                        val shouldLoad = dragging || page in start until start + visibleColumns
-                        LaunchedEffect(column, shouldLoad) {
-                            if (shouldLoad) viewModel.ensureLoaded(column)
-                        }
-                        ColumnPage(
-                            modifier = if (visibleColumns > 1 && page > 0) {
-                                // 並べたカラムの間の区切り線 (左端)
-                                Modifier.drawBehind {
-                                    drawLine(dividerColor, Offset.Zero, Offset(0f, size.height), strokeWidth = 1.dp.toPx())
-                                }
-                            } else {
-                                Modifier
-                            },
-                            column = column,
-                            state = state,
-                            listState = listStates.getValue(column),
-                            viewModel = viewModel,
-                            topPadding = topPadding,
-                            contentPadding = contentPadding,
-                            onReply = onReply,
-                            onQuote = onQuote,
+        // ドロワーは同じウィンドウの中で上に重なる
+        ForegroundScope(drawerState.targetValue == DrawerValue.Closed) {
+            QuickComposerHost(
+                drafts = drafts,
+                hazeState = hazeState,
+                snackbarHostState = snackbarHostState,
+                barState = barState,
+                onMediaClick = navigator::openMedia,
+                bottomBar = if (bottomNavigation) {
+                    {
+                        TimelineNavigationBar(
+                            selected = ColumnType.entries[pagerState.targetPage],
+                            hazeState = hazeState,
+                            onSelect = selectColumn,
                         )
                     }
-                    StatusBarScrim(Modifier.align(Alignment.TopCenter))
-                    TimelineHeader(
-                        pagerState = pagerState,
-                        visibleColumns = visibleColumns,
-                        hazeState = hazeState,
-                        onSelect = selectColumn,
-                        onOpenMenu = { scope.launch { drawerState.open() } },
-                        // タブを下に置くときは ≡ だけで、それも表示中のカラムの一覧が先頭にいる間は出さない (一覧は
-                        // ステータスバーのすぐ下から描くので、先頭では ≡ が最初のポストに重なる)
-                        showTabs = !bottomNavigation,
-                        // 隠すのは、タブを下に置いていて、表示中のカラムの一覧が出ていて (読み込み中・失敗・空の表示では
-                        // ドロワーを開く手段が無くなるので出す)、その先頭付近にいるときだけ
-                        menuVisible = !(bottomNavigation && listNearTop(ColumnType.entries[pagerState.currentPage])),
-                        hidden = !bottomNavigation && tabsScrolledAway,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
-                    )
+                } else {
+                    null
+                },
+                bottomBarHidden = bottomNavigation && tabsScrolledAway,
+            ) { barSpace ->
+                // 一覧の上端はヘッダ (ステータスバーを含む) の分だけ空ける。一覧自体は画面の最上端から描き、スクロールすると
+                // ステータスバーやヘッダの裏に入る。タブを下に置くときはステータスバーの分だけ (先頭ではヘッダ (≡) を出さない)
+                val topPadding = if (bottomNavigation) statusBarHeight else headerHeight
+                // 一覧の下端はバー (と下の余白・ナビゲーションバー) の分だけ空け、最後の項目がバーに隠れないようにする。
+                // バーの高さは毎フレーム変わりうるので、一覧が測るときに読む
+                val navigationBars = WindowInsets.navigationBars.asPaddingValues()
+                val contentPadding = remember(topPadding, navigationBars, barSpace) {
+                    DeferredPaddingValues(top = topPadding) { navigationBars.calculateBottomPadding() + barSpace() }
+                }
+                // トップバーは置かず、ヘッダ (アイコン + タブ) を一覧の上に浮かべる
+                Scaffold { _ ->
+                    Box(Modifier.fillMaxSize()) {
+                        val pageSize = remember(visibleColumns) {
+                            if (visibleColumns == 1) PageSize.Fill else ColumnsPageSize(visibleColumns)
+                        }
+                        val dividerColor = MaterialTheme.colorScheme.outlineVariant
+                        HorizontalPager(
+                            state = pagerState,
+                            // 上下ともヘッダ・バーの後ろまで描き (ぼかしの元)、余白は一覧の contentPadding で取る
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .nestedScroll(scrollDirection)
+                                .surfaceBlurSource(hazeState, LocalSurfaceBlurEnabled.current),
+                            key = { ColumnType.entries[it] },
+                            // 2 カラムでは 1 ページを幅の半分にして 2 ページを同時に見せる (スワイプでは 1 カラムずつずれる)
+                            pageSize = pageSize,
+                            // 指を離した後はテーマの spring で吸着させる (Expressive では少し行き過ぎて戻る)
+                            flingBehavior = PagerDefaults.flingBehavior(state = pagerState, snapAnimationSpec = pageSpring),
+                        ) { page ->
+                            val column = ColumnType.entries[page]
+                            // 隣のカラムは指で引き出し始めた時点で読み込む。ボタンで遠くへ飛ぶときに通過するカラムは読まない
+                            val start = startOf(pagerState.settledPage)
+                            val shouldLoad = dragging || page in start until start + visibleColumns
+                            LaunchedEffect(column, shouldLoad) {
+                                if (shouldLoad) viewModel.ensureLoaded(column)
+                            }
+                            ColumnPage(
+                                modifier = if (visibleColumns > 1 && page > 0) {
+                                    // 並べたカラムの間の区切り線 (左端)
+                                    Modifier.drawBehind {
+                                        drawLine(dividerColor, Offset.Zero, Offset(0f, size.height), strokeWidth = 1.dp.toPx())
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                                column = column,
+                                state = state,
+                                listState = listStates.getValue(column),
+                                viewModel = viewModel,
+                                topPadding = topPadding,
+                                contentPadding = contentPadding,
+                                onReply = onReply,
+                                onQuote = onQuote,
+                            )
+                        }
+                        StatusBarScrim(Modifier.align(Alignment.TopCenter))
+                        TimelineHeader(
+                            pagerState = pagerState,
+                            visibleColumns = visibleColumns,
+                            hazeState = hazeState,
+                            onSelect = selectColumn,
+                            onOpenMenu = { scope.launch { drawerState.open() } },
+                            // タブを下に置くときは ≡ だけで、それも表示中のカラムの一覧が先頭にいる間は出さない (一覧は
+                            // ステータスバーのすぐ下から描くので、先頭では ≡ が最初のポストに重なる)
+                            showTabs = !bottomNavigation,
+                            // 隠すのは、タブを下に置いていて、表示中のカラムの一覧が出ていて (読み込み中・失敗・空の表示では
+                            // ドロワーを開く手段が無くなるので出す)、その先頭付近にいるときだけ
+                            menuVisible = !(bottomNavigation && listNearTop(ColumnType.entries[pagerState.currentPage])),
+                            hidden = !bottomNavigation && tabsScrolledAway,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .onSizeChanged { headerHeight = with(density) { it.height.toDp() } },
+                        )
+                    }
                 }
             }
         }

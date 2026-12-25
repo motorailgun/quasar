@@ -56,6 +56,8 @@ import es.aria_on_the_planet.quasar.domain.model.characterCount
  *
  * @param account 投稿するアカウント。取得前は `null` (アイコンはプレースホルダ)。
  * @param onAttachMedia メディア追加ボタン (端末のメディアを選ぶ画面を開く)。
+ * @param mediaPickerOpen メディアのピッカーがキーボードの代わりに下端に出ているか。この間のメディア追加ボタンは、入力していた欄に
+ *   戻ってキーボードを出す (キーボードが出たらピッカーは閉じる)。
  * @param onRemoveAttachment 添付の ✕ (アップロードを止めて外す)。
  * @param onRetryAttachment 通信エラーで失敗した添付のタップ。
  * @param onAttachmentDescriptionChange 代替テキストのダイアログで保存したとき。
@@ -82,6 +84,7 @@ fun Composer(
     visibilityEditable: Boolean = true,
     autoFocus: Boolean = false,
     onAttachMedia: () -> Unit = {},
+    mediaPickerOpen: Boolean = false,
     onRemoveAttachment: (DraftAttachment) -> Unit,
     onRetryAttachment: (DraftAttachment) -> Unit = {},
     onAttachmentDescriptionChange: (DraftAttachment, String) -> Unit = { attachment, description ->
@@ -127,6 +130,12 @@ fun Composer(
     val canAddMedia = poll == null && attachments.size < limits.maxMediaAttachments && attachments.none { it.isVideoLike }
     val videoWithOthers = attachments.size > 1 && attachments.any { it.isVideoLike }
     val keyboard = LocalSoftwareKeyboardController.current
+    // ピッカーから、入力していた欄 (本文 / CW) に戻って続けて打てるようにする
+    val returnToKeyboard: () -> Unit = {
+        val requester = if (targetField === state.contentWarning) contentWarningFocusRequester else focusRequester
+        requester.requestFocus()
+        keyboard?.show()
+    }
 
     Column(modifier) {
         Column(
@@ -237,9 +246,12 @@ fun Composer(
             )
             // メディアと投票は同時に付けられない (使えない方は無効の色)
             AttachMediaButton(
-                onClick = onAttachMedia,
-                active = attachments.isNotEmpty(),
-                enabled = enabled && canAddMedia,
+                onAttach = onAttachMedia,
+                onReturnToKeyboard = returnToKeyboard,
+                pickerOpen = mediaPickerOpen,
+                hasAttachments = attachments.isNotEmpty(),
+                canAdd = canAddMedia,
+                enabled = enabled,
             )
             PollButton(
                 checked = poll != null,
@@ -274,10 +286,7 @@ fun Composer(
             onSelect = { emoji -> targetField.insertEmoji(emoji) },
             onDismiss = {
                 pickerOpen = false
-                // 入力していた欄へ戻し、続けて打てるようにする
-                val requester = if (targetField === state.contentWarning) contentWarningFocusRequester else focusRequester
-                requester.requestFocus()
-                keyboard?.show()
+                returnToKeyboard()
             },
         )
     }

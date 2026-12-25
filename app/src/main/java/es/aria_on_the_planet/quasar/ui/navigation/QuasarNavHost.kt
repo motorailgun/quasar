@@ -29,6 +29,7 @@ import androidx.navigation3.ui.NavDisplay
 import es.aria_on_the_planet.quasar.R
 import es.aria_on_the_planet.quasar.data.media.ImagePrepareOptions
 import es.aria_on_the_planet.quasar.ui.account.AccountUiContext
+import es.aria_on_the_planet.quasar.ui.component.layout.ForegroundScope
 import es.aria_on_the_planet.quasar.ui.component.account.LocalAccountActions
 import es.aria_on_the_planet.quasar.data.account.AccountContext
 import es.aria_on_the_planet.quasar.di.AppContainer
@@ -218,74 +219,78 @@ fun QuasarNavHost(
         LocalOpenMediaPickerSettings provides openMediaPickerSettings,
     ) {
         Box(Modifier.fillMaxSize()) {
-            NavDisplay(
-                backStack = backStack,
-                onBack = {
-                    backDamping.onBack()
-                    navigator.back()
-                },
-                entryDecorators = listOf(
-                    rememberSaveableStateHolderNavEntryDecorator(),
-                    rememberViewModelStoreNavEntryDecorator(),
-                    rememberPredictiveBackDampingDecorator(backDamping),
-                ),
-                sceneStrategies = sceneStrategies,
-                transitionSpec = { pushTransition() },
-                popTransitionSpec = { popTransition() },
-                predictivePopTransitionSpec = { predictivePopTransition(backDamping.settings.transitionMillis) },
-                entryProvider = entryProvider {
-                    entry<Route.Login> {
-                        // ログイン中なら追加のログイン (戻るボタンで今のアカウントに戻る)
-                        LoginScreen(container.oauthLogin, onBack = if (account != null) navigator::back else null)
-                    }
-                    entry<Route.Relogin> {
-                        WithSession(account) { ui ->
-                            val stored by container.accountStore.state.collectAsStateWithLifecycle()
-                            val target = stored.find(ui.account.key)
-                            LoginScreen(
-                                container.oauthLogin,
-                                onBack = navigator::back,
-                                relogin = target?.let { ReloginTarget(it.key, it.serverUrl, it.label) },
-                            )
+            // 編集の投稿欄 (PostEditorHost) は全画面の上に重なる
+            val editor = account?.let { it.postEditStore.editor.collectAsStateWithLifecycle().value }
+            ForegroundScope(editor == null) {
+                NavDisplay(
+                    backStack = backStack,
+                    onBack = {
+                        backDamping.onBack()
+                        navigator.back()
+                    },
+                    entryDecorators = listOf(
+                        rememberSaveableStateHolderNavEntryDecorator(),
+                        rememberViewModelStoreNavEntryDecorator(),
+                        rememberPredictiveBackDampingDecorator(backDamping),
+                    ),
+                    sceneStrategies = sceneStrategies,
+                    transitionSpec = { pushTransition() },
+                    popTransitionSpec = { popTransition() },
+                    predictivePopTransitionSpec = { predictivePopTransition(backDamping.settings.transitionMillis) },
+                    entryProvider = entryProvider<NavKey> {
+                        entry<Route.Login> {
+                            // ログイン中なら追加のログイン (戻るボタンで今のアカウントに戻る)
+                            LoginScreen(container.oauthLogin, onBack = if (account != null) navigator::back else null)
                         }
-                    }
-                    entry<Route.Timeline> {
-                        WithSession(account) {
-                            TimelineEntry(container, it, showColumnFlow, onAddAccount = { backStack.add(Route.Login) })
+                        entry<Route.Relogin> {
+                            WithSession(account) { ui ->
+                                val stored by container.accountStore.state.collectAsStateWithLifecycle()
+                                val target = stored.find(ui.account.key)
+                                LoginScreen(
+                                    container.oauthLogin,
+                                    onBack = navigator::back,
+                                    relogin = target?.let { ReloginTarget(it.key, it.serverUrl, it.label) },
+                                )
+                            }
                         }
-                    }
-                    entry<Route.Profile>(metadata = DetailPanelSceneStrategy.panel()) { key -> WithSession(account) { ProfileEntry(container, it, key, navigator) } }
-                    entry<Route.FollowList>(metadata = DetailPanelSceneStrategy.panel()) { key -> WithSession(account) { FollowListEntry(it, key, navigator) } }
-                    entry<Route.Hashtag>(metadata = DetailPanelSceneStrategy.panel()) { key -> WithSession(account) { HashtagEntry(it, key, navigator) } }
-                    entry<Route.PersonalPosts>(metadata = DetailPanelSceneStrategy.panel()) { key ->
-                        WithSession(account) { PersonalPostsEntry(it, key, navigator) }
-                    }
-                    entry<Route.Search>(metadata = DetailPanelSceneStrategy.panel()) {
-                        WithSession(account) { SearchEntry(it, navigator) }
-                    }
-                    entry<Route.FollowRequests>(metadata = DetailPanelSceneStrategy.panel()) {
-                        WithSession(account) { FollowRequestsEntry(it, navigator) }
-                    }
-                    entry<Route.AccountReactions>(metadata = DetailPanelSceneStrategy.panel()) { key ->
-                        WithSession(account) { AccountReactionsEntry(it, key, navigator) }
-                    }
-                    entry<Route.PostReactions>(metadata = DetailPanelSceneStrategy.panel()) { key ->
-                        WithSession(account) { PostReactionsEntry(it, key, navigator) }
-                    }
-                    entry<Route.Post>(metadata = DetailPanelSceneStrategy.panel()) { key -> WithSession(account) { PostEntry(it, key, navigator) } }
-                    entry<Route.PostHistory>(metadata = DetailPanelSceneStrategy.panel()) { key ->
-                        WithSession(account) { PostHistoryEntry(it, key, navigator) }
-                    }
-                    entry<Route.OpenLink>(metadata = DetailPanelSceneStrategy.panel()) { key ->
-                        WithSession(account) { ui ->
-                            OpenLinkEntry(ui, key, navigator) { backStack.replace(key, it) }
+                        entry<Route.Timeline> {
+                            WithSession(account) {
+                                TimelineEntry(container, it, showColumnFlow, onAddAccount = { backStack.add(Route.Login) })
+                            }
                         }
-                    }
-                    entry<Route.Composer> { key -> WithSession(account) { ComposerEntry(it, key, navigator) } }
-                    mediaViewerEntry(container, onBack = navigator::back)
-                    settingsEntries(container, account, navigator) { backStack.add(it) }
-                },
-            )
+                        entry<Route.Profile>(metadata = DetailPanelSceneStrategy.panel()) { key -> WithSession(account) { ProfileEntry(container, it, key, navigator) } }
+                        entry<Route.FollowList>(metadata = DetailPanelSceneStrategy.panel()) { key -> WithSession(account) { FollowListEntry(it, key, navigator) } }
+                        entry<Route.Hashtag>(metadata = DetailPanelSceneStrategy.panel()) { key -> WithSession(account) { HashtagEntry(it, key, navigator) } }
+                        entry<Route.PersonalPosts>(metadata = DetailPanelSceneStrategy.panel()) { key ->
+                            WithSession(account) { PersonalPostsEntry(it, key, navigator) }
+                        }
+                        entry<Route.Search>(metadata = DetailPanelSceneStrategy.panel()) {
+                            WithSession(account) { SearchEntry(it, navigator) }
+                        }
+                        entry<Route.FollowRequests>(metadata = DetailPanelSceneStrategy.panel()) {
+                            WithSession(account) { FollowRequestsEntry(it, navigator) }
+                        }
+                        entry<Route.AccountReactions>(metadata = DetailPanelSceneStrategy.panel()) { key ->
+                            WithSession(account) { AccountReactionsEntry(it, key, navigator) }
+                        }
+                        entry<Route.PostReactions>(metadata = DetailPanelSceneStrategy.panel()) { key ->
+                            WithSession(account) { PostReactionsEntry(it, key, navigator) }
+                        }
+                        entry<Route.Post>(metadata = DetailPanelSceneStrategy.panel()) { key -> WithSession(account) { PostEntry(it, key, navigator) } }
+                        entry<Route.PostHistory>(metadata = DetailPanelSceneStrategy.panel()) { key ->
+                            WithSession(account) { PostHistoryEntry(it, key, navigator) }
+                        }
+                        entry<Route.OpenLink>(metadata = DetailPanelSceneStrategy.panel()) { key ->
+                            WithSession(account) { ui ->
+                                OpenLinkEntry(ui, key, navigator) { backStack.replace(key, it) }
+                            }
+                        }
+                        entry<Route.Composer> { key -> WithSession(account) { ComposerEntry(it, key, navigator) } }
+                        mediaViewerEntry(container, onBack = navigator::back)
+                        settingsEntries(container, account, navigator) { backStack.add(it) }
+                    }.trackingForeground(backStack),
+                )
+            }
             account?.let { PostEditorHost(it.postEditStore) }
         }
     }

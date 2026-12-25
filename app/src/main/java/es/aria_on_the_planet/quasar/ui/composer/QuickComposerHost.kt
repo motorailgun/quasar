@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.HazeState
 import es.aria_on_the_planet.quasar.R
 import es.aria_on_the_planet.quasar.ui.component.composer.MentionSearch
+import es.aria_on_the_planet.quasar.ui.component.layout.ForegroundScope
 import es.aria_on_the_planet.quasar.ui.component.media.MediaClick
 
 /**
@@ -107,11 +108,11 @@ fun QuickComposerHost(
     // 下端に置くもの (システムのナビゲーションバーの分を含む) の高さ。無ければ 0
     var bottomBarHeight by remember { mutableStateOf(0.dp) }
     val systemBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    // 埋め込みのメディアのピッカー (キーボードの代わりに下端に出るパネル)。バーはキーボードと同じくその上に乗る
+    // メディアのピッカー。キーボードの代わりに下端に出るものなら、バーはキーボードと同じくその上に乗る
     val mediaPicker = if (session != null) rememberMediaPicker(session, snackbarHostState) else null
-    // 下端のキーボード (またはパネル)
-    val ime = WindowInsets.ime.union(mediaPicker?.panelInsets ?: WindowInsets(0))
-    // バーを乗せる下端: キーボード (パネル) と、下端に置くもの (無ければシステムのナビゲーションバー) の高い方
+    // 下端のキーボード (またはピッカー)
+    val ime = WindowInsets.ime.union(mediaPicker?.bottomInsets ?: WindowInsets(0))
+    // バーを乗せる下端: キーボード (ピッカー) と、下端に置くもの (無ければシステムのナビゲーションバー) の高い方
     val bottomInsets = ime.union(
         if (bottomBar != null) WindowInsets(bottom = bottomBarHeight) else WindowInsets.navigationBars,
     )
@@ -241,22 +242,22 @@ fun QuickComposerHost(
             exit = shrinkVertically(shrinkTowards = Alignment.Bottom) + fadeOut(),
         ) {
             session?.let {
-                ComposerScreen(
-                    session = it,
-                    active = transition.targetState == EnterExitState.Visible,
-                    onClose = { expanded = false },
-                    onFinish = {
-                        expanded = false
-                        drafts.finish()
-                    },
-                    keepDraftOnClose = true,
-                    mentionSearch = mentionSearch ?: it::searchMentions,
-                )
+                ForegroundScope(transition.targetState == EnterExitState.Visible) {
+                    ComposerScreen(
+                        session = it,
+                        onClose = { expanded = false },
+                        onFinish = {
+                            expanded = false
+                            drafts.finish()
+                        },
+                        keepDraftOnClose = true,
+                        mentionSearch = mentionSearch ?: it::searchMentions,
+                    )
+                }
             }
         }
-        // 埋め込みのメディアのピッカー。キーボードと同じく画面の下端に全幅で出る (下端に置くもの・バーの下の覆いより上)
-        // フル画面を開いたらバーのパネルはすぐ閉じる (ピッカーはウィンドウより上に描かれ、フル画面に重なってしまう)
-        mediaPicker?.let { MediaPickerPanelSlot(it, enabled = !expanded) }
+        // バーのメディアのピッカー (下端に置くもの・バーの下の覆いより上)。フル画面はバーを覆う
+        ForegroundScope(!expanded) { mediaPicker?.Content() }
     }
 }
 

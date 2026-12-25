@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.aria_on_the_planet.quasar.R
+import es.aria_on_the_planet.quasar.ui.component.layout.ForegroundScope
 import es.aria_on_the_planet.quasar.ui.component.layout.rememberLastNonNull
 
 /**
@@ -41,13 +42,14 @@ fun PostEditorHost(store: PostEditStore) {
         exit = slideOutVertically { it } + fadeOut(),
     ) {
         lastEditor?.let { session ->
-            ComposerScreen(
-                session = session,
-                active = transition.targetState == EnterExitState.Visible,
-                onClose = store::close,
-                onFinish = store::close,
-                keepDraftOnClose = false,
-            )
+            ForegroundScope(transition.targetState == EnterExitState.Visible) {
+                ComposerScreen(
+                    session = session,
+                    onClose = store::close,
+                    onFinish = store::close,
+                    keepDraftOnClose = false,
+                )
+            }
         }
     }
 }

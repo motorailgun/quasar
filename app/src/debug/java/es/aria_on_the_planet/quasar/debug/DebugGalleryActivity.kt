@@ -4,7 +4,9 @@ import es.aria_on_the_planet.quasar.ui.personal.PersonalPostList
 import android.os.Build
 import android.content.Context
 import es.aria_on_the_planet.quasar.ui.component.composer.isEmbeddedPhotoPickerAvailable
+import es.aria_on_the_planet.quasar.ui.component.composer.EmbeddedMediaPicker
 import es.aria_on_the_planet.quasar.ui.component.composer.MediaPickerPanel
+import es.aria_on_the_planet.quasar.ui.navigation.trackingForeground
 import es.aria_on_the_planet.quasar.ui.component.composer.MediaPickerPanelState
 import es.aria_on_the_planet.quasar.ui.component.composer.MediaPickerSheet
 import es.aria_on_the_planet.quasar.ui.composer.LocalMediaPickerType
@@ -168,7 +170,7 @@ class DebugGalleryActivity : ComponentActivity() {
                             rememberViewModelStoreNavEntryDecorator(),
                         ),
                         sceneStrategies = remember { listOf(OverlaySceneStrategy()) },
-                        entryProvider = entryProvider {
+                        entryProvider = entryProvider<NavKey> {
                             entry<GalleryHome> {
                                 if (scenario == null) {
                                     GalleryIndex(onBack = ::finish, onOpen = { startActivity(newIntent(this@DebugGalleryActivity, it, overrides)) })
@@ -177,7 +179,7 @@ class DebugGalleryActivity : ComponentActivity() {
                                 }
                             }
                             mediaViewerEntry(container, onBack = navigator::back)
-                        },
+                        }.trackingForeground(backStack),
                     )
                 }
             }
@@ -605,6 +607,23 @@ private fun PickerSheets(emojis: List<CustomEmoji>) {
     var media by remember { mutableStateOf(setOf<Uri>()) }
     val scope = rememberCoroutineScope()
     val panel = remember { MediaPickerPanelState(scope) }
+    // シート・パネル共通の中身
+    val picker: @Composable (expanded: Boolean, scrolling: Boolean, onDone: () -> Unit, onError: () -> Unit) -> Unit =
+        { expanded, scrolling, onDone, onError ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isEmbeddedPhotoPickerAvailable()) {
+                EmbeddedMediaPicker(
+                    attached = media,
+                    maxItems = 4,
+                    expanded = expanded,
+                    collapsedModeScrolling = scrolling,
+                    onSelect = { media = media + it },
+                    onDeselect = { media = media - it.toSet() },
+                    onDone = onDone,
+                    onError = { onError() },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = { emojiOpen = true }) { Text("Emoji sheet") }
@@ -613,29 +632,18 @@ private fun PickerSheets(emojis: List<CustomEmoji>) {
             Text("Emoji: ${picked.joinToString(" ") { ":$it:" }}")
             Text("Media: ${media.size}")
         }
-        if (panel.isOpen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isCollapsedScrollingPhotoPickerAvailable()) {
-            MediaPickerPanel(
-                state = panel,
-                attached = media,
-                maxItems = 4,
-                onSelect = { media = media + it },
-                onDeselect = { media = media - it.toSet() },
-                onDone = { panel.close() },
-                onError = { panel.close(animate = false) },
-            )
+        if (panel.isOpen) {
+            MediaPickerPanel(panel) { expanded ->
+                picker(expanded, true, { panel.close() }, { panel.close(animate = false) })
+            }
         }
     }
     if (emojiOpen) {
         EmojiPickerSheet(emojis = emojis, onSelect = { picked = picked + it.shortcode }, onDismiss = { emojiOpen = false })
     }
-    if (mediaSheetOpen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isEmbeddedPhotoPickerAvailable()) {
-        MediaPickerSheet(
-            selected = media,
-            maxItems = 4,
-            onSelect = { media = media + it },
-            onDeselect = { media = media - it.toSet() },
-            onDismiss = { mediaSheetOpen = false },
-            onError = { mediaSheetOpen = false },
-        )
+    if (mediaSheetOpen) {
+        MediaPickerSheet(onDismiss = { mediaSheetOpen = false }) { expanded, close ->
+            picker(expanded, false, close) { mediaSheetOpen = false }
+        }
     }
 }

@@ -5,39 +5,36 @@ import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.aria_on_the_planet.quasar.R
-import es.aria_on_the_planet.quasar.ui.component.composer.LastKeyboardHeight
+import es.aria_on_the_planet.quasar.ui.component.composer.EmbeddedMediaPicker
 import es.aria_on_the_planet.quasar.ui.component.composer.MediaPickerPanel
 import es.aria_on_the_planet.quasar.ui.component.composer.MediaPickerPanelState
 import es.aria_on_the_planet.quasar.ui.component.composer.MediaPickerSheet
 import es.aria_on_the_planet.quasar.ui.component.composer.effective
-import es.aria_on_the_planet.quasar.ui.component.composer.isCollapsedScrollingPhotoPickerAvailable
 import es.aria_on_the_planet.quasar.ui.component.composer.isEmbeddedPhotoPickerAvailable
+import es.aria_on_the_planet.quasar.ui.component.layout.LocalInForeground
 import es.aria_on_the_planet.quasar.domain.model.settings.MediaPickerType
 import kotlinx.coroutines.launch
 
@@ -51,61 +48,52 @@ val LocalMediaPickerType = staticCompositionLocalOf { MediaPickerType.InApp }
 val LocalOpenMediaPickerSettings = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /**
- * 投稿欄 1 つ分のメディアのピッカー ([rememberMediaPicker] で作る)。開き方は設定 ([LocalMediaPickerType]) の種類のうち、
- * この端末で使えるもの ([effective]):
+ * 投稿欄 1 つ分のメディアのピッカー ([rememberMediaPicker] で作る)。種類 ([MediaPickerType]) ごとの違いはこの実装の中だけにあり、
+ * 投稿欄はどの種類かを知らない。投稿欄は次の 2 つをする:
  *
- * * [MediaPickerType.Legacy]: OS 標準の Photo Picker を別画面で開く。
- * * [MediaPickerType.InApp]: 埋め込みのピッカーを下からのシート ([MediaPickerSheet]、別ウィンドウ) で開く。[rememberMediaPicker] が描く。
- * * [MediaPickerType.Embedded]: 埋め込みのピッカーをキーボードの代わりに画面の下端のパネルで開く ([MediaPickerPanelSlot] が描く)。
- *   投稿欄は [panelInsets] を `WindowInsets.ime` と合わせて避け、パネルの上に乗る。
+ * * 画面いっぱいの入れ物の、投稿欄より後 (上) に [Content] を置く。
+ * * 下端を避けるとき、キーボード (`WindowInsets.ime`) と [bottomInsets] を合わせる。
  */
 @Stable
-class MediaPicker internal constructor(
-    internal val session: ComposerSession,
-    internal val panel: MediaPickerPanelState,
-) {
-    internal var type = MediaPickerType.Legacy
-    internal var openSystemPicker: () -> Unit = {}
-    internal var openSheet: () -> Unit = {}
-    internal var hideKeyboard: () -> Unit = {}
-    internal var notifyError: () -> Unit = {}
+interface MediaPicker {
+    /** キーボードの代わりに下端に出ているか。この間は、キーボードが閉じても入力中として扱う。 */
+    val replacesKeyboard: Boolean get() = false
 
-    /** 埋め込みのピッカーのパネルを開いているか。 */
-    val isPanelOpen: Boolean get() = panel.isOpen
+    /** 下端で占めている高さ。 */
+    val bottomInsets: WindowInsets get() = NoInsets
 
-    /** 下端でパネルが占めている高さ。投稿欄の配置で `WindowInsets.ime` と合わせる。 */
-    val panelInsets: WindowInsets get() = panel.insets
+    /** 開く。もう開いていれば何もしない。 */
+    fun open()
 
-    /** ピッカーを開く。シート・パネルならキーボードを閉じてから出す。 */
-    fun open() {
-        when (type.effective()) {
-            MediaPickerType.Legacy -> openSystemPicker()
-            MediaPickerType.InApp -> {
-                hideKeyboard()
-                openSheet()
-            }
-            MediaPickerType.Embedded -> {
-                hideKeyboard()
-                panel.open()
-            }
-        }
-    }
+    /** 開いている間、この画面に描くもの (OS 標準のピッカーのように別画面なら何も無い)。 */
+    @Composable
+    fun Content() = Unit
 }
 
+private val NoInsets = WindowInsets(0)
+
 /**
- * [session] にメディアを添付するピッカーを作る (投稿画面・クイック投稿バー共通)。In-app のシートはここで描く (別ウィンドウなので
- * 呼び出す場所のレイアウトには影響しない)。Embedded のパネルは呼び出し側が [MediaPickerPanelSlot] で画面の下端に置く。
+ * [session] にメディアを添付するピッカーを作る (投稿画面・クイック投稿バー共通)。種類は設定 ([LocalMediaPickerType]) のうち、
+ * この端末で使えるもの ([effective])。いずれも権限は要らない。
  *
- * 埋め込みのピッカー (シート・パネル) が開けなかったら、閉じて [snackbarHostState] で知らせる (OS 標準のピッカーに替えるよう
- * 促し、設定を開けるなら「設定を開く」を付ける)。代わりに OS 標準のピッカーを開くことはしない。
+ * 埋め込みのピッカーが開けなかったら、閉じて [snackbarHostState] で知らせる (OS 標準のピッカーに替えるよう促し、設定を
+ * 開けるなら「設定を開く」を付ける)。代わりに OS 標準のピッカーを開くことはしない。
  */
 @Composable
-fun rememberMediaPicker(session: ComposerSession, snackbarHostState: SnackbarHostState): MediaPicker {
+fun rememberMediaPicker(session: ComposerSession, snackbarHostState: SnackbarHostState): MediaPicker =
+    when (LocalMediaPickerType.current.effective()) {
+        MediaPickerType.Legacy -> rememberSystemMediaPicker(session)
+        MediaPickerType.InApp -> rememberSheetMediaPicker(session, rememberMediaPickerErrorNotifier(snackbarHostState))
+        MediaPickerType.Embedded -> rememberPanelMediaPicker(session, rememberMediaPickerErrorNotifier(snackbarHostState))
+    }
+
+/** [MediaPickerType.Legacy]: OS 標準の Photo Picker を別画面で開く。 */
+@Composable
+private fun rememberSystemMediaPicker(session: ComposerSession): MediaPicker {
     val state by session.state.collectAsStateWithLifecycle()
     val composer = session.composer
-    val limits = state.limits
     // 複数選択は 2 枚以上でしか使えないので、残り 1 枚なら単一選択
-    val remaining = limits.maxMediaAttachments - composer.attachments.size
+    val remaining = state.limits.maxMediaAttachments - composer.attachments.size
     // contract は覚えておく: rememberLauncherForActivityResult は contract をキーに登録し直すので (equals が無い)、
     // 毎回作ると組み立て直すたびに登録を外して付け直すことになる
     val maxItems = remaining.coerceAtLeast(2)
@@ -115,117 +103,139 @@ fun rememberMediaPicker(session: ComposerSession, snackbarHostState: SnackbarHos
     val pickSingle = rememberLauncherForActivityResult(singleContract) { uri ->
         if (uri != null) session.addMedia(listOf(uri))
     }
-    val type = LocalMediaPickerType.current
-    val keyboard = LocalSoftwareKeyboardController.current
-    val notifyError = rememberMediaPickerErrorNotifier(snackbarHostState)
-    val scope = rememberCoroutineScope()
-    val picker = remember(session) { MediaPicker(session, MediaPickerPanelState(scope)) }
-    var sheetOpen by rememberSaveable { mutableStateOf(false) }
-
-    // 版の確かめ (SDK_INT と SDK 拡張) は lint のため。種類 (effective) が使えるものに落としてあるので実際には常に満たす
-    if (sheetOpen && type.effective() == MediaPickerType.InApp &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isEmbeddedPhotoPickerAvailable()
-    ) {
-        MediaPickerSheet(
-            // 埋め込みのピッカーで選んだもの (content:// の URI) を選択済みとして渡す
-            selected = remember { composer.attachments.mapNotNull { it.previewUri?.toUri() }.toSet() },
-            maxItems = limits.maxMediaAttachments,
-            onSelect = session::addMedia,
-            onDeselect = session::removeMedia,
-            onDismiss = { sheetOpen = false },
-            onError = { error ->
-                Log.w("MediaPicker", "Embedded photo picker failed", error)
-                // 1 つの失敗で何度も来ることがある (ピッカーのプロセスが落ちると、接続の切断と Binder の死亡の 2 回)
-                if (sheetOpen) {
-                    sheetOpen = false
-                    notifyError()
-                }
-            },
-        )
+    val launch by rememberUpdatedState {
+        // 動画は単独でしか付けられないので、既に画像があれば画像だけ選ばせる
+        val type = if (composer.attachments.isEmpty()) {
+            ActivityResultContracts.PickVisualMedia.ImageAndVideo
+        } else {
+            ActivityResultContracts.PickVisualMedia.ImageOnly
+        }
+        val request = PickVisualMediaRequest(type)
+        if (remaining >= 2) pickMultiple.launch(request) else if (remaining == 1) pickSingle.launch(request)
     }
-
-    SideEffect {
-        picker.type = type
-        picker.openSheet = { sheetOpen = true }
-        picker.hideKeyboard = { keyboard?.hide() }
-        picker.notifyError = notifyError
-        picker.openSystemPicker = {
-            // 動画は単独でしか付けられないので、既に画像があれば画像だけ選ばせる
-            val type = if (composer.attachments.isEmpty()) {
-                ActivityResultContracts.PickVisualMedia.ImageAndVideo
-            } else {
-                ActivityResultContracts.PickVisualMedia.ImageOnly
-            }
-            val request = PickVisualMediaRequest(type)
-            if (remaining >= 2) pickMultiple.launch(request) else if (remaining == 1) pickSingle.launch(request)
+    return remember {
+        object : MediaPicker {
+            override fun open() = launch()
         }
     }
-    return picker
 }
 
-/**
- * [picker] の埋め込みのパネル ([MediaPickerType.Embedded]) を置く所。投稿欄の画面いっぱいに、投稿欄より後 (上) に置く。パネルを開いていなくても置いておく
- * (キーボードの高さを覚え、キーボードが出たらパネルを閉じる)。
- *
- * パネルとキーボードは入れ替わる: パネルを開くとキーボードを閉じ (パネルはキーボードの裏にすぐ出る)、パネルを開いている間に
- * キーボードが出たら (本文欄のタップ等)、出し終えたところでパネルを閉じる。高さは揃えてあるので投稿欄は動かない。
- *
- * [enabled] が `false` になったら (投稿欄ごと閉じ始めた・バーの上にフル画面を開いた)、その場でピッカーを外して閉じる。
- * ピッカーは Compose の切り抜き・透明度が効かず、ウィンドウより上に描かれるので、閉じていく画面の上に残って見えてしまう。
- */
-@OptIn(ExperimentalLayoutApi::class)
+/** [MediaPickerType.InApp]: 埋め込みのピッカーを下からのシート (別ウィンドウ) で開く。 */
 @Composable
-fun MediaPickerPanelSlot(picker: MediaPicker, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    val panel = picker.panel
-    LaunchedEffect(enabled, panel) {
-        if (!enabled) panel.close(animate = false)
+private fun rememberSheetMediaPicker(session: ComposerSession, notifyError: () -> Unit): MediaPicker {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val open = rememberSaveable { mutableStateOf(false) }
+    return remember(session, keyboard, notifyError, open) { SheetMediaPicker(session, open, { keyboard?.hide() }, notifyError) }
+}
+
+private class SheetMediaPicker(
+    private val session: ComposerSession,
+    openState: MutableState<Boolean>,
+    private val hideKeyboard: () -> Unit,
+    private val notifyError: () -> Unit,
+) : MediaPicker {
+    private var isOpen by openState
+
+    override fun open() {
+        hideKeyboard()
+        isOpen = true
     }
-    val density = LocalDensity.current
-    val ime = WindowInsets.ime
-    val imeTarget = WindowInsets.imeAnimationTarget
-    LaunchedEffect(panel, density) {
-        var targetShown: Boolean? = null
-        var closeWhenShown = false
-        snapshotFlow { ime.getBottom(density) to imeTarget.getBottom(density) }.collect { (current, target) ->
-            val shown = target > 0
-            // 出し終えたキーボードの高さを覚える (パネルを同じ高さで開く)
-            if (shown && current == target) LastKeyboardHeight.px = current
-            // キーボードが出始めたら、出し終えたところでパネルを閉じる (出し始めに閉じると投稿欄が一度下がる)
-            if (shown && targetShown == false) closeWhenShown = true
-            if (!shown) closeWhenShown = false
-            targetShown = shown
-            if (closeWhenShown && current == target) {
-                closeWhenShown = false
-                panel.close(animate = false)
-            }
+
+    @Composable
+    override fun Content() {
+        if (!isOpen) return
+        MediaPickerSheet(onDismiss = { isOpen = false }) { expanded, close ->
+            SessionMediaPicker(
+                session = session,
+                expanded = expanded,
+                onDone = close,
+                onError = {
+                    if (isOpen) {
+                        isOpen = false
+                        notifyError()
+                    }
+                },
+            )
         }
     }
-    if (enabled && panel.isOpen &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isCollapsedScrollingPhotoPickerAvailable()
-    ) {
-        val session = picker.session
-        val state by session.state.collectAsStateWithLifecycle()
-        val attachments = session.composer.attachments
-        // 埋め込みのピッカーで選んだもの (content:// の URI) を選択済みとして渡す
-        val attached = remember(attachments) { attachments.mapNotNull { it.previewUri?.toUri() }.toSet() }
-        MediaPickerPanel(
-            state = panel,
-            attached = attached,
-            maxItems = state.limits.maxMediaAttachments,
-            onSelect = session::addMedia,
-            onDeselect = session::removeMedia,
-            onDone = { panel.close() },
-            onError = { error ->
-                Log.w("MediaPicker", "Embedded photo picker failed", error)
-                // 1 つの失敗で何度も来ることがある (ピッカーのプロセスが落ちると、接続の切断と Binder の死亡の 2 回)
-                if (panel.isOpen) {
-                    panel.close(animate = false)
-                    picker.notifyError()
-                }
-            },
-            modifier = modifier,
-        )
+}
+
+/** [MediaPickerType.Embedded]: 埋め込みのピッカーを、キーボードの代わりに画面の下端のパネルで開く。 */
+@Composable
+private fun rememberPanelMediaPicker(session: ComposerSession, notifyError: () -> Unit): MediaPicker {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val scope = rememberCoroutineScope()
+    val panel = remember(session) { MediaPickerPanelState(scope) }
+    return remember(session, keyboard, notifyError, panel) { PanelMediaPicker(session, panel, { keyboard?.hide() }, notifyError) }
+}
+
+private class PanelMediaPicker(
+    private val session: ComposerSession,
+    private val panel: MediaPickerPanelState,
+    private val hideKeyboard: () -> Unit,
+    private val notifyError: () -> Unit,
+) : MediaPicker {
+    override val replacesKeyboard: Boolean get() = panel.isOpen
+    override val bottomInsets: WindowInsets get() = panel.insets
+
+    override fun open() {
+        hideKeyboard()
+        panel.open()
     }
+
+    @Composable
+    override fun Content() {
+        // ピッカーはウィンドウより上に描かれるので、別の画面・ドロワー等に覆われ始めたらその場で外して閉じる
+        val inForeground = LocalInForeground.current
+        LaunchedEffect(inForeground) {
+            if (!inForeground) panel.close(animate = false)
+        }
+        if (!inForeground || !panel.isOpen) return
+        MediaPickerPanel(panel) { expanded ->
+            SessionMediaPicker(
+                session = session,
+                expanded = expanded,
+                collapsedModeScrolling = true,
+                onDone = { panel.close() },
+                onError = {
+                    if (panel.isOpen) {
+                        panel.close(animate = false)
+                        notifyError()
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** [session] の添付とつながった埋め込みのピッカー (シート・パネルの中身)。[onError] は 1 つの失敗で何度も来ることがある。 */
+@Composable
+private fun SessionMediaPicker(
+    session: ComposerSession,
+    expanded: Boolean,
+    onDone: () -> Unit,
+    onError: () -> Unit,
+    collapsedModeScrolling: Boolean = false,
+) {
+    // lint のための確かめ。種類は使えるもの (effective) に落としてあるので、実際には常に満たす
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || !isEmbeddedPhotoPickerAvailable()) return
+    val state by session.state.collectAsStateWithLifecycle()
+    val attachments = session.composer.attachments
+    EmbeddedMediaPicker(
+        // 埋め込みのピッカーで選んだもの (content:// の URI) を選択済みとして渡す
+        attached = remember(attachments) { attachments.mapNotNull { it.previewUri?.toUri() }.toSet() },
+        maxItems = state.limits.maxMediaAttachments,
+        expanded = expanded,
+        collapsedModeScrolling = collapsedModeScrolling,
+        onSelect = session::addMedia,
+        onDeselect = session::removeMedia,
+        onDone = onDone,
+        onError = { error ->
+            Log.w("MediaPicker", "Embedded photo picker failed", error)
+            onError()
+        },
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 /** 埋め込みのピッカーが開けなかったことを [snackbarHostState] に出す関数。設定を開けるなら「設定を開く」を付ける。 */

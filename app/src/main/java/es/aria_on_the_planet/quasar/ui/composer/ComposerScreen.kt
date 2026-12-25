@@ -62,8 +62,9 @@ import es.aria_on_the_planet.quasar.ui.navigation.LocalNavigator
  *   `false` なら変更があるとき ([ComposerSession.hasChanges]) は破棄の確認を出す (下書きを残さない使い方。編集・共有)。
  * @param notice スナックバーで知らせること (共有で添付できなかったメディアの件数等)。出したら [onNoticeShown]。
  * @param mentionSearch `@user` の補完の候補を引く (既定はサーバ。ギャラリーが差し替える)。
- * @param active `false` になったら (閉じるアニメーションの始まり) 埋め込みのメディアのピッカーを閉じる。ピッカーは
- *   ウィンドウより上に描かれるので、開いたままだと閉じていく画面の上に残って見える。
+ *
+ * アニメーションで出入りさせるときは [es.aria_on_the_planet.quasar.ui.component.layout.ForegroundScope] で包み、閉じ始めたことを
+ * 伝える (メディアのピッカーが閉じていく画面の上に残らないように)。
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -76,7 +77,6 @@ fun ComposerScreen(
     notice: String? = null,
     onNoticeShown: () -> Unit = {},
     mentionSearch: MentionSearch = session::searchMentions,
-    active: Boolean = true,
 ) {
     val state by session.state.collectAsStateWithLifecycle()
     val composer = session.composer
@@ -106,7 +106,6 @@ fun ComposerScreen(
         }
     }
 
-    // 埋め込みのピッカーはキーボードの代わりに下端に出る (投稿欄はその上に乗る)
     val mediaPicker = rememberMediaPicker(session, snackbarHostState)
     val replyTarget = composer.inReplyTo
     val quoteTarget = composer.quote
@@ -157,8 +156,8 @@ fun ComposerScreen(
                 )
             },
             snackbarHost = { SnackbarHost(snackbarHostState) },
-            // キーボード (埋め込みのメディアのピッカー) を含めて避け、ツールバーをその直上に置く
-            contentWindowInsets = WindowInsets.safeDrawing.union(mediaPicker.panelInsets),
+            // キーボード (代わりに出るメディアのピッカー) を含めて避け、ツールバーをその直上に置く
+            contentWindowInsets = WindowInsets.safeDrawing.union(mediaPicker.bottomInsets),
         ) { padding ->
             Composer(
                 state = composer,
@@ -171,7 +170,7 @@ fun ComposerScreen(
                 visibilityEditable = !editing,
                 autoFocus = true,
                 onAttachMedia = mediaPicker::open,
-                mediaPickerOpen = mediaPicker.isPanelOpen,
+                mediaPickerOpen = mediaPicker.replacesKeyboard,
                 onRemoveAttachment = { session.removeAttachment(it.localId) },
                 onRetryAttachment = { session.retryAttachment(it.localId) },
                 onAttachmentDescriptionChange = { attachment, description ->
@@ -208,7 +207,7 @@ fun ComposerScreen(
                     .consumeWindowInsets(padding),
             )
         }
-        MediaPickerPanelSlot(mediaPicker, enabled = active)
+        mediaPicker.Content()
     }
 
     if (confirmingDiscard) {

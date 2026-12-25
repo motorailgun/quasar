@@ -1085,7 +1085,7 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     公開範囲のメニュー・絵文字 / メディア (In-app) のピッカー・OS 標準のピッカーは別ウィンドウ (別画面) に移ってキーボードが閉じるので、
     閉じてから少し待って、まだこの画面のウィンドウにフォーカスがある (`LocalWindowInfo.isWindowFocused`) ときだけ縮める。
     Embedded のメディアのピッカー (キーボードと入れ替わりに下端に出るパネル) を開いている間も縮めない。キーボードが出ていないときの「戻る」もフォーカスを外すだけ。バーからの投稿の結果・エラーはタイムラインのスナックバー。
-  * メディアのピッカー (`rememberMediaPicker`、In-app / Embedded / Legacy。Embedded のパネルは `QuickComposerHost` が下端に置く) と絵文字の挿入 (`TextFieldState.insertEmoji`) はフル画面と共通。
+  * メディアのピッカー (`rememberMediaPicker`、In-app / Embedded / Legacy。中身は `QuickComposerHost` が置く) と絵文字の挿入 (`TextFieldState.insertEmoji`) はフル画面と共通。
 * 画面 (フル): 下記は `ComposerScreen` の説明。
   X の投稿画面 (`x_posting.jpg`) を参考に、トップバー (× / Post)・アイコン + 本文・下端のツールバー
   (左端に残り文字数、右寄せで公開範囲 / 絵文字 / メディア / 投票 / CW)。
@@ -1178,13 +1178,17 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     23 以上 = `isCollapsedScrollingPhotoPickerAvailable()`。`@ChecksSdkIntAtLeast(extension = ...)` で lint に伝え、呼ぶ所は `SDK_INT >= 34` も
     書く)、使えない種類は近い方に落とす (`MediaPickerType.effective()`: Embedded → In-app → Legacy)。設定のダイアログでは使えない種類を
     グレーアウト (`SettingsChoiceItem(optionEnabled)` / `ChoiceDialog(enabled)`)。入口は `rememberMediaPicker(session, snackbarHostState)`
-    (`MediaPickerHost.kt`) が返す `MediaPicker` (`open()`)。
+    (`MediaPickerHost.kt`) が返す `MediaPicker` (interface。種類ごとに実装があり、**投稿欄は種類を知らない・種類で分岐しない**):
+    投稿欄は `Content()` を投稿欄より後に画面いっぱいに置き、下端を避けるとき `WindowInsets.ime` と `bottomInsets` を `union` する。
+    `replacesKeyboard` (キーボードの代わりに出ているか) の間はメディアのボタン (`AttachMediaButton`) が、入力していた欄 (本文 / CW) に
+    戻ってキーボードを出すボタンになる (上限まで選んでいても押せる)。
     * 埋め込みの 2 種類 (In-app / Embedded) 共通: `androidx.photopicker:photopicker-embedded-compose` (**alpha**。alpha02 までは
       `photopicker-compose` という名前だった)。選択はその場で反映 (選ぶ → `addMedia`、外す → `removeMedia`。URI は
       `DraftAttachment.previewUri` で対応付け)。添付済みのものは `initialMediaSelection` で選択済みとして出す。
       セッションのエラー (`onError`) は閉じてスナックバー「Failed to open media picker. Try using default picker」で知らせ、
       「設定を開く」で `Route.SettingsExperimental` へ (`LocalOpenMediaPickerSettings`。`QuasarNavHost` が提供。共有・ギャラリーでは無いので
-      ボタンを出さない)。代わりに OS 標準版を開くことはしない。alpha の API 変更は `MediaPickerSheet.kt` / `MediaPickerPanel.kt` で吸収する。
+      ボタンを出さない)。代わりに OS 標準版を開くことはしない。ピッカー自体は `EmbeddedMediaPicker` (alpha の API を触るのはこのファイルだけ) で、
+      `MediaPickerSheet` / `MediaPickerPanel` は中身を引数で受ける入れ物。
       見た目はピッカー側 (別プロセス) が描く。
       * ピッカーに渡せるもの (`EmbeddedPhotoPickerFeatureInfo`、API 37.2 の SDK と AOSP `android17-qpr2-release` で確認): 種類・枚数・
         選択済み・選んだ順・ダーク / ライト・アクセントカラー (拡張 15)、全体表示で開く (21)、サイズ・解像度・動画の長さの絞り込み (22)、
@@ -1208,36 +1212,38 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
       * タブ (Photos / Collections) が右に寄るのはピッカー側のレイアウト。シートを外して置いても同じだった (シートや絵文字
         ピッカーとは無関係)。AOSP main の `NavigationBar.kt` は左右対称なので、端末に入っている Photo Picker の版の問題と
         思われる。アプリからは直せない。
-    * In-app (`MediaPickerSheet`、`rememberMediaPicker` が描く): `ModalBottomSheet` (別ウィンドウ) に載せ、最初は半分の高さ (ピッカーは簡易表示)、
+    * In-app (`MediaPickerSheet`): `ModalBottomSheet` (別ウィンドウ) に載せ、最初は半分の高さ (ピッカーは簡易表示)、
       引き上げると全体表示 (タブ・Done バー付き) に切り替える (`isExpanded` をシートの状態に合わせる)。簡易表示でのグリッドの縦のスワイプは
       ピッカーがシートに渡し、シートが広がる (グリッドのスクロールは全体表示になってから)。Done (`onSelectionComplete`) で閉じる。
       半分の高さでは Done バーが画面外なので、閉じるのは下へのスワイプか外側のタップ (選択は反映済みなので問題ない)。
     * Embedded (`MediaPickerPanel`): **キーボードの代わりに画面の下端に出るパネル**で、投稿欄 (バー・フル画面のツールバー) はキーボードと同じく
       その上に乗り、選びながら見える。`setCollapsedModeScrollingEnabled(true)` で簡易表示のままスクロールさせる (なので拡張 23 以上)。
-      パネルは投稿欄の画面いっぱいに、投稿欄より後に `MediaPickerPanelSlot` で置く (クイック投稿バーは `QuickComposerHost`、フル画面は `ComposerScreen`)。
-      投稿欄は `MediaPicker.panelInsets` (下端から見えている高さ) を `WindowInsets.ime` と `union` して避ける。
-      * 高さは最後に出たキーボードの高さ (`LastKeyboardHeight`、プロセスの間だけ。まだ分からなければ画面の 40%、240dp〜60%)。
+      `Content()` を置くのは、クイック投稿バーは `QuickComposerHost`、フル画面は `ComposerScreen`。インセットは画面の下端からの高さなので、
+      親が下端を避けている所 (詳細のパネルのカード) では、その消費済みの分をパネルの高さから引き、`bottomInsets` には足す。
+      * 高さは最後に出たキーボードの高さ (`LocalKeyboardHeight`、`QuasarAppContent` が覚える。まだ分からなければ画面の 40%、240dp〜60%)。
         キーボードと入れ替わる: 開くとキーボードを閉じ、パネルはその裏にすぐ出る (キーボードが出ていなければ下から伸ばす)。開いている間に
         キーボードが出たら (本文欄のタップ・メディアのボタンをもう一度押す)、出し終えたところで (`imeAnimationTarget` と今の値が揃ったら) 閉じる。
         出し始めに閉じると投稿欄が一度下がる。本文欄のフォーカスは開いている間も残す (バーの「キーボードが閉じたら縮める」もパネルの間は効かせない)。
-      * 上端の持ち手 (自前の Compose) を引き上げる (またはタップ) と全体表示 (タブ・Done バー付き。`isExpanded`) で画面を覆い、後ろに覆い
-        (押すと戻す)。持ち手を引き下げると簡易表示 → 閉じる。「戻る」・Done (`onSelectionComplete`) でも閉じる。動きは `MediaPickerPanelState`
-        の `DraggableState` の排他の中。ピッカーが渡してくるスワイプ (全体表示でグリッドが先頭のときの下向き) は受けない。
+      * 上端の持ち手 (`BottomSheetDefaults.DragHandle`) を引き上げる (またはタップ) と全体表示 (タブ・Done バー付き。`isExpanded`) で画面を覆い、後ろに覆い
+        (押すと戻す)。持ち手を引き下げると簡易表示 → 閉じる。「戻る」・Done (`onSelectionComplete`) でも閉じる。位置は `MediaPickerPanelState`
+        の `AnchoredDraggableState` (M3 のシートと同じ仕組み。ばねは弾まないもの)、見た目は `BottomSheetDefaults`。ピッカーが渡してくるスワイプ (全体表示でグリッドが先頭のときの下向き) は受けない。
       * 開いている間に投稿欄の ✕ で外したものはピッカーでも `deselectUris` で外す (前に添付にあって今は無いものだけ。選んでから添付に入るまでは
         裏の読み込みで少しかかるので)。
       * **ピッカーは SurfaceView** (`setZOrderOnTop(true)`。中身は別プロセスが `SurfaceControlViewHost` で描く): ウィンドウより上に描かれ、
         Compose の部品は上に重ねられない・`clip` (角丸・`AnimatedVisibility` の縮み) も透明度も効かない。位置 (`graphicsLayer` の
         translation) には付いてくる。なので**大きさは毎フレーム変えず位置だけを動かす** (大きさが変わるたびに `notifyResized` でピッカーの
-        プロセスが描き直す。全体表示へは引き上げ始めに 1 回だけ大きさを変える)。投稿欄ごと閉じる (フル画面の × / 投稿・編集の閉じる
-        アニメーションの始まり = `ComposerScreen(active = false)`) ・バーの上にフル画面を開くときは、その場でピッカーを外す
-        (`MediaPickerPanelSlot(enabled = false)`)。外さないと、閉じていく画面の上 (縮む方向の反対側) にピッカーだけが残って見えた。
+        プロセスが描き直す。全体表示へは引き上げ始めに 1 回だけ大きさを変える)。同じウィンドウの中で上に何か重なるときは、その場でピッカーを
+        外して閉じる。重なっているかは `LocalInForeground` (`ui/component/layout/Foreground.kt`) で、**重なりを作る側が `ForegroundScope` で
+        伝える**: 画面を積む (`trackingForeground`。メディアビューア・詳細のパネルも)・編集の投稿欄 (`QuasarNavHost`)・ドロワー
+        (`TimelineScreen`)・バーの上のフル画面と、出入りのアニメーションで閉じていく投稿欄 (`QuickComposerHost` / `PostEditorHost`)。
+        同じウィンドウで投稿欄を覆うものを足すときは、これで包む (包まないと、覆ったものの上にピッカーが残る)。
       * **ピッカーに触ると入力のフォーカスがピッカー側に移る** (`dumpsys input` の FocusedWindows・`dumpsys window` の
         `mImeInputTarget` が `Embedded{...}`)。Compose の本文欄のフォーカスは外れず、アプリの側に触れば戻る (本文欄のタップでキーボードも
         出る)。フォーカスがピッカーにある間の「戻る」もパネルが受けて閉じ、外したらフォーカスはアプリに戻る (API 37 のエミュレーターで確認)。
         ハードウェアキーボードの入力はその間ピッカーへ行く。**フォーカスがピッカーにある間の本文欄の 1 回目のタップではキーボードが出ない**
-        (タップの時点ではまだこちらのウィンドウにフォーカスが無く、キーボードの要求が無視される。2 回目で出る) ので、パネルを開いている間は
-        `showKeyboardOnTapAfterWindowRefocus` (`KeyboardOnTap.kt`) がウィンドウのフォーカスが戻るのを待って出し直す (バーの本文欄・
-        フル画面の本文欄 / CW 欄)。
+        (タップの時点ではまだこちらのウィンドウにフォーカスが無く、キーボードの要求が無視される。2 回目で出る) ので、`ComposerTextField` に
+        付けた `showKeyboardAfterWindowRefocus` (`KeyboardOnTap.kt`) が、ウィンドウにフォーカスが無いときのタップならフォーカスが戻るのを
+        待って出し直す。
       * 確認: AVD `android17_1` (`system-images;android-37.1;google_apis_ps16k;x86_64`、SDK 拡張 23) で、簡易表示のまま慣性スクロール
         (200px のフリック 3 回で 47 枚の末尾まで) し、パネルは広がらないこと・選択・キーボードとの入れ替わり・全体表示・「戻る」・フル画面を確認。
         ギャラリーの quick-post-bar に `--es media_picker_type Embedded` で種類を上書きできる (ログインしていない AVD でも試せる)。

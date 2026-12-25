@@ -1,88 +1,36 @@
 package es.aria_on_the_planet.quasar.ui.component.composer
 
-import android.content.res.Configuration
-import android.net.Uri
-import android.os.Build
-import android.provider.MediaStore
-import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
-import androidx.annotation.RequiresApi
-import androidx.annotation.RequiresExtension
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import es.aria_on_the_planet.quasar.domain.model.settings.MediaPickerType
-import androidx.photopicker.embedded.compose.EmbeddedPhotoPicker
-import androidx.photopicker.embedded.compose.ExperimentalPhotoPickerComposeApi
-import androidx.photopicker.embedded.compose.rememberEmbeddedPhotoPickerState
 import kotlinx.coroutines.launch
 
 /**
- * Photo Picker を埋め込んだ下からのシート (メディアのピッカーの種類 [MediaPickerType.InApp])。最初は半分の高さで開き、引き上げるとピッカーも全体表示
- * (アルバム等のタブ付き) に切り替わる。権限は要らず、選んだメディアだけが読める。
+ * メディアのピッカー ([EmbeddedMediaPicker]) を載せる下からのシート (種類 [MediaPickerType.InApp])。最初は半分の高さで開き、
+ * 引き上げるとピッカーも全体表示に切り替わる。
  *
- * 選択はその場で反映する: 選ぶたびに [onSelect]、選択を外すたびに [onDeselect] が呼ばれる。
- * [selected] (既に添付しているもの) は選択済みとして表示する。完了 (Done) で閉じる。
- *
- * NOTE: `androidx.photopicker` (`photopicker-embedded-compose`) は alpha。API が変わったらこのファイルだけで吸収する。
- *
- * 見た目はピッカー側が描くので、こちらから変えられるのはアクセントカラーとダーク / ライトのみ。タブの配置等は変えられない。
- * アクセントカラーは渡さない: 渡さなければピッカーは OS の dynamic color (アプリと同じ配色) で描く。渡すと文字の色を輝度で
- * 決められて (ダークの primary に白文字) 読みにくくなり、範囲外の色 (モノクロのテーマの白・黒) ではセッションが開かない。
- *
- * @param maxItems 選べる最大数 (既に選択済みの分を含む)。
- * @param onError セッションが開けない等。呼び出し側はシートを閉じて知らせる。
+ * @param picker 中身。引数は、全体表示にするかと、シートを引っ込めて閉じる関数 (Done で呼ぶ)。
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalPhotoPickerComposeApi::class)
-@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-@RequiresExtension(extension = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, version = 15)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MediaPickerSheet(
-    selected: Set<Uri>,
-    maxItems: Int,
-    onSelect: (List<Uri>) -> Unit,
-    onDeselect: (List<Uri>) -> Unit,
     onDismiss: () -> Unit,
-    onError: (Throwable) -> Unit,
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    picker: @Composable (expanded: Boolean, close: () -> Unit) -> Unit,
 ) {
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     val scope = rememberCoroutineScope()
-    val pickerState = rememberEmbeddedPhotoPickerState(
-        initialMediaSelection = selected,
-        onUriPermissionGranted = onSelect,
-        onUriPermissionRevoked = onDeselect,
-        onSelectionComplete = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
-        onError = onError,
-    )
-    // シートを引き上げたらピッカーも全体表示 (タブ付き) に、下げたら簡易表示に戻す
-    LaunchedEffect(sheetState, pickerState) {
-        snapshotFlow { sheetState.currentValue == SheetValue.Expanded }
-            .collect { pickerState.isExpanded = it }
-    }
-    val featureInfo = remember(maxItems, darkTheme) {
-        EmbeddedPhotoPickerFeatureInfo.Builder()
-            .setMimeTypes(listOf("image/*", "video/*"))
-            .setMaxSelectionLimit(maxItems.coerceIn(1, MediaStore.getPickImagesMaxLimit()))
-            // ダーク / ライトはアプリ (設定のテーマ) に合わせて明示する (渡さないとダークのシートにライトの面が出た)
-            .setThemeNightMode(if (darkTheme) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
-            .build()
-    }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        EmbeddedPhotoPicker(
-            state = pickerState,
-            embeddedPhotoPickerFeatureInfo = featureInfo,
-            modifier = Modifier.fillMaxWidth().fillMaxHeight(),
-        )
+        Box(Modifier.fillMaxSize()) {
+            picker(sheetState.currentValue == SheetValue.Expanded) {
+                scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+            }
+        }
     }
 }
-

@@ -113,6 +113,15 @@ private fun <S> optionalPositiveInt(name: String, get: (S) -> Int?, set: (S, Int
         decode = { stored -> if (stored == 0) Decoded(null) else stored.takeIf { it > 0 }?.let(::Decoded) },
     )
 
+/** 今は使わない古いキー。[read] で今の項目に読み替えるだけで、書かない。読み替える先の項目より前に並べる。 */
+private fun <S, P : Any> legacy(key: Preferences.Key<P>, read: (S, P) -> S) = SettingField<S, P?, P>(
+    key,
+    get = { null }, // 変わらないので書かれない
+    set = { s, stored -> if (stored == null) s else read(s, stored) },
+    encode = { error("${key.name} is read-only") },
+    decode = { Decoded(it) },
+)
+
 /** 確認する操作のうち 1 つ ([target]) を、するか (`true`) で保存する。 */
 private fun confirm(name: String, target: ConfirmTarget) =
     boolean<DeviceSettings>(name, { target in it.confirmations }) { s, v ->
@@ -315,14 +324,10 @@ private fun DeviceSettingFields(): List<SettingField<DeviceSettings, *, *>> = li
         { it.unknownMedia.dataSaverMaxSizeMegabytes },
         { s, v -> s.copy(unknownMedia = s.unknownMedia.copy(dataSaverMaxSizeMegabytes = v)) },
     ),
-    // 以前の「埋め込みピッカーを利用する」(オン / オフ)。オフにしていたら Legacy として読む (書かない。新しいキーがあればそちらが勝つ)
-    SettingField<DeviceSettings, Boolean?, Boolean>(
-        booleanPreferencesKey("embedded_media_picker"),
-        get = { null },
-        set = { s, v -> if (v == false) s.copy(mediaPickerType = MediaPickerType.Legacy) else s },
-        encode = { it ?: true },
-        decode = { Decoded(it) },
-    ),
+    // 以前の「埋め込みピッカーを利用する」(オン / オフ)。オフにしていたら Legacy として読む。次の新しいキーがあればそちらが勝つ
+    legacy(booleanPreferencesKey("embedded_media_picker")) { s, embedded ->
+        if (embedded) s else s.copy(mediaPickerType = MediaPickerType.Legacy)
+    },
     enum("media_picker_type", { it.mediaPickerType }) { s, v -> s.copy(mediaPickerType = v) },
     enum(
         "notification_check_interval",

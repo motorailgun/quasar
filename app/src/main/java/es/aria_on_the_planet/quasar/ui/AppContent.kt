@@ -13,6 +13,8 @@ import es.aria_on_the_planet.quasar.ui.component.blur.LocalSurfaceBlurEnabled
 import es.aria_on_the_planet.quasar.ui.component.blur.BackdropBlurHost
 import es.aria_on_the_planet.quasar.ui.component.blur.rememberPowerSaveMode
 import es.aria_on_the_planet.quasar.ui.component.dialog.ActionConfirmationHost
+import es.aria_on_the_planet.quasar.ui.component.layout.LocalKeyboardHeight
+import es.aria_on_the_planet.quasar.ui.component.layout.rememberKeyboardHeight
 import es.aria_on_the_planet.quasar.ui.component.link.rememberNewTaskUriHandler
 import es.aria_on_the_planet.quasar.ui.component.player.LocalInlinePlayback
 import es.aria_on_the_planet.quasar.ui.component.post.LocalHiddenPostMenuItems
@@ -42,6 +44,7 @@ fun QuasarAppContent(
     val settings by container.deviceSettings.settings.collectAsStateWithLifecycle()
     val playback = rememberInlinePlayback(container.okHttpClient)
     val now by rememberTickingNow()
+    val keyboardHeight = rememberKeyboardHeight()
     QuasarTheme {
         SyncWindowBackground()
         val loaded = settings
@@ -55,6 +58,7 @@ fun QuasarAppContent(
                 LocalUriHandler provides rememberNewTaskUriHandler(),
                 LocalHiddenPostMenuItems provides loaded.hiddenPostMenuItems,
                 LocalMediaPickerType provides loaded.mediaPickerType,
+                LocalKeyboardHeight provides keyboardHeight,
             ) {
                 // 設定とバッテリーセーバーから決まる。バッテリーセーバー中はどちらもぼかさない
                 val blurAllowed = !rememberPowerSaveMode()

@@ -1,5 +1,6 @@
 package es.aria_on_the_planet.quasar.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -172,6 +173,29 @@ private val ColumnLayoutChoices = ColumnLayout.entries
 private val TimelineNavigationChoices = TimelineNavigation.entries
 private val ComposerEntryChoices = ComposerEntry.entries
 private val MediaPickerTypeChoices = MediaPickerType.entries
+
+/** メディアのピッカーの種類の表示名・説明・この端末で使えないときの理由。 */
+private class MediaPickerTypeTexts(@StringRes val label: Int, @StringRes val summary: Int, @StringRes val unavailable: Int)
+
+private val MediaPickerType.texts: MediaPickerTypeTexts
+    get() = when (this) {
+        MediaPickerType.Legacy -> MediaPickerTypeTexts(
+            label = R.string.settings_media_picker_legacy,
+            summary = R.string.settings_media_picker_legacy_summary,
+            unavailable = R.string.settings_media_picker_legacy_summary, // どの端末でも使える
+        )
+        MediaPickerType.InApp -> MediaPickerTypeTexts(
+            label = R.string.settings_media_picker_in_app,
+            summary = R.string.settings_media_picker_in_app_summary,
+            unavailable = R.string.settings_media_picker_in_app_unavailable,
+        )
+        MediaPickerType.Embedded -> MediaPickerTypeTexts(
+            label = R.string.settings_media_picker_embedded,
+            summary = R.string.settings_media_picker_embedded_summary,
+            unavailable = R.string.settings_media_picker_embedded_unavailable,
+        )
+    }
+
 private val ThemeModeChoices = ThemeMode.entries
 
 /** 表示: テーマ・UI・文字の倍率・カラムの並べ方・スクロールでタブを隠す・長文の折りたたみ・アイコンの形・ぼかし・アニメーション。 */
@@ -636,27 +660,8 @@ fun ExperimentalSettingsPage(
                 options = MediaPickerTypeChoices,
                 // 使えない種類を選んでいたら、実際に使う方を出す
                 selected = settings.mediaPickerType.effective(),
-                label = { type ->
-                    stringResource(
-                        when (type) {
-                            MediaPickerType.Legacy -> R.string.settings_media_picker_legacy
-                            MediaPickerType.InApp -> R.string.settings_media_picker_in_app
-                            MediaPickerType.Embedded -> R.string.settings_media_picker_embedded
-                        },
-                    )
-                },
-                description = { type ->
-                    stringResource(
-                        when {
-                            type == MediaPickerType.Legacy -> R.string.settings_media_picker_legacy_summary
-                            !type.isAvailable() && type == MediaPickerType.InApp ->
-                                R.string.settings_media_picker_in_app_unavailable
-                            !type.isAvailable() -> R.string.settings_media_picker_embedded_unavailable
-                            type == MediaPickerType.InApp -> R.string.settings_media_picker_in_app_summary
-                            else -> R.string.settings_media_picker_embedded_summary
-                        },
-                    )
-                },
+                label = { stringResource(it.texts.label) },
+                description = { stringResource(if (it.isAvailable()) it.texts.summary else it.texts.unavailable) },
                 optionEnabled = { it.isAvailable() },
                 onSelect = { type -> update { it.copy(mediaPickerType = type) } },
                 icon = Symbols.Outlined.AddPhotoAlternate,

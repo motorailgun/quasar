@@ -8,6 +8,9 @@ enum class PostMenuItem {
     /** 自分のポストの編集。 */
     Edit,
 
+    /** 自分のポストを削除して再編集 (中身を書き直してから、元のポストを消して投稿し直す)。 */
+    Redraft,
+
     /** 自分のポストの削除。 */
     Delete,
 
@@ -32,7 +35,7 @@ enum class PostMenuItem {
 
     companion object {
         /** 自分のポストにだけ出す項目。 */
-        val OwnPostItems: Set<PostMenuItem> = setOf(Edit, Delete)
+        val OwnPostItems: Set<PostMenuItem> = setOf(Edit, Redraft, Delete)
 
         /** 他人のポストにだけ出す項目。 */
         val OtherPostItems: Set<PostMenuItem> = setOf(Mute, Block, HideBoosts)
@@ -55,7 +58,7 @@ fun visiblePostMenuItems(
     hasText: Boolean,
 ): Set<PostMenuItem> = PostMenuItem.entries.filterTo(LinkedHashSet()) { item ->
     item !in hidden && when (item) {
-        PostMenuItem.Edit, PostMenuItem.Delete -> mine != false && canEditOwn
+        PostMenuItem.Edit, PostMenuItem.Redraft, PostMenuItem.Delete -> mine != false && canEditOwn
         PostMenuItem.OpenInBrowser -> true
         PostMenuItem.OpenOnServer -> hasRemoteUrl
         PostMenuItem.CopyText -> hasText

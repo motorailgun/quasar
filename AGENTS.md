@@ -175,7 +175,7 @@ assets/gallery/                     固定データ (API と同じ形の JSON + 
   持つのが `data/account/AccountContext` (`key`・`session`・専用のキャッシュの DB・アカウントごとの設定 `settings`・`scope`・
   `close()` = DB を閉じる)。`InstanceRepository` / `EmojiRepository` (サーバ単位・トークン無し) と `MastodonApi` はアプリ全体で共有。
 * UI 側の 1 アカウント分は `ui/account/AccountUiContext`: `account` (上の `AccountContext`)・`draftStore` / `panelDraftStore` /
-  `postEditStore` (ポストのメニューの編集・削除の口 `OwnPostActions` も兼ねる)・`accountActions` (`SessionAccountActions`)・`composerSession(...)`
+  `postEditStore` (ポストのメニューの編集・削除して再編集・削除の口 `OwnPostActions` も兼ねる)・`accountActions` (`SessionAccountActions`)・`composerSession(...)`
   (投稿欄を作る)・`close()` (下書き・編集を止め、`AccountContext` も閉じる)・`closed` (閉じられたか。`AccountScope` の外で持つ共有の画面が見る)。`AccountContext` は data 層なので UI のものはこちらに分けている。
 * アカウントの保存は `AccountStore` (`data/account/`): SecureStorage の 1 項目 (`accounts`) に `StoredAccount` の一覧 (キー・サーバ・
   トークン・クライアント・`accountId`・表示用の情報 `StoredProfile`) と使っているアカウントのキー。`AccountKey` は端末で振る UUID
@@ -367,10 +367,10 @@ data class Timeline(val type: TimelineType, val posts: List<Post>)  // タイム
 | 投稿 | `POST /api/v1/statuses` (form、`Idempotency-Key` 付き。引用は `quoted_status_id`、Mastodon 4.5+) |
 | 編集用の原文 | `GET /api/v1/statuses/:id/source` (本文・CW のプレーンテキスト) |
 | 編集 | `PUT /api/v1/statuses/:id` (form。公開範囲・返信先は送らない。代替テキストは `media_attributes[][id/description]`) |
-| 削除 | `DELETE /api/v1/statuses/:id` |
+| 削除 | `DELETE /api/v1/statuses/:id` (添付が元のポストから外れて使い回せるようになるのは応答の後。下記「Post」の「削除して再編集」) |
 | ログイン中のアカウント | `GET /api/v1/accounts/verify_credentials` (`source.privacy` が既定の公開範囲。`source.note` / `source.fields` がプロフィール編集の原文。`source.follow_requests_count` がドロワーのフォローリクエストの件数) |
 | プロフィールの編集 | `PATCH /api/v1/accounts/update_credentials` (multipart。画像も同じリクエスト。フィールドは送ったもので丸ごと置き換わる) |
-| メディアのアップロード | `POST /api/v2/media` (multipart、要 `write:media`)。動画等は 202 で処理待ち → `GET /api/v1/media/:id` で `url` が入るまで待つ |
+| メディアのアップロード | `POST /api/v2/media` (multipart、要 `write:media`)。動画等は 202 で処理待ち → `GET /api/v1/media/:id` で `url` が入るまで待つ (この GET はポストに付いているメディアには 404 を返す) |
 | 代替テキストの更新 (投稿前) | `PUT /api/v1/media/:id` (`description`) |
 | カスタム絵文字 (補完・ピッカー) | `GET /api/v1/custom_emojis` (`EmojiRepository` がプロセス内でキャッシュ、`visible_in_picker` のみ) |
 | 検索 | `GET /api/v2/search?q=...&type=accounts/statuses/hashtags&limit=20&offset=...` (種類ごとに `offset` でページング。最初のページだけ `resolve=true`。`SearchRepository.searchAccounts` 等) |
@@ -541,7 +541,7 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
 * `Post` 以外の状態を持たない (stateless)。
 * **ポストのメニュー** (`PostMenu.kt`): 投稿者の行の右端、公開範囲のアイコンのすぐ右 (間の余白なし。︙ のアイコン自体の左右の
   余白で足りる) の︙ (押せる範囲は外にはみ出させ、行の高さは変えない)。ポスト詳細も投稿者の行 (`PostDetail(menu = ...)`)。
-  どの画面でも中身は同じで、自分のポストなら編集・削除 (下記「Post」の「自分のポストの編集・削除」) も出る。
+  どの画面でも中身は同じで、自分のポストなら編集・削除して再編集・削除 (下記「Post」の「自分のポストの編集・削除」) も出る。
   * メニューは浮かぶメニューではなく**画面下からのシート** (`ActionMenu`、`ModalBottomSheet` に `DropdownMenuItem` を並べる。
     Material 3 Expressive に下から出るメニューの部品は無い)。区切り線は入れず、項目の文字は `MenuItemText` (メニュー標準の
     Medium ではなく Regular)。項目を押したらシートを下へ閉じてから確認ダイアログ等を出す。プロフィールのメニューも同じ。
@@ -861,7 +861,7 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     画面は `PostReactionsScreen` (ViewModel を持つ) → `PostReactionsContent` (状態とコールバックだけ。ギャラリーからも使う)。
   * **自分のポストの編集・削除**: ポストのメニュー (`PostMenu`) は、自分のポスト (`AccountActions.myAccountId` = `fetchMe` の ID、
     まだなら関係の読み込みの `AccountMenuTarget.Me`) なら、**どの画面 (タイムライン・プロフィール・ハッシュタグ・通知・詳細) でも**
-    編集 / error 色の削除 + ブラウザで開く・本文をコピーを出す。口は `LocalOwnPostActions` (`ui/component/post/OwnPostActions.kt`、
+    編集 / 削除して再編集 / error 色の削除 + ブラウザで開く・本文をコピーを出す。口は `LocalOwnPostActions` (`ui/component/post/OwnPostActions.kt`、
     `QuasarNavHost` が `AccountUiContext.postEditStore` (`PostEditStore` が実装) を提供。無い所では出さない。ギャラリーは押すと Toast を出すだけの `GalleryOwnPostActions`)。中身はアカウントごとに 1 つの
     `PostEditStore` (`AccountUiContext.postEditStore`、`ui/composer/`)。準備・削除の最中は︙が読み込み中になる。
     * 編集: `PostEditStore.edit` が原文 (`/source`) を取り、編集用の `ComposerSession` (`EditTarget`、`AccountUiContext.composerSession`)
@@ -870,6 +870,19 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
       公開範囲は変えられない (`Composer(visibilityEditable = false)`)。送信は Save (`toEditFormParams`、`DraftMappersTest`)、
       保存できたら閉じる。× / 戻るは変更があれば破棄の確認 (`ComposerSession.hasChanges`)。
       投稿済みのメディアは `PUT /api/v1/media/:id` で変えられないので、編集中の代替テキストは編集の送信でまとめて送る。
+    * **削除して再編集** (Mastodon Web の「削除して下書きに戻す」に当たるが、Web と違い**選んだ時点では消さない**。名前も変えている):
+      `PostEditStore.redraft` が編集と同じ投稿欄を開き (`EditTarget.redraft` = `RedraftContext`。`ComposerSession.isRedrafting`。
+      `isEditing` はその場の編集だけ)、「投稿」で確認 (`ConfirmTarget.RedraftPost`、既定でオン) してから送る。新しいポストなので、
+      公開範囲も変えられ、返信先・引用先も引き継ぐ (`ComposerState.restoreContext`。返信ボタンと違い本文等を書き換えない)。開くときに
+      取り直し、消された・引用できなくなったものは外してスナックバーで知らせる (そのまま送ると、元のポストを消した後で断られるため)。
+      * 送信は `RedraftSubmission` (`ui/composer/`、`RedraftSubmissionTest`): 元のポストを消す → 引き継ぐ添付が外れるのを待つ → 変えた代替
+        テキストを `PUT /api/v1/media/:id` → 投稿。投稿済みのメディアは元のポストを消すまで新しいポストに付けられず、外れるのは削除の応答の
+        後の裏の処理 (`RemovalWorker`)。**外れる前に投稿すると 4.3 以降は 422、3.5 は添付の無いポストが黙って投稿される**ので、
+        `GET /api/v1/media/:id` (付いている間は 404) が通るまで待つ (最大およそ 40 秒。通報されたポストは消しても外れないことがある)。
+      * 途中で失敗したら投稿欄は残り、もう一度「投稿」を押すと続きから (消し終えていれば消さない。確認も普通の投稿の `ConfirmTarget.Post`)。
+        文言は段階ごと (`SendStage`)。元のポストを消した後は中身がこの投稿欄にしか無いので、閉じるときは必ず破棄の確認を出す。
+        プロセスが終わると失われる (下書きの永続化は TODO)。
+      * 新しいポストは `StatusRepository.redrafts` に流れ、ポスト画面が返信ならスレッドに足す (元のポストの削除は下の `postChanges`)。
     * 削除: 確認 (`ConfirmTarget.DeletePost`、`PostMenu` が行う) の後 `PostEditStore.delete`。
     * 結果は `StatusRepository.postChanges` (`PostChange.Edited` / `Deleted`) に流れ、各 ViewModel が一覧に当てる
       (`PostFeed.applyChange` / `List<Post>.withPostChange`。編集は差し替え、削除はブーストごと除く。通知は中のポストの差し替えのみ)。
@@ -1565,7 +1578,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
 * 設定は**端末共通** (`DeviceSettings`) と**アカウントごと** (`AccountSettings`) に分かれる (`domain/model/settings/`。分け方は
   [docs/multi-account.md](docs/multi-account.md) の「設定の分け方」)。新しく足したアカウントは既定値から始まる (コピーしない)。
   * 端末共通: ポストのメニューに出さない項目 (`hiddenPostMenuItems`)・翻訳 (`TranslationSettings`: オン / オフ・言語ごとの扱い (`defaultMode` + `languageModes`)・訳す先。翻訳のあるビルドだけ
-    設定画面に出る)・表示 (`DisplaySettings`)・確認する操作 (`Set<ConfirmTarget>`、既定は自分のポストの編集の保存・削除・フォローリクエストの拒否 = `DefaultConfirmations`)・
+    設定画面に出る)・表示 (`DisplaySettings`)・確認する操作 (`Set<ConfirmTarget>`、既定は自分のポストの編集の保存・削除して再編集・削除・フォローリクエストの拒否 = `DefaultConfirmations`)・
     予測型「戻る」の動き (`PredictiveBackSettings`: 引いたときの最大のずれ・
     log の曲がり具合・遷移の長さ。保存・読み込みはできるが設定画面には出しておらず、今は既定値のみ。上級者向けの設定で出す想定)・
     種類の分からないメディア (`UnknownMediaSettings`: 投稿元のサーバーから直接読むか・大きさの上限 (従量制でない / 従量制 / データセーバー中)。実験的機能)・
@@ -1584,7 +1597,7 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
     DataStore の移行 (`LegacyAccountSettingsMigration`) で写し、写せたら端末共通のファイルから消す。写した項目は上書きしないので、
     途中で終わってもやり直せる。移し終えた後に開いたアカウントは既定値から始まる。
   * 確認する操作は 1 つのキー (`confirm_targets`) にまとめるが、既定でオンのもの (`DefaultConfirmations`) だけは個別の
-    boolean のキー (`confirm_edit_post` / `confirm_delete_post` / `confirm_reject_follow_request`)。まとめたキーに足すと、追加前に保存したユーザーにはオフで読めてしまうため。
+    boolean のキー (`confirm_edit_post` / `confirm_redraft_post` / `confirm_delete_post` / `confirm_reject_follow_request`)。まとめたキーに足すと、追加前に保存したユーザーにはオフで読めてしまうため。
   * キーが無ければ既定値。書き込みは変わった項目だけ (`SettingsSchema.writeChanges`)。`null` を値に持つ項目は番兵値
     (折りたたみ・fps は 0、公開範囲は `"account"`、言語は `"auto"`) で保存し、読めない値 (知らない列挙値・範囲外) はその項目だけ既定値。
     `null` 自体が値なので、decode は「読めない」と区別するため `Decoded` で包んで返す。
@@ -1620,8 +1633,8 @@ UI_HIDDEN を除く)・`onLowMemory` でも解放する** (約 600MB を持っ�
 * **操作前の確認**: `LocalActionConfirmer.current.confirm(target)` (suspend) が、設定で確認する操作ならダイアログ
   (`ActionConfirmationHost` が描く `ConfirmDialog`) を出して答えを待ち、そうでなければすぐ `true`。新しい確認が来たら前のは
   取りやめ、呼び出し側のコルーチンがキャンセルされたらダイアログも消える。ブースト等は `rememberPostActionConfirmation`、
-  投稿は `rememberConfirmedSubmit(session)` (クイック投稿バー・投稿画面の送信ボタン。編集なら `EditPost`)、削除はポスト画面から使う。
-  設定画面の Confirmations の「Posting」で投稿、「My posts」で編集・削除、「Follow requests」で拒否の確認を切り替える。
+  投稿は `rememberConfirmedSubmit(session)` (クイック投稿バー・投稿画面の送信ボタン。編集なら `EditPost`、削除して再編集なら `RedraftPost`)、削除はポスト画面から使う。
+  設定画面の Confirmations の「Posting」で投稿、「My posts」で編集・削除して再編集・削除、「Follow requests」で拒否の確認を切り替える。
 * **ライセンス** (`Route.SettingsLicenses` / `SettingsLicense(id)`、`LicensesPage.kt`): 設定のトップから。翻訳のモデル (PLaMo。
   規約の第 4 条で規約の写しと「Built with PLaMo」が要る) / 同梱のソフトウェア / 依存のライブラリ。依存の一覧は
   `com.mikepenz.aboutlibraries.plugin.android` がビルド時に POM から `res/raw/aboutlibraries.json` を作る (ランタイムのライブラリは

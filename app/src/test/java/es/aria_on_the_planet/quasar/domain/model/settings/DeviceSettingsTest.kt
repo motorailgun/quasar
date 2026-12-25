@@ -13,7 +13,10 @@ class DeviceSettingsTest {
         }.map { it.confirmTarget }
         assertEquals(targets.size, targets.toSet().size)
         val nonPostActions =
-            setOf(ConfirmTarget.Post, ConfirmTarget.EditPost, ConfirmTarget.DeletePost, ConfirmTarget.RejectFollowRequest)
+            setOf(
+                ConfirmTarget.Post, ConfirmTarget.EditPost, ConfirmTarget.RedraftPost, ConfirmTarget.DeletePost,
+                ConfirmTarget.RejectFollowRequest,
+            )
         assertEquals(ConfirmTarget.entries.toSet() - nonPostActions, targets.toSet())
         assertEquals(ConfirmTarget.Unboost, PostAction(PostActionType.Boost, undo = true).confirmTarget)
         assertEquals(ConfirmTarget.Favourite, PostAction(PostActionType.Favourite, undo = false).confirmTarget)

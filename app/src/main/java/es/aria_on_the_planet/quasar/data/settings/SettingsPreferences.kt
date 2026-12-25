@@ -261,6 +261,7 @@ private fun DeviceSettingFields(): List<SettingField<DeviceSettings, *, *>> = li
         },
     ),
     confirm("confirm_edit_post", ConfirmTarget.EditPost),
+    confirm("confirm_redraft_post", ConfirmTarget.RedraftPost),
     confirm("confirm_delete_post", ConfirmTarget.DeletePost),
     confirm("confirm_reject_follow_request", ConfirmTarget.RejectFollowRequest),
     SettingField(

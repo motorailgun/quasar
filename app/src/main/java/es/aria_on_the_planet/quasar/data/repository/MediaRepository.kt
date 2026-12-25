@@ -3,6 +3,7 @@ package es.aria_on_the_planet.quasar.data.repository
 import es.aria_on_the_planet.quasar.data.media.ProgressRequestBody
 import es.aria_on_the_planet.quasar.data.media.UploadSource
 import es.aria_on_the_planet.quasar.data.remote.MastodonApi
+import es.aria_on_the_planet.quasar.data.remote.MastodonApiException
 import es.aria_on_the_planet.quasar.data.session.Session
 import kotlinx.coroutines.delay
 import java.io.IOException
@@ -43,6 +44,17 @@ class MediaRepository(
     /** アップロード済み (未投稿) のメディアの代替テキストを変える。 */
     suspend fun updateDescription(mediaId: String, description: String) {
         api.updateMediaDescription(session.serverUrl, session.accessToken, mediaId, description)
+    }
+
+    /**
+     * メディアを新しいポストに付けられるか。ポストに付いている間は 404 になる (Mastodon はどのポストにも付いていないものだけを返す)。
+     */
+    suspend fun isAvailable(mediaId: String): Boolean = try {
+        api.media(session.serverUrl, session.accessToken, mediaId)
+        true
+    } catch (e: MastodonApiException) {
+        if (e.code != 404) throw e
+        false
     }
 
     private companion object {

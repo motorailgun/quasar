@@ -509,6 +509,7 @@ fun PostMenuSettingsPage(hidden: Set<PostMenuItem>, update: UpdateDeviceSettings
         }
         SettingsGroup(title = stringResource(R.string.settings_post_menu_own)) {
             Item(PostMenuItem.Edit, stringResource(R.string.post_edit), Symbols.Outlined.Edit)
+            Item(PostMenuItem.Redraft, stringResource(R.string.post_redraft), Symbols.Outlined.EditNote)
             Item(PostMenuItem.Delete, stringResource(R.string.post_delete), Symbols.Outlined.Delete)
         }
         SettingsGroup(title = stringResource(R.string.settings_post_menu_others)) {
@@ -617,6 +618,7 @@ fun ConfirmationSettingsPage(confirmations: Set<ConfirmTarget>, update: UpdateDe
         }
         SettingsGroup(title = stringResource(R.string.settings_my_posts)) {
             Item(R.string.settings_confirm_edit_post, ConfirmTarget.EditPost)
+            Item(R.string.post_redraft, ConfirmTarget.RedraftPost)
             Item(R.string.settings_confirm_delete_post, ConfirmTarget.DeletePost)
         }
         SettingsGroup(title = stringResource(R.string.settings_follow_requests)) {

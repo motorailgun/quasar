@@ -49,7 +49,8 @@ import es.aria_on_the_planet.quasar.ui.navigation.LocalNavigator
 
 /**
  * フルの投稿画面。トップバーの Post で送信する。返信中は上に返信先 ([ReplyContext]、✕ で返信をやめる) を出す。
- * 編集 ([ComposerSession.isEditing]) では Save で保存し、公開範囲は変えられない。
+ * 編集 ([ComposerSession.isEditing]) では Save で保存し、公開範囲は変えられない。「削除して再編集」([ComposerSession.isRedrafting]) は Post で、
+ * 元のポストを消して投稿し直す。
  * Post / Save の左はポストの言語 ([LanguageButton]。クイック投稿バーには出さない)。
  *
  * 投稿できたときの後始末は [DraftStore] が行う (下書きが空のものに替わり、[DraftStore.published] で知らせる)。
@@ -90,7 +91,13 @@ fun ComposerScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val errorText = state.error?.let {
-        stringResource(if (editing) R.string.composer_save_failed else R.string.composer_post_failed, it)
+        when (state.failedStage) {
+            SendStage.Post -> stringResource(R.string.composer_post_failed, it)
+            SendStage.Save -> stringResource(R.string.composer_save_failed, it)
+            SendStage.DeleteOriginal -> stringResource(R.string.post_delete_failed, it)
+            SendStage.PostAfterDelete -> stringResource(R.string.composer_redraft_post_failed, it)
+            SendStage.AttachmentsHeld -> stringResource(R.string.composer_redraft_attachments_held)
+        }
     }
     LaunchedEffect(errorText) {
         if (errorText != null) {
@@ -211,10 +218,12 @@ fun ComposerScreen(
     }
 
     if (confirmingDiscard) {
+        // 「削除して再編集」も元のポストが残っている間は変更を捨てるだけ。消した後は下書きごと失われる
+        val changesOnly = editing || (session.isRedrafting && !session.originalDeleted)
         ConfirmDialog(
-            title = stringResource(if (editing) R.string.composer_discard_edit_title else R.string.composer_discard_title),
+            title = stringResource(if (changesOnly) R.string.composer_discard_edit_title else R.string.composer_discard_title),
             message = stringResource(
-                if (editing) R.string.composer_discard_edit_message else R.string.composer_discard_message,
+                if (changesOnly) R.string.composer_discard_edit_message else R.string.composer_discard_message,
             ),
             confirmLabel = stringResource(R.string.composer_discard),
             dismissLabel = stringResource(R.string.composer_keep_editing),

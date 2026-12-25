@@ -10,7 +10,7 @@ import es.aria_on_the_planet.quasar.domain.model.PostActionType
  */
 data class DeviceSettings(
     val display: DisplaySettings = DisplaySettings(),
-    /** 送る前に確認する操作。既定は自分のポストの編集・削除だけ ([DefaultConfirmations])。 */
+    /** 送る前に確認する操作。既定は自分のポストの編集・削除して再編集・削除等 ([DefaultConfirmations])。 */
     val confirmations: Set<ConfirmTarget> = DefaultConfirmations,
     /**
      * ポストのメニュー (︙) に出さない項目。出す方ではなく出さない方を持つのは、後から項目を足したときに既定で出るようにするため。
@@ -152,6 +152,9 @@ enum class ConfirmTarget {
     /** 自分のポストの編集の保存。 */
     EditPost,
 
+    /** 自分のポストの「削除して再編集」の送信 (元のポストを消して投稿し直す)。 */
+    RedraftPost,
+
     /** 自分のポストの削除。 */
     DeletePost,
 
@@ -164,7 +167,7 @@ enum class ConfirmTarget {
  * 足すときは `SettingsPreferences.kt` に個別のキーも足す (まとめたキーには入れない)。
  */
 val DefaultConfirmations: Set<ConfirmTarget> =
-    setOf(ConfirmTarget.EditPost, ConfirmTarget.DeletePost, ConfirmTarget.RejectFollowRequest)
+    setOf(ConfirmTarget.EditPost, ConfirmTarget.RedraftPost, ConfirmTarget.DeletePost, ConfirmTarget.RejectFollowRequest)
 
 /** この操作に対応する確認の対象。 */
 val PostAction.confirmTarget: ConfirmTarget

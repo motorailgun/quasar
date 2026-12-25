@@ -8,6 +8,7 @@ import es.aria_on_the_planet.quasar.domain.model.settings.PostMenuItem.HideBoost
 import es.aria_on_the_planet.quasar.domain.model.settings.PostMenuItem.Mute
 import es.aria_on_the_planet.quasar.domain.model.settings.PostMenuItem.OpenInBrowser
 import es.aria_on_the_planet.quasar.domain.model.settings.PostMenuItem.OpenOnServer
+import es.aria_on_the_planet.quasar.domain.model.settings.PostMenuItem.Redraft
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,7 +25,7 @@ class PostMenuItemsTest {
     @Test
     fun ownAndOtherItemsDependOnAuthor() {
         assertEquals(setOf(OpenInBrowser, OpenOnServer, CopyText, Mute, Block, HideBoosts), visible(mine = false))
-        assertEquals(setOf(Edit, Delete, OpenInBrowser, OpenOnServer, CopyText), visible(mine = true))
+        assertEquals(setOf(Edit, Redraft, Delete, OpenInBrowser, OpenOnServer, CopyText), visible(mine = true))
         // まだ分からなければどちらの項目も出うる
         assertEquals(PostMenuItem.entries.toSet(), visible(mine = null))
     }
@@ -42,7 +43,7 @@ class PostMenuItemsTest {
     @Test
     fun emptyWhenEverythingApplicableIsHidden() {
         // 自分のポストで共通・自分の項目を全部隠せば、他人の項目が残っていても何も出ない
-        assertTrue(visible(hidden = setOf(Edit, Delete, OpenInBrowser, OpenOnServer, CopyText), mine = true).isEmpty())
+        assertTrue(visible(hidden = setOf(Edit, Redraft, Delete, OpenInBrowser, OpenOnServer, CopyText), mine = true).isEmpty())
         assertTrue(visible(hidden = PostMenuItem.entries.toSet(), mine = null).isEmpty())
     }
 

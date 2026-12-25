@@ -75,6 +75,18 @@ class ComposerState(
         inReplyTo = target
     }
 
+    /**
+     * 「削除して再編集」の元のポストの返信先・引用先を入れる ([load] の後)。本文・公開範囲等は元のポストのもので、返信のために
+     * 自動で変えたものではないので、返信をやめても変えない。
+     */
+    fun restoreContext(replyTo: Post?, quote: Post?) {
+        if (replyTo != null) {
+            replyMemory = ReplyMemory(before = replyFields(), mentions = "", visibility = visibility, contentWarning = null)
+        }
+        inReplyTo = replyTo
+        this.quote = quote
+    }
+
     /** 返信をやめる (✕)。自動で変えた内容のうち、ユーザーが変えていないものを返信前に戻す。 */
     fun cancelReply() {
         val memory = replyMemory ?: return

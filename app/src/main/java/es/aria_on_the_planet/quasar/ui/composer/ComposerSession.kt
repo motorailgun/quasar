@@ -45,12 +45,43 @@ data class ComposerScreenState(
     val sending: Boolean = false,
     /** 送信失敗の内容。表示したら [ComposerSession.errorShown] で消す。 */
     val error: String? = null,
+    /** [error] がどの段階の失敗か (文言を分ける)。 */
+    val failedStage: SendStage = SendStage.Post,
     /** 設定 (アカウントごと) の「メンションの候補にアイコンを表示」。 */
     val mentionSuggestionAvatars: Boolean = true,
 )
 
-/** 編集する自分のポストと、その原文。 */
-data class EditTarget(val post: Post, val source: StatusSource)
+/** 送信のどの段階で失敗したか。 */
+enum class SendStage {
+    /** 新しい投稿。 */
+    Post,
+
+    /** 編集の保存。 */
+    Save,
+
+    /** 削除して再編集: 元のポストの削除 (元のポストは残っている)。 */
+    DeleteOriginal,
+
+    /** 削除して再編集: 元のポストを消した後の投稿。 */
+    PostAfterDelete,
+
+    /** 削除して再編集: 元のポストは消したが、添付がまだ外れない。 */
+    AttachmentsHeld,
+}
+
+/**
+ * 編集する自分のポストと、その原文。
+ *
+ * @param redraft `null` ならその場の編集 (編集 API)。あれば「削除して再編集」(元のポストを消して新しく投稿する)。
+ */
+data class EditTarget(val post: Post, val source: StatusSource, val redraft: RedraftContext? = null)
+
+/**
+ * 「削除して再編集」で引き継ぐ返信先・引用先。
+ *
+ * @param contextLost 元のポストにあった返信先・引用先を引き継げなかった (消された・引用できなくなった)。
+ */
+data class RedraftContext(val replyTo: Post?, val quote: Post?, val contextLost: Boolean)
 
 /**
  * 書きかけの投稿 1 つ分 (入力内容・添付のアップロード・送信)。画面からは独立していて、クイック投稿バーと
@@ -62,6 +93,8 @@ data class EditTarget(val post: Post, val source: StatusSource)
  *
  * [editing] を渡すと既存のポストの編集になる (`PostViewModel` が作る。[DraftStore] の下書きとは別)。中身はポストの
  * 内容で始まり、送信は編集 API。公開範囲・返信先は変えられず、設定・アカウントの既定値も入れない。
+ * [EditTarget.redraft] があれば「削除して再編集」: 中身は同じくポストの内容で始まるが、送信は元のポストの削除 + 新しい投稿
+ * ([RedraftSubmission]) で、公開範囲・返信先・引用先も変えられる。
  */
 class ComposerSession(
     /** 投稿するアカウント。 */
@@ -96,10 +129,29 @@ class ComposerSession(
     /** 編集前の内容 (編集のとき)。変更の有無 ([hasChanges]) の比較に使う。 */
     private val originalDraft = editing?.let { (post, source) ->
         // 投票の期間の選択肢はサーバの上限の取得前なので既定値で選ぶ (編集画面で選び直せる)
-        editDraftOf(post, source, ComposeLimits().pollDurations, Instant.now()).also(composer::load)
+        composer.load(editDraftOf(post, source, ComposeLimits().pollDurations, Instant.now()))
+        editing.redraft?.let { composer.restoreContext(it.replyTo, it.quote) }
+        composer.toDraft()
     }
 
-    val isEditing: Boolean get() = editing != null
+    /** ポストをその場で書き換える編集か (「削除して再編集」は含まない)。 */
+    val isEditing: Boolean get() = editing != null && editing.redraft == null
+
+    /** 「削除して再編集」か。 */
+    val isRedrafting: Boolean get() = redraft != null
+
+    /** 「削除して再編集」の元のポストを消し終えたか (投稿に失敗して残っている)。スナップショットから読む。 */
+    val originalDeleted: Boolean get() = redraft?.originalDeleted == true
+
+    private val redraft = editing?.takeIf { it.redraft != null }?.let { (post) ->
+        RedraftSubmission(
+            originalMedia = post.mediaAttachments.associate { it.id to it.description.orEmpty() },
+            delete = { statusRepository.delete(post.statusId, allowMissing = true) },
+            isMediaAvailable = mediaRepository::isAvailable,
+            updateDescription = mediaRepository::updateDescription,
+            publish = statusRepository::publishRedraft,
+        )
+    }
 
     private val uploads = AttachmentUploads(
         scope = scope,
@@ -112,7 +164,8 @@ class ComposerSession(
         // 編集では代替テキストを編集の送信 (`media_attributes`) でまとめて送る。投稿済みのメディアは
         // `PUT /api/v1/media/:id` で変えられない
         updateDescription = { mediaId, description ->
-            if (editing == null) mediaRepository.updateDescription(mediaId, description)
+            // (「削除して再編集」の元の添付は、元のポストから外れてから RedraftSubmission が送る)
+            if (!isEditing && redraft?.isOriginalMedia(mediaId) != true) mediaRepository.updateDescription(mediaId, description)
         },
         onError = { Log.w(TAG, "Media upload failed", it) },
         prepare = prepareUpload,
@@ -212,6 +265,8 @@ class ComposerSession(
 
     /** 閉じると失うものがあるか (新しい投稿なら何か書いたか、編集なら元の内容から変えたか)。スナップショットから読む。 */
     fun hasChanges(): Boolean {
+        // 元のポストを消した後は、変えていなくても閉じれば中身が失われる
+        if (originalDeleted) return true
         val draft = composer.toDraft()
         return if (originalDraft != null) draft != originalDraft else !draft.isEmpty
     }
@@ -221,13 +276,13 @@ class ComposerSession(
         val draft = composer.toDraft()
         if (draft.problems(_state.value.limits).isNotEmpty()) return
         val editing = editing
-        if (editing != null) {
+        if (editing != null && isEditing) {
             send { statusRepository.edit(editing.post.statusId, draft) }
             return
         }
         val key = lastAttempt?.takeIf { it.first == draft }?.second ?: UUID.randomUUID().toString()
         lastAttempt = draft to key
-        send { statusRepository.publish(draft, key) }
+        send { redraft?.submit(draft, key) ?: statusRepository.publish(draft, key) }
     }
 
     private fun send(request: suspend () -> Post) {
@@ -241,9 +296,17 @@ class ComposerSession(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to post", e)
-                _state.update { it.copy(sending = false, error = e.userMessage()) }
+                _state.update { it.copy(sending = false, error = e.userMessage(), failedStage = failedStage(e)) }
             }
         }
+    }
+
+    private fun failedStage(e: Exception): SendStage = when {
+        isEditing -> SendStage.Save
+        !isRedrafting -> SendStage.Post
+        !originalDeleted -> SendStage.DeleteOriginal
+        e is AttachmentsHeldException -> SendStage.AttachmentsHeld
+        else -> SendStage.PostAfterDelete
     }
 
     /** [target] への返信にする (返信中なら返信先を付け替える)。本文・添付は残す。 */

@@ -40,6 +40,7 @@ ICONS = [
     ("Delete", "delete", False, [O]),
     ("Download", "download", False, [O]),
     ("Edit", "edit", False, [O]),
+    ("EditNote", "edit_note", False, [O]),
     ("EmojiEmotions", "emoji_emotions", False, [O]),
     ("Error", "error", False, [O]),
     ("FormatQuote", "format_quote", False, [O]),

@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import es.aria_on_the_planet.quasar.data.repository.StatusRepository
 import es.aria_on_the_planet.quasar.domain.model.Post
+import es.aria_on_the_planet.quasar.domain.model.QuoteState
+import es.aria_on_the_planet.quasar.domain.model.quotable
 import es.aria_on_the_planet.quasar.ui.component.post.OwnPostActions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -57,7 +59,28 @@ class PostEditStore(
     val failures: SharedFlow<PostEditFailure> = _failures.asSharedFlow()
 
     /** [post] (自分のポスト) の編集を始める。原文 (HTML ではない本文) を取ってから投稿欄を開く。 */
-    override fun edit(post: Post) {
+    override fun edit(post: Post) = open(post) { null }
+
+    /**
+     * [post] (自分のポスト) の「削除して再編集」を始める。編集と同じ投稿欄を開くだけで、元のポストは送信したときに消す
+     * ([RedraftSubmission])。新しいポストになるので、編集と違って返信先・引用先も引き継ぐ。
+     */
+    override fun redraft(post: Post) = open(post) {
+        val replyId = post.inReplyToId
+        val quoteId = post.quote?.takeIf { it.state == QuoteState.Accepted || it.state == QuoteState.Pending }?.postId
+        // 消された・見られなくなったもの (404) は返らない。そのまま送ると元のポストを消した後で断られるので、ここで外す
+        val posts = statusRepository.fetchPosts(listOfNotNull(replyId, quoteId).distinct())
+        val replyTo = posts.firstOrNull { it.statusId == replyId }
+        val quote = posts.firstOrNull { it.statusId == quoteId }?.takeIf { it.quotable }
+        RedraftContext(
+            replyTo = replyTo,
+            quote = quote,
+            contextLost = (replyId != null && replyTo == null) || (post.quote != null && quote == null),
+        )
+    }
+
+    /** 原文を取って投稿欄を開く。[redraftContext] が `null` を返せば編集、そうでなければ「削除して再編集」。 */
+    private fun open(post: Post, redraftContext: suspend () -> RedraftContext?) {
         if (busyStatusId != null || _editor.value != null) return
         busyStatusId = post.statusId
         scope.launch {
@@ -65,7 +88,7 @@ class PostEditStore(
                 val source = statusRepository.fetchSource(post.statusId)
                 lateinit var editor: ComposerSession
                 // ブーストとして載っていたものでも、編集するのは中身
-                val target = EditTarget(post.copy(id = post.statusId, boostedBy = null), source)
+                val target = EditTarget(post.copy(id = post.statusId, boostedBy = null), source, redraftContext())
                 editor = create(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), target) {
                     if (_editor.value === editor) close()
                 }

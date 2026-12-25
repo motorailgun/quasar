@@ -72,6 +72,10 @@ class PostViewModel(
                 }
             }
         }
+        // 「削除して再編集」で投稿し直した返信を足す。元の返信を除いたときに返信先のリプライ数を減らしていないので、増やさない
+        viewModelScope.launch {
+            repository.redrafts.collect { addPublishedReply(it, countReply = false) }
+        }
     }
 
     private val interactions = PostInteractions(viewModelScope, repository, TAG, ::updatePosts)
@@ -112,13 +116,15 @@ class PostViewModel(
      * 投稿したリプライをスレッドに足し、返信先のリプライ数を 1 増やす。このスレッドへの返信でなければ何もしない。
      * (ポスト画面はストリーミングを受けないので、自分の投稿は手元で足す。)
      */
-    fun addPublishedReply(reply: Post) {
+    fun addPublishedReply(reply: Post) = addPublishedReply(reply, countReply = true)
+
+    private fun addPublishedReply(reply: Post, countReply: Boolean) {
         _state.update { s ->
             val thread = s.thread ?: return@update s
             val descendants = insertReply(thread.descendants, thread.post.statusId, reply) ?: return@update s
             if (descendants === thread.descendants) return@update s
             val bump = { post: Post ->
-                if (post.statusId == reply.inReplyToId) post.copy(repliesCount = post.repliesCount + 1) else post
+                if (countReply && post.statusId == reply.inReplyToId) post.copy(repliesCount = post.repliesCount + 1) else post
             }
             val updated = thread.copy(post = bump(thread.post), descendants = descendants.map(bump))
             s.copy(thread = updated, replies = linearReplies(updated.descendants))

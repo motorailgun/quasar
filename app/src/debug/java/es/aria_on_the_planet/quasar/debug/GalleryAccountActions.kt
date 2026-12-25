@@ -53,6 +53,10 @@ internal class GalleryOwnPostActions(private val context: Context) : OwnPostActi
         Toast.makeText(context, "Edit ${post.statusId}", Toast.LENGTH_SHORT).show()
     }
 
+    override fun redraft(post: Post) {
+        Toast.makeText(context, "Delete & re-edit ${post.statusId}", Toast.LENGTH_SHORT).show()
+    }
+
     override fun delete(post: Post) {
         Toast.makeText(context, "Delete ${post.statusId}", Toast.LENGTH_SHORT).show()
     }

@@ -67,6 +67,11 @@ class StatusRepository(
     /** 自分の編集・削除で変わったポスト。各画面の一覧の差し替え・削除に使う (どの画面から操作したかに関わらず)。 */
     val postChanges: SharedFlow<PostChange> = changes.asSharedFlow()
 
+    private val republished = MutableSharedFlow<Post>(extraBufferCapacity = 16)
+
+    /** 「削除して再編集」で投稿し直した新しいポスト (元のポストの削除は [postChanges] に流れる)。 */
+    val redrafts: SharedFlow<Post> = republished.asSharedFlow()
+
     /**
      * [statusId] のスレッドを取得する。[post] (キャッシュの本体) を渡すと本体は取らず、スレッド (`/context`) だけを取る。
      * 消された・見られなくなったポスト (404 / 410) はキャッシュからも消して投げ直す。
@@ -203,9 +208,21 @@ class StatusRepository(
             .also { changes.tryEmit(PostChange.Edited(it)) }
     }
 
-    /** 自分のポスト [statusId] を削除する。 */
-    suspend fun delete(statusId: String) {
-        api.deleteStatus(session.serverUrl, session.accessToken, statusId)
+    /** 「削除して再編集」の新しいポストを投稿する ([redrafts] にも流す)。 */
+    suspend fun publishRedraft(draft: PostDraft, idempotencyKey: String): Post =
+        publish(draft, idempotencyKey).also { republished.tryEmit(it) }
+
+    /**
+     * 自分のポスト [statusId] を削除する。
+     *
+     * @param allowMissing 既に無くても (404) 成功とみなす (応答を受け取れなかった削除のやり直し等)。
+     */
+    suspend fun delete(statusId: String, allowMissing: Boolean = false) {
+        try {
+            api.deleteStatus(session.serverUrl, session.accessToken, statusId)
+        } catch (e: MastodonApiException) {
+            if (!allowMissing || e.code != 404) throw e
+        }
         cache.deleteStatus(statusId)
         changes.tryEmit(PostChange.Deleted(statusId))
     }

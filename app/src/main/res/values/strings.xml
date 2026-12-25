@@ -149,6 +149,7 @@
     <string name="post_title">Post</string>
     <string name="post_menu">More</string>
     <string name="post_edit">Edit</string>
+    <string name="post_redraft">Delete &amp; re-edit</string>
     <string name="post_delete">Delete</string>
     <string name="post_copy_text">Copy text</string>
     <string name="menu_open_in_browser">Open in browser</string>
@@ -317,6 +318,9 @@
     <string name="media_picker_collapse">Show less</string>
     <string name="composer_save">Update</string>
     <string name="composer_save_failed">Couldn\'t update: %1$s</string>
+    <string name="composer_redraft_post_failed">The original post was deleted, but the new one couldn\'t be posted: %1$s</string>
+    <string name="composer_redraft_attachments_held">The original post was deleted, but its media isn\'t ready to reuse yet. Wait a moment and post again.</string>
+    <string name="composer_redraft_context_lost">Couldn\'t carry over the post this replied to or quoted.</string>
     <string name="composer_poll_option">Choice %1$d</string>
     <string name="composer_poll_add_option">Add a choice</string>
     <string name="composer_poll_remove_option">Remove choice</string>
@@ -390,6 +394,8 @@
     <string name="confirm_remove">Remove</string>
     <string name="confirm_edit_post_title">Update post?</string>
     <string name="confirm_edit_post">Update</string>
+    <string name="confirm_redraft_post_title">Delete &amp; re-edit post?</string>
+    <string name="confirm_redraft_post_message">The original post will be deleted and your edited version will be posted. Favourites and boosts will be lost, and replies to the original post will be orphaned.</string>
     <string name="confirm_delete_post_title">Delete post?</string>
     <string name="confirm_delete_post_message">This can\'t be undone and it will be removed from your profile, the timeline of any accounts that follow you, and from search results.</string>
     <string name="confirm_delete_post">Delete</string>

@@ -10,14 +10,18 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.aria_on_the_planet.quasar.R
 import es.aria_on_the_planet.quasar.ui.component.layout.ForegroundScope
 import es.aria_on_the_planet.quasar.ui.component.layout.rememberLastNonNull
 
 /**
- * 自分のポストの編集 ([PostEditStore.editor]) のフルの投稿画面を下から重ねて出し、編集・削除の失敗を Toast で知らせる。
+ * 自分のポストの編集・削除して再編集 ([PostEditStore.editor]) のフルの投稿画面を下から重ねて出し、編集・削除の失敗を Toast で知らせる。
  * `QuasarNavHost` が全画面の上に置く。
  */
 @Composable
@@ -26,6 +30,7 @@ fun PostEditorHost(store: PostEditStore) {
     LaunchedEffect(store) {
         store.failures.collect { failure ->
             val text = when (failure) {
+                // 「削除して再編集」も編集するポストを開く所は同じ
                 is PostEditFailure.EditLoad -> R.string.post_edit_load_failed
                 is PostEditFailure.Delete -> R.string.post_delete_failed
             }
@@ -43,11 +48,17 @@ fun PostEditorHost(store: PostEditStore) {
     ) {
         lastEditor?.let { session ->
             ForegroundScope(transition.targetState == EnterExitState.Visible) {
+                // 引き継げなかった返信先・引用先は、消えたまま気づかずに投稿しないよう知らせる
+                var showContextLost by rememberSaveable(session) {
+                    mutableStateOf(session.editing?.redraft?.contextLost == true)
+                }
                 ComposerScreen(
                     session = session,
                     onClose = store::close,
                     onFinish = store::close,
                     keepDraftOnClose = false,
+                    notice = if (showContextLost) stringResource(R.string.composer_redraft_context_lost) else null,
+                    onNoticeShown = { showContextLost = false },
                 )
             }
         }

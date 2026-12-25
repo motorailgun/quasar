@@ -146,6 +146,7 @@
     <string name="post_title">ポスト</string>
     <string name="post_menu">もっと見る</string>
     <string name="post_edit">編集</string>
+    <string name="post_redraft">削除して再編集</string>
     <string name="post_delete">削除</string>
     <string name="post_copy_text">本文をコピー</string>
     <string name="menu_open_in_browser">ブラウザで開く</string>
@@ -295,6 +296,9 @@
     <string name="media_picker_collapse">縮める</string>
     <string name="composer_save">更新</string>
     <string name="composer_save_failed">更新できませんでした: %1$s</string>
+    <string name="composer_redraft_post_failed">元のポストは削除されましたが、投稿できませんでした: %1$s</string>
+    <string name="composer_redraft_attachments_held">元のポストは削除されましたが、メディアをまだ引き継げません。少し待ってからもう一度投稿してください。</string>
+    <string name="composer_redraft_context_lost">返信先または引用元のポストを引き継げませんでした。</string>
     <string name="composer_poll_option">選択肢%1$d</string>
     <string name="composer_poll_add_option">選択肢を追加</string>
     <string name="composer_poll_remove_option">選択肢を削除</string>
@@ -363,6 +367,8 @@
     <string name="confirm_remove">解除</string>
     <string name="confirm_edit_post_title">ポストを更新しますか？</string>
     <string name="confirm_edit_post">更新</string>
+    <string name="confirm_redraft_post_title">ポストを削除して再編集しますか？</string>
+    <string name="confirm_redraft_post_message">元のポストを削除し、編集した内容で投稿し直します。元のポストへのお気に入り登録やブーストは失われ、返信は孤立することになります。よろしいですか？</string>
     <string name="confirm_delete_post_title">ポストを削除しますか？</string>
     <string name="confirm_delete_post_message">この操作は取り消せません。プロフィール、あなたをフォローしているアカウントのタイムライン、検索結果からポストが削除されます。</string>
     <string name="confirm_delete_post">削除</string>

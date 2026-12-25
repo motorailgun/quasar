@@ -87,6 +87,12 @@ private val ConfirmTarget.texts: ConfirmationTexts
         ConfirmTarget.Bookmark -> ConfirmationTexts(R.string.confirm_bookmark_title, R.string.confirm_bookmark)
         ConfirmTarget.Unbookmark -> ConfirmationTexts(R.string.confirm_unbookmark_title, R.string.confirm_remove)
         ConfirmTarget.EditPost -> ConfirmationTexts(R.string.confirm_edit_post_title, R.string.confirm_edit_post)
+        ConfirmTarget.RedraftPost -> ConfirmationTexts(
+            R.string.confirm_redraft_post_title,
+            R.string.post_redraft,
+            message = R.string.confirm_redraft_post_message,
+            destructive = true,
+        )
         ConfirmTarget.DeletePost -> ConfirmationTexts(
             R.string.confirm_delete_post_title,
             R.string.confirm_delete_post,

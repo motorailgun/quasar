@@ -9,7 +9,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /**
- * 送信ボタンのハンドラ。設定で投稿前 (編集なら保存前) の確認がオンなら、確認してから [ComposerSession.submit] する。
+ * 送信ボタンのハンドラ。設定で投稿前 (編集なら保存前、削除して再編集なら元のポストを消す前) の確認がオンなら、確認してから [ComposerSession.submit] する。
  */
 @Composable
 fun rememberConfirmedSubmit(session: ComposerSession): () -> Unit {
@@ -19,7 +19,12 @@ fun rememberConfirmedSubmit(session: ComposerSession): () -> Unit {
         {
             // 確認しないならその場で送る (UNDISPATCHED なので次のフレームを待たない)
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                val target = if (session.isEditing) ConfirmTarget.EditPost else ConfirmTarget.Post
+                val target = when {
+                    session.isEditing -> ConfirmTarget.EditPost
+                    // 元のポストを消した後の送り直しは、ただの投稿と同じ
+                    session.isRedrafting && !session.originalDeleted -> ConfirmTarget.RedraftPost
+                    else -> ConfirmTarget.Post
+                }
                 if (confirmer.confirm(target)) session.submit()
             }
         }

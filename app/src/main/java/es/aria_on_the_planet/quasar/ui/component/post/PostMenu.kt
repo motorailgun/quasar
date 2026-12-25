@@ -71,7 +71,7 @@ private sealed interface TargetState {
 
 /**
  * ポストのメニュー (︙)。ブラウザで開く (リモートのポストなら元のサーバで開くも)、本文をコピー、他人のポストなら投稿者の
- * ミュート・ブロック・ブーストの非表示 (フォロー中のみ)、自分のポストなら編集・削除 (削除は error 色、設定に従って確認する)。
+ * ミュート・ブロック・ブーストの非表示 (フォロー中のみ)、自分のポストなら編集・削除して再編集・削除 (削除は error 色、設定に従って確認する)。
  * 編集・削除は [LocalOwnPostActions] で、どの画面 (タイムライン・ポスト詳細等) でも同じ。
  * 投稿者との関係は開くたびに読み (キャッシュが新しければそれ)、読み込むまでは仮の関係 ([ProvisionalRelationship]) で出す (自分の ID がまだ分からず、関係の読み込みにも失敗したら項目ごと出さない)。ブロック・ミュートは確認してから行う。
  * [LocalAccountActions] が無い所 (ギャラリー等) では何も出さない。
@@ -199,6 +199,15 @@ fun PostMenu(
                         onClick = {
                             dismiss()
                             ownActions.edit(post)
+                        },
+                    )
+                    // 選んだ時点では消さない (送信のときに確認する) ので、削除と違って error 色にしない
+                    if (PostMenuItem.Redraft in visible) DropdownMenuItem(
+                        text = { MenuItemText(stringResource(R.string.post_redraft)) },
+                        leadingIcon = { Icon(Symbols.Outlined.EditNote, contentDescription = null) },
+                        onClick = {
+                            dismiss()
+                            ownActions.redraft(post)
                         },
                     )
                     val error = MaterialTheme.colorScheme.error

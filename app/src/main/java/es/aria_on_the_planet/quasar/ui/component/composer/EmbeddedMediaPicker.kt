@@ -16,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.photopicker.embedded.compose.EmbeddedPhotoPicker
-import androidx.photopicker.embedded.compose.ExperimentalPhotoPickerComposeApi
 import androidx.photopicker.embedded.compose.rememberEmbeddedPhotoPickerState
 
 /**
@@ -26,7 +25,7 @@ import androidx.photopicker.embedded.compose.rememberEmbeddedPhotoPickerState
  * 選択はその場で反映する: 選ぶたびに [onSelect]、選択を外すたびに [onDeselect]。[attached] (既に添付しているもの) は
  * 開いたときに選択済みとして出し、開いている間に添付から外されたものはピッカーでも選択を外す。
  *
- * NOTE: `androidx.photopicker` (`photopicker-embedded-compose`) は alpha。API が変わったらこのファイルだけで吸収する。
+ * NOTE: `androidx.photopicker` (`photopicker-embedded-compose`) は beta。API が変わったらこのファイルだけで吸収する。
  *
  * 見た目はピッカー側 (別プロセス) が描くので、こちらから変えられるのはアクセントカラーとダーク / ライトのみ。タブの配置等は
  * 変えられない。アクセントカラーは渡さない: 渡さなければピッカーは OS の dynamic color (アプリと同じ配色) で描く。渡すと
@@ -44,7 +43,6 @@ import androidx.photopicker.embedded.compose.rememberEmbeddedPhotoPickerState
  * @param onError セッションが開けない等。1 つの失敗で何度も来ることがある (ピッカーのプロセスが落ちると、接続の切断と
  *   Binder の死亡の 2 回)。
  */
-@OptIn(ExperimentalPhotoPickerComposeApi::class)
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 @RequiresExtension(extension = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, version = 15)
 @Composable

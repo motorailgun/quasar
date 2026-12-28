@@ -1195,12 +1195,12 @@ Coil を触るのは `ui/component/image/` の中だけ、apng-drawable (`com.li
     投稿欄は `Content()` を投稿欄より後に画面いっぱいに置き、下端を避けるとき `WindowInsets.ime` と `bottomInsets` を `union` する。
     `replacesKeyboard` (キーボードの代わりに出ているか) の間はメディアのボタン (`AttachMediaButton`) が、入力していた欄 (本文 / CW) に
     戻ってキーボードを出すボタンになる (上限まで選んでいても押せる)。
-    * 埋め込みの 2 種類 (In-app / Embedded) 共通: `androidx.photopicker:photopicker-embedded-compose` (**alpha**。alpha02 までは
+    * 埋め込みの 2 種類 (In-app / Embedded) 共通: `androidx.photopicker:photopicker-embedded-compose` (**beta**。alpha02 までは
       `photopicker-compose` という名前だった)。選択はその場で反映 (選ぶ → `addMedia`、外す → `removeMedia`。URI は
       `DraftAttachment.previewUri` で対応付け)。添付済みのものは `initialMediaSelection` で選択済みとして出す。
       セッションのエラー (`onError`) は閉じてスナックバー「Failed to open media picker. Try using default picker」で知らせ、
       「設定を開く」で `Route.SettingsExperimental` へ (`LocalOpenMediaPickerSettings`。`QuasarNavHost` が提供。共有・ギャラリーでは無いので
-      ボタンを出さない)。代わりに OS 標準版を開くことはしない。ピッカー自体は `EmbeddedMediaPicker` (alpha の API を触るのはこのファイルだけ) で、
+      ボタンを出さない)。代わりに OS 標準版を開くことはしない。ピッカー自体は `EmbeddedMediaPicker` (beta の API を触るのはこのファイルだけ) で、
       `MediaPickerSheet` / `MediaPickerPanel` は中身を引数で受ける入れ物。
       見た目はピッカー側 (別プロセス) が描く。
       * ピッカーに渡せるもの (`EmbeddedPhotoPickerFeatureInfo`、API 37.2 の SDK と AOSP `android17-qpr2-release` で確認): 種類・枚数・

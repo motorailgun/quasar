@@ -216,7 +216,7 @@ services:
 
   # 端末用の DNS (README「端末から繋ぐ」)。エミュレーターは -dns-server 127.0.0.1 で使う
   dns:
-    image: alpine:3.24
+    image: alpine:3.25
     command: >-
       sh -c "apk add --no-cache dnsmasq >/dev/null &&
       exec dnsmasq -k -C /etc/dnsmasq.d/testbed.conf --address=/quasar.test/${DEVICE_HOST_ADDR:-10.0.2.2}"
